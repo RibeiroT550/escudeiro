@@ -1,0 +1,352 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using Escudeiro;
+
+/// A telinha de verdade, fora da tela e sem foco, para não atrapalhar quem está usando o PC.
+public class TelinhaTestes
+{
+    // Uma thread só: o WPF aceita um único Application por processo.
+    static readonly System.Windows.Threading.Dispatcher tela = Ligar();
+
+    static System.Windows.Threading.Dispatcher Ligar()
+    {
+        var pronto = new TaskCompletionSource<System.Windows.Threading.Dispatcher>();
+        var t = new Thread(() =>
+        {
+            // Nunca "new App()": ele rodaria a inicialização de verdade, com a configuração de quem está testando.
+            _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown, Resources = new ResourceDictionary { Source = new Uri("/Escudeiro;component/Tema.xaml", UriKind.Relative) } };
+            pronto.SetResult(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+            System.Windows.Threading.Dispatcher.Run();
+        }) { IsBackground = true };
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        return pronto.Task.Result;
+    }
+
+    static void NaTela(Action a) => tela.Invoke(a);
+
+    static Planta Casa() => new() { Largura = 40, Altura = 20, Areas = [new() { Nome = "Sala", Largura = 21, Altura = 20 }, new() { Nome = "Cozinha", X = 20, Largura = 20, Altura = 20 }] };
+
+    [Fact]
+    public void Gestos_na_planta() => NaTela(() =>
+    {
+        var d = new DesenhoPlanta(Casa(), new Lente(40, 20));
+        d.Measure(new Size(400, 400));
+        d.Arrange(new Rect(0, 0, 400, 200));
+        Point sala = new(50, 100), cozinha = new(300, 100);
+
+        Assert.False(d.Rodar(sala, -120)); // inteira: a roda rola a resposta
+        d.Descer(sala); d.Mexer(new(90, 100)); d.Soltar(new(90, 100));
+        Assert.Equal(0, d.Marcada); // sem zoom não há o que arrastar
+        Assert.True(d.Rodar(cozinha, 120));
+        Assert.Equal((1, 1.25, 6), (d.Apontada, d.Lente.Z, d.Lente.X)); // (300 px = 30 quadrados) continua sob o mouse
+
+        d.Descer(cozinha); d.Mexer(new(275, 100)); d.Soltar(new(275, 100));
+        Assert.Equal((0, 8), (d.Marcada, d.Lente.X)); // arrastou 2 quadrados (até a borda) sem marcar
+        d.Descer(cozinha); d.Mexer(new(302, 101)); d.Soltar(new(302, 101));
+        Assert.Equal(1, d.Marcada); // mão tremida ainda é clique
+        d.Descer(cozinha); d.Soltar(new(900, 900));
+        Assert.Equal(1, d.Marcada); // soltar fora desiste
+        d.Trazer(0);
+        Assert.Equal(0, d.Lente.X);
+        Assert.True(d.Rodar(cozinha, -120));
+        Assert.True(d.Lente.Tudo);
+    });
+
+    static IEnumerable<T> Todos<T>(DependencyObject o) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++)
+        {
+            var f = VisualTreeHelper.GetChild(o, i);
+            if (f is T t) yield return t;
+            foreach (var x in Todos<T>(f)) yield return x;
+        }
+    }
+
+    [Fact]
+    public void Ajuda_zoom_e_miniatura_na_telinha() => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var ponte = new Ponte(Path.Combine(dir, "pasta"));
+            var id = ponte.Perguntar("Jogo X", "a", "planta", null);
+            File.WriteAllText(Path.Combine(ponte.Raiz, "Jogo X", "respostas", id + ".json"), System.Text.Json.JsonSerializer.Serialize(new Resposta { Texto = "ok", Planta = Casa() }, Ponte.Json));
+            using var s = Application.GetResourceStream(new Uri("/Escudeiro;component/Imagens/pix.png", UriKind.Relative)).Stream;
+            var m = new MemoryStream();
+            s.CopyTo(m);
+
+            var o = new Overlay(Config.Abrir(dir), ponte) { Left = -9000, Top = 0, ShowActivated = false };
+            void Pronto() => o.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Button? B(string nome) => Todos<Button>(o).FirstOrDefault(b => b.IsVisible && ((b.Content as string) == nome || AutomationProperties.GetName(b).StartsWith(nome)));
+            void Clicar(string nome) { B(nome)!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pronto(); }
+
+            o.Abrir(new Jogo("Jogo X", IntPtr.Zero, m.ToArray()));
+            Pronto();
+            var mini = Todos<Image>(o).Single(i => i.IsVisible);
+            Assert.NotNull(mini.Source);
+            var enviar = Todos<CheckBox>(o).First(c => (c.Content as string) == "Enviar print");
+            enviar.IsChecked = false;
+            Assert.True(((Border)mini.Parent).Opacity < 0.5);
+
+            Clicar("Ajuda");
+            Assert.NotNull(B("Copiar chave Pix"));
+            Assert.NotNull(B("Reportar problema"));
+            Assert.Null(B("Perguntar"));
+            o.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(o)!, 0, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent });
+            Pronto();
+            Assert.True(o.IsVisible); // Esc na ajuda volta às perguntas, não fecha
+            Assert.NotNull(B("Perguntar"));
+
+            o.Preparar("planta", false);
+            Pronto();
+            Assert.False(B("Afastar")!.IsEnabled);
+            Clicar("Aproximar");
+            Clicar("Aproximar");
+            Assert.True(B("Afastar")!.IsEnabled);
+            Clicar("Ampliar");
+            Assert.True(B("Afastar")!.IsEnabled); // ampliar a janela não perde o zoom
+            Clicar("Voltar ao tamanho normal");
+            o.Preparar("planta", true);
+            Pronto();
+            Assert.Null(B("Aproximar"));
+            Assert.False(Todos<DesenhoPlanta>(o).Single().Lente.Tudo); // fixar também não
+            o.Preparar("planta", false);
+            Pronto();
+            Clicar("Ver tudo");
+            Assert.False(B("Afastar")!.IsEnabled);
+            o.Close();
+        }
+        finally { Directory.Delete(dir, true); }
+    });
+
+    static byte[] Tela(byte cor)
+    {
+        var e = new System.Windows.Media.Imaging.JpegBitmapEncoder();
+        e.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(16, 9, 96, 96, PixelFormats.Gray8, null, Enumerable.Repeat(cor, 144).ToArray(), 16)));
+        var m = new MemoryStream();
+        e.Save(m);
+        return m.ToArray();
+    }
+
+    [Fact]
+    public void Print_nunca_e_velho_e_junta_ate_cinco() => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var ponte = new Ponte(Path.Combine(dir, "pasta"));
+            byte[] menu = Tela(10), mapa = Tela(90), derrota = Tela(200);
+            byte[]? naTela = menu;
+            var o = new Overlay(Config.Abrir(dir), ponte) { Left = -9000, Top = 0, ShowActivated = false, Fotografar = _ => naTela };
+            void Pronto() => o.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Button? B(string nome) => Todos<Button>(o).FirstOrDefault(b => b.IsVisible && ((b.Content as string) == nome || AutomationProperties.GetName(b).StartsWith(nome)));
+            void Clicar(string nome) { B(nome)!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pronto(); }
+            void Foco(string evento) { typeof(Window).GetMethod(evento, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(o, [EventArgs.Empty]); Pronto(); }
+            var campo = (TextBox)o.FindName("Campo");
+            var marcado = (CheckBox)o.FindName("ComPrint");
+            var pastaPrints = Path.Combine(ponte.Raiz, "Jogo Y", "prints");
+            // Pergunta, "responde" e devolve o que foi enviado.
+            Pergunta Perguntar(string texto, bool responder = true)
+            {
+                campo.Text = texto;
+                Clicar("Perguntar");
+                var f = Directory.GetFiles(Path.Combine(ponte.Raiz, "Jogo Y", "perguntas")).Max()!;
+                var p = System.Text.Json.JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(f), Ponte.Json)!;
+                if (!responder) return p;
+                File.WriteAllText(Path.Combine(ponte.Raiz, p.ResponderEm), """{"texto":"ok"}""");
+                o.Verificar();
+                Pronto();
+                return p;
+            }
+            byte[] Enviado(string? arquivo) => File.ReadAllBytes(Path.Combine(ponte.Raiz, arquivo!));
+
+            o.Abrir(new Jogo("Jogo Y", IntPtr.Zero, menu));
+            Pronto();
+            Assert.Equal(menu, Enviado(Perguntar("planeje a defesa").Print));
+
+            // O erro do Defilade: telinha aberta, o jogador vai ao jogo e volta.
+            naTela = mapa;
+            Foco("OnDeactivated"); Foco("OnActivated");
+            Assert.Equal(mapa, Enviado(Perguntar("já estou no mapa").Print));
+
+            // Segunda pergunta sem sair da telinha, com o jogo andando atrás.
+            naTela = derrota;
+            Assert.Equal(derrota, Enviado(Perguntar("e agora?").Print));
+
+            // Sem conseguir ver o jogo, vai sem print, e não com o antigo.
+            naTela = null;
+            Foco("OnDeactivated"); Foco("OnActivated");
+            Assert.False(marcado.IsEnabled);
+            Assert.Null(Perguntar("e então?").Print);
+
+            // Desmarcar continua valendo depois de renovar.
+            naTela = mapa;
+            Foco("OnDeactivated"); Foco("OnActivated");
+            Assert.True(marcado.IsChecked);
+            marcado.IsChecked = false;
+            Assert.Null(Perguntar("só texto").Print);
+            marcado.IsChecked = true;
+
+            // Junta cinco; o sexto não entra; tirar abre lugar.
+            for (byte i = 1; i <= 5; i++) { naTela = Tela((byte)(i * 20)); Clicar("Guardar este print"); Foco("OnDeactivated"); Foco("OnActivated"); }
+            Assert.NotNull(B("Tirar o print 5"));
+            Assert.False(B("Guardar este print")!.IsEnabled);
+            Assert.Empty(Directory.GetFiles(pastaPrints, "*-?.jpg")); // nada no disco antes de perguntar
+            Clicar("Tirar o print 1");
+            Assert.True(B("Guardar este print")!.IsEnabled);
+            naTela = derrota;
+            Foco("OnDeactivated"); Foco("OnActivated");
+
+            // Cancelar devolve os guardados e apaga o que tinha ido.
+            var c = Perguntar("compare", responder: false);
+            Assert.Equal(4, c.PrintsGuardados!.Count);
+            Assert.Null(B("Tirar o print 1"));
+            Clicar("Cancelar");
+            Assert.Empty(Directory.GetFiles(pastaPrints, c.Id + "*"));
+            Assert.NotNull(B("Tirar o print 4"));
+
+            var p = Perguntar("compare de novo");
+            Assert.Equal(derrota, Enviado(p.Print));
+            Assert.Equal([Tela(40), Tela(60), Tela(80), Tela(100)], p.PrintsGuardados!.Select(g => Enviado(g.Arquivo)));
+            Assert.Null(Perguntar("e depois?").PrintsGuardados); // já foram
+            o.Close();
+        }
+        finally { Directory.Delete(dir, true); }
+    });
+
+    [Fact]
+    public void Partidas_na_telinha() => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var ponte = new Ponte(Path.Combine(dir, "pasta"));
+            var o = new Overlay(Config.Abrir(dir), ponte) { Left = -9000, Top = 0, ShowActivated = false, Fotografar = _ => Tela(10) };
+            void Pronto() => o.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Button? B(string nome) => Todos<Button>(o).FirstOrDefault(b => b.IsVisible && ((b.Content as string) == nome || AutomationProperties.GetName(b).StartsWith(nome)));
+            void Clicar(string nome) { var b = B(nome)!; Assert.True(b.IsEnabled, nome); b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pronto(); }
+            string Texto() => string.Join("|", Todos<TextBlock>((DependencyObject)o.FindName("Conteudo")).Select(t => new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text));
+            string Perguntar(string texto)
+            {
+                ((TextBox)o.FindName("Campo")).Text = texto;
+                Clicar("Perguntar");
+                return Path.GetFileNameWithoutExtension(Directory.GetFiles(Path.Combine(ponte.Raiz, "Jogo P", "perguntas")).Max()!);
+            }
+            void Chega(string id, string json) { File.WriteAllText(Path.Combine(ponte.Raiz, "Jogo P", "respostas", id + ".json"), json); o.Verificar(); Pronto(); }
+
+            var avisos = new List<string>();
+            o.VaiTrocarPartida += avisos.Add;
+            o.Abrir(new Jogo("Jogo P", IntPtr.Zero, Tela(10)));
+            Pronto();
+            var id = Perguntar("primeira");
+            Clicar("Partidas");
+            Assert.False(B("Nova partida")!.IsEnabled); // resposta a caminho
+            Clicar("Partidas");
+            Chega(id, """{"texto":"resposta antiga","parece_nova_partida":true}""");
+            Assert.Contains("recomeçou", ((TextBlock)o.FindName("AvisoPartidas")).Text); // a IA percebeu e o painel abriu
+            Clicar("Nova partida");
+            Assert.DoesNotContain("resposta antiga", Texto());
+            Assert.Equal("Partida 2", ((TextBlock)o.FindName("NomePartida")).Text);
+            Assert.False(B("Nova partida")!.IsEnabled); // já está em branco
+            Chega(Perguntar("segunda"), """{"texto":"resposta nova"}""");
+            Assert.Contains("resposta nova", Texto());
+            ((TextBox)o.FindName("CampoPartida")).Text = "Colônia no gelo";
+            Clicar("Continuar Partida 1"); // guarda também o nome digitado
+            Assert.Contains("resposta antiga", Texto());
+            Assert.DoesNotContain("resposta nova", Texto());
+            Assert.NotNull(B("Continuar Colônia no gelo"));
+            Assert.Equal(["Jogo P", "Jogo P"], avisos);
+            o.Close();
+        }
+        finally { Directory.Delete(dir, true); }
+    });
+
+    [Fact]
+    public void Janela_mostra_a_situacao_e_a_versao() => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            Ponte? ponte = null;
+            var cfg = Config.Abrir(dir);
+            Ajustes Nova() { var a = new Ajustes(cfg, _ => null, _ => true, (_, _) => null, () => ponte) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false }; a.Show(); return a; }
+            string T(Ajustes a, string n) => ((TextBlock)a.FindName(n)).Text;
+            var j = Nova();
+            Assert.False(((UIElement)j.FindName("Situacao")).IsVisible); // primeira vez: explica antes
+            Assert.Contains(Apoio.Versao, T(j, "TextoVersao"));
+            j.Close();
+            cfg.Pasta = Path.Combine(dir, "pasta");
+            ponte = new Ponte(cfg.Pasta);
+            j = Nova();
+            Assert.Contains("está ligado", T(j, "TextoSituacao"));
+            Assert.Contains("ainda não", T(j, "TextoIA"));
+            j.MaxHeight = 600; // notebook com zoom do Windows
+            j.UpdateLayout();
+            Assert.True(j.ActualHeight <= 600 && ((ScrollViewer)j.FindName("Rolagem")).ScrollableHeight > 0);
+            j.Close();
+            File.WriteAllText(Path.Combine(cfg.Pasta, ".escudeiro", "ia.txt"), "ouvindo");
+            cfg.AtalhoOcupado = true;
+            j = Nova();
+            Assert.Contains("outro programa", T(j, "TextoSituacao"));
+            Assert.Equal("Sua IA está conectada.", T(j, "TextoIA"));
+            j.Close();
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    });
+
+    [Fact]
+    public void Painel_do_participativo_e_comentario_na_telinha() => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var ponte = new Ponte(Path.Combine(dir, "pasta"));
+            var cfg = Config.Abrir(dir);
+            var o = new Overlay(cfg, ponte) { Left = -9000, Top = 0, ShowActivated = false, Fotografar = _ => Tela(10) };
+            void Pronto() => o.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Button? B(string nome) => Todos<Button>(o).FirstOrDefault(b => b.IsVisible && ((b.Content as string) == nome || AutomationProperties.GetName(b).StartsWith(nome)));
+            void Clicar(string nome) { B(nome)!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pronto(); }
+            string Texto() => string.Join("|", Todos<TextBlock>((DependencyObject)o.FindName("Conteudo")).Select(t => new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text));
+
+            var id = ponte.Perguntar("Jogo Z", "minha pergunta", "geral", null);
+            File.WriteAllText(Path.Combine(ponte.Raiz, "Jogo Z", "respostas", id + ".json"), """{"texto":"minha resposta"}""");
+            o.Abrir(new Jogo("Jogo Z", IntPtr.Zero, Tela(10)));
+            Pronto();
+            Assert.Null(B("Ligar neste jogo"));
+            Clicar("Modo Participativo");
+            Clicar("Ligar neste jogo");
+            Clicar("Comentar menos vezes");
+            var salvo = Config.Abrir(dir);
+            Assert.Equal((15, "Jogo Z"), (salvo.ParticipaMinutos, Assert.Single(salvo.ParticipaEm)));
+
+            // Lendo a resposta quando o comentário chega: ela não some.
+            o.Comentario("Jogo Z", "x-c", new Resposta { Texto = "um comentário" });
+            Pronto();
+            Assert.Contains("minha resposta", Texto());
+            Clicar("Versão seguinte");
+            Assert.Contains("um comentário", Texto());
+
+            Clicar("Desligar");
+            Assert.Empty(Config.Abrir(dir).ParticipaEm);
+            o.Abrir(new Jogo("Google Chrome", IntPtr.Zero, Tela(10)));
+            Pronto();
+            Assert.Null(B("Ligar neste jogo"));
+            o.Close();
+        }
+        finally { Directory.Delete(dir, true); }
+    });
+
+    [Theory]
+    [InlineData("Ctrl+Alt+G", "Ctrl+Alt+Shift+G")]
+    [InlineData("Ctrl+Shift+G", "Ctrl+Shift+Alt+G")]
+    [InlineData("Ctrl+OemBackslash", "Ctrl+Shift+OemBackslash")]
+    [InlineData("F8", "Shift+F8")]
+    [InlineData("Ctrl+Alt+Shift+G", null)]
+    public void Atalho_do_print(string abrir, string? guardar) => Assert.Equal(guardar, Nativo.AtalhoDePrint(abrir));
+}

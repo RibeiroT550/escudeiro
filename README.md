@@ -1,0 +1,100 @@
+# Escudeiro
+
+Um assistente de IA sobre qualquer jogo do Windows, a um atalho de distância. Você aperta o atalho, pergunta, e a resposta aparece numa telinha transparente, sem sair do jogo.
+
+O Escudeiro não tem IA própria. Ele grava a pergunta e o print numa pasta, e a IA que você já usa, aberta nessa pasta, responde ali mesmo.
+
+| Planta com medidas e zoom | Mapa com os lugares |
+|---|---|
+| ![Planta de uma casa, com as medidas da sala](docs/planta.png) | ![Mapa com fontes de água numeradas](docs/mapa.png) |
+
+A planta segue a regra de construção de cada jogo (parede que ocupa um bloco ou que fica na linha), mostra a distância até rios, montanhas e estradas, e tem vistas superior, frontal e lateral para jogos em 3D:
+
+![Projeto 3D de uma nave, em vista lateral](docs/vistas.png)
+
+Também mostra passo a passo, lista de tarefas, tabelas e código.
+
+## Como usar
+
+1. Baixe `Escudeiro.exe` na [página de versões](https://github.com/RibeiroT550/escudeiro/releases). Não precisa instalar.
+2. Abra e confirme a pasta sugerida.
+3. Abra sua IA nessa pasta e cole o prompt (botão "Copiar prompt"). É um texto curto, que manda a IA ler as instruções completas em `PROMPT.md`, na mesma pasta.
+4. No jogo, aperte o atalho mostrado na janela. Ao fechá-la, o Escudeiro continua ligado, no ícone perto do relógio.
+
+Para mostrar vários momentos numa pergunta só, aperte o mesmo atalho com Shift durante o jogo: guarda até 5 prints sem abrir a telinha. O botão + ao lado do print faz o mesmo.
+
+### Partidas
+
+Começou o jogo de novo? Clique no nome da partida, abaixo do nome do jogo, e em **Nova partida**. Respostas, plantas, tarefas e a memória da partida anterior ficam guardadas, e você continua de onde parou quando quiser. As regras do jogo e os seus mods valem para todas.
+
+### Modo Participativo
+
+No botão de balão da telinha, você pode ligar comentários automáticos naquele jogo: a cada 2 a 60 minutos de partida, a IA vê um print e solta uma análise, uma dica ou uma piada. Vem desligado, vale por jogo, não funciona em navegadores e só tira print com o jogo na frente. O print é apagado depois do comentário. Cada comentário gasta da sua IA.
+
+Para o funcionamento ideal, configure seu jogo em tela cheia sem bordas ou janela.
+
+| IA | Funciona? |
+|---|---|
+| Claude Code | Sim |
+| Antigravity | Sim |
+| App do Gemini | Não |
+
+Outras IAs que leem, gravam e rodam comandos numa pasta devem funcionar. Conte nas issues se testar alguma.
+
+### O Windows mostrou um alerta
+
+O programa ainda não tem assinatura digital, então o SmartScreen pode avisar que o editor é desconhecido. Baixe **só pela página de versões deste repositório**: cópias enviadas em grupos podem ter sido alteradas. Para conferir o arquivo:
+
+```powershell
+Get-FileHash .\Escudeiro.exe -Algorithm SHA256
+```
+
+O resultado precisa ser igual ao do arquivo `Escudeiro.exe.sha256` da mesma versão. Com o [GitHub CLI](https://cli.github.com), você também confirma que o arquivo saiu deste código:
+
+```powershell
+gh attestation verify .\Escudeiro.exe --repo RibeiroT550/escudeiro
+```
+
+## Privacidade
+
+- O Escudeiro não envia nada para a internet, a menos que você peça: os botões da ajuda abrem o GitHub no navegador, só com a versão do app e a do Windows preenchidas.
+- Perguntas, prints e respostas ficam na pasta que você escolheu. **A IA que você usa recebe os prints que você enviar**, e vale a política de privacidade dela.
+- O atalho captura a janela que estiver na frente, e o print é renovado quando você volta para a telinha ou faz outra pergunta. Os guardados ficam só na memória até você perguntar. Confira a miniatura antes de perguntar e desmarque "Enviar print" se não quiser mandar.
+- O modo Participativo, se você ligar, tira prints sozinho daquele jogo e os envia para a sua IA. Evite em jogos com chat aberto ou dados pessoais na tela.
+- Em "Meus jogos" dá para apagar os prints ou mandar os antigos para a Lixeira automaticamente.
+
+## Segurança
+
+- **Não use a IA no modo que aprova tudo sozinho.** Um texto no chat do jogo ou num site pode tentar dar ordens a ela. O prompt manda ignorar, mas a proteção de verdade é a sua IA pedir permissão.
+- Para o Claude Code, o Escudeiro cria `.claude/settings.json` na pasta. Ele libera só o comando que espera perguntas, a gravação de respostas e memória e a pesquisa na internet. O resto continua pedindo sua permissão. Se já existir um arquivo seu, ou se você mudar o dele, o Escudeiro não mexe.
+- Use uma pasta só deste PC. Se ela estiver na nuvem ou na rede, quem grava nela pode mudar o que a sua IA executa.
+- Achou uma falha? Veja [SECURITY.md](SECURITY.md).
+
+## Jogos online
+
+O Escudeiro é uma janela comum do Windows: não lê a memória do jogo e não injeta nada nele. Mesmo assim, não há garantia de que todo anti-cheat aceite, e alguns jogos proíbem ajuda externa. Confira as regras antes de usar em partidas competitivas.
+
+## Apoie
+
+O Escudeiro é gratuito. Se quiser contribuir, a chave Pix (aleatória) é:
+
+`3a09424f-7d7c-437e-a66a-9ac87b8001da`
+
+Recebedor: **Thiago Augusto Ribeiro**. Se o seu banco mostrar outro nome, não pague.
+
+## Desinstalar
+
+Desmarque "Abrir junto com o Windows" nas configurações, feche o app pelo ícone perto do relógio e apague `Escudeiro.exe`, a pasta escolhida e `%APPDATA%\Escudeiro`.
+
+## Para quem programa
+
+Exige o SDK do .NET 10 no Windows.
+
+- Testes: `dotnet test testes`
+- Gerar o executável: `.\app-gerar.ps1`
+- Ver a interface sem abrir na tela: `Escudeiro.exe --dados <pasta com config.json> --amostras <saída>`
+- Desenho e decisões: [docs/desenho.md](docs/desenho.md)
+
+## Licença
+
+[GPL-3.0](LICENSE). Quem distribuir uma versão modificada precisa abrir o código dela também. Os nomes de jogos citados pertencem aos seus donos; este projeto não tem ligação com eles.

@@ -1,0 +1,18 @@
+name: Enviar sugestão
+description: Uma ideia ou dica para melhorar o Escudeiro
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "**Esta página é pública.** Não inclua dados pessoais."
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Qual é a sua ideia?
+      description: Conte também em que momento do jogo ela ajudaria.
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Escudeiro

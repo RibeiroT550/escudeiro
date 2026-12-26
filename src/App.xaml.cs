@@ -1,0 +1,358 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using WF = System.Windows.Forms;
+
+namespace Escudeiro;
+
+public partial class App : Application
+{
+    Config cfg = null!;
+    Ponte? ponte;
+    Overlay? overlay;
+    Ajustes? ajustes;
+    HwndSource? janelaAtalho;
+    WF.NotifyIcon? bandeja;
+    Mutex? unico;
+    Window? aviso;
+    Participativo? participativo;
+    string dados = "";
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        string? Arg(string n) { int i = Array.IndexOf(e.Args, n); return i >= 0 && i + 1 < e.Args.Length ? e.Args[i + 1] : null; }
+        dados = Arg("--dados") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Escudeiro");
+        DispatcherUnhandledException += (_, x) =>
+        {
+            try { File.AppendAllText(Path.Combine(dados, "erros.log"), $"{DateTime.Now:s} {x.Exception}\n\n"); } catch (IOException) { }
+            x.Handled = true; // um erro na telinha não pode derrubar o app no meio do jogo
+        };
+        cfg = Config.Abrir(dados);
+        Directory.CreateDirectory(dados);
+
+        if (Arg("--amostras") is { } saida) { Amostras.Gerar(cfg.Pasta!, saida, dados); Shutdown(); return; }
+
+        unico = new Mutex(true, @"Local\Escudeiro", out bool primeiro);
+        bool quieto = e.Args.Contains(Quieto);
+        if (!primeiro && Arg("--dados") == null)
+        {
+            // Quem abriu de novo quer ver a janela: pede ao que já está rodando.
+            if (!quieto && !Chamar(NomeDoChamado)) MessageBox.Show("O Escudeiro já está aberto. Procure o ícone perto do relógio.", "Escudeiro");
+            Shutdown();
+            return;
+        }
+        if (primeiro)
+        {
+            chamado = Atender(NomeDoChamado, () => Dispatcher.BeginInvoke(AbrirAjustes));
+            Ajustes.AtualizarInicio();
+        }
+
+        janelaAtalho = new HwndSource(new HwndSourceParameters("EscudeiroAtalho") { ParentWindow = new IntPtr(-3) });
+        janelaAtalho.AddHook((IntPtr _, int msg, IntPtr w, IntPtr _, ref bool tratado) =>
+        {
+            if (msg == 0x0312) { tratado = true; if (w == 2) AoGuardarPrint(); else AoAtalho(); }
+            return IntPtr.Zero;
+        });
+        CriarBandeja();
+        participativo = new Participativo(cfg, () => ponte) { Fotografar = h => overlay?.FotografarJogo(h) };
+        participativo.Comentou += (jogo, id, r, noJogo) =>
+        {
+            overlay?.Comentario(jogo, id, r);
+            if (!noJogo || overlay?.Aberta != false) return;
+            aviso?.Close();
+            Mostrar(CriarAviso(jogo, r.Texto, Nativo.NomeAtalho(cfg.Atalho), comentario: true), 14);
+        };
+        var ritmo = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        ritmo.Tick += (_, _) => participativo.Passo(5, overlay?.Aberta == true, overlay?.Esperando == true);
+        ritmo.Start();
+        if (Arg("--mudar-para") is { } novaPasta && cfg.Pasta != null && MudarPasta(cfg.Pasta) && LevarPara(novaPasta) is { } motivo) MessageBox.Show(motivo, "Escudeiro");
+        bool pastaOk = cfg.Pasta != null && MudarPasta(cfg.Pasta);
+        bool atalhoOk = Registrar(cfg.Atalho);
+        // Primeira vez: se o padrão já tem dono, fica com o próximo livre em vez de pedir ao usuário.
+        if (!atalhoOk && cfg.Atalho == new Config().Atalho)
+            atalhoOk = new[] { "Ctrl+Alt+J", "Ctrl+Shift+G", "Ctrl+Alt+H", "F8" }.Any(MudarAtalho);
+        if (pastaOk && cfg.ApagarPrintsAntigos) { var p = ponte!; Task.Run(() => LimparPrints(p)); }
+        cfg.AtalhoOcupado = !atalhoOk;
+        if (quieto && pastaOk && atalhoOk) return;
+        AbrirAjustes();
+    }
+
+    /// Veio do início do Windows: ninguém pediu para ver nada.
+    public const string Quieto = "--quieto";
+    const string NomeDoChamado = @"Local\Escudeiro.Mostrar";
+    EventWaitHandle? chamado;
+
+    public static EventWaitHandle Atender(string nome, Action mostrar)
+    {
+        var chamado = new EventWaitHandle(false, EventResetMode.AutoReset, nome);
+        ThreadPool.RegisterWaitForSingleObject(chamado, (_, _) => mostrar(), null, Timeout.Infinite, false);
+        return chamado;
+    }
+
+    /// false = o que está rodando é de uma versão que não sabe atender.
+    public static bool Chamar(string nome)
+    {
+        if (!EventWaitHandle.TryOpenExisting(nome, out var c)) return false;
+        Nativo.AllowSetForegroundWindow(-1); // sem isso a janela só piscaria na barra
+        using (c) return c.Set();
+    }
+
+    /// Quantos foram para a Lixeira.
+    public static int LimparPrints(Ponte p)
+    {
+        int n = 0;
+        try
+        {
+            foreach (var f in p.PrintsAntigos(30))
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(f, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                n++;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { } // tenta de novo na próxima vez
+        return n;
+    }
+
+    bool Registrar(string atalho)
+    {
+        var h = janelaAtalho!.Handle;
+        bool Pega(int id, string a) { var (mod, vk) = Nativo.LerAtalho(a); return Nativo.RegisterHotKey(h, id, mod, vk); }
+        void PegarPrint(string a) => cfg.AtalhoPrint = Nativo.AtalhoDePrint(a) is { } p && Pega(2, p) ? p : null;
+        Nativo.UnregisterHotKey(h, 1);
+        Nativo.UnregisterHotKey(h, 2);
+        if (Pega(1, atalho)) { PegarPrint(atalho); return true; }
+        if (atalho != cfg.Atalho && Pega(1, cfg.Atalho)) PegarPrint(cfg.Atalho);
+        return false;
+    }
+
+    bool MudarAtalho(string novo)
+    {
+        if (!Registrar(novo)) return false;
+        cfg.Atalho = novo;
+        cfg.AtalhoOcupado = false;
+        cfg.Salvar();
+        return true;
+    }
+
+    bool MudarPasta(string pasta)
+    {
+        try { ponte = new Ponte(pasta); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        cfg.Pasta = pasta;
+        cfg.Salvar();
+        if (overlay != null) { overlay.TrocarPonte(ponte); return true; }
+        overlay = new Overlay(cfg, ponte);
+        overlay.PedirConfiguracao += AbrirAjustes;
+        overlay.RespostaEscondida += Avisar;
+        overlay.PedirRenomear = Renomear;
+        overlay.VaiTrocarPartida += j => participativo?.Esquecer(j);
+        return true;
+    }
+
+    /// null = deu certo; senão, o motivo para mostrar ao jogador.
+    string? Renomear(string de, string para)
+    {
+        para = Ponte.NomeDePasta(para);
+        if (para == de) return null;
+        if (overlay!.Esperando) return "Espere a resposta chegar para renomear.";
+        try { ponte!.Renomear(de, para); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "Não consegui renomear. Feche arquivos abertos desse jogo e tente de novo."; }
+        cfg.Corrigir(de, para);
+        cfg.Salvar();
+        participativo?.Renomeado(de, para);
+        overlay.Renomeado(de, para);
+        return null;
+    }
+
+    /// Troca de pasta levando os jogos junto.
+    string? LevarPara(string nova)
+    {
+        if (ponte == null) return MudarPasta(nova) ? null : "Não consegui gravar nessa pasta. Escolha outra.";
+        if (overlay!.Esperando) return "Espere a resposta chegar para trocar de pasta.";
+        try { ponte.MudarPara(nova); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "Não consegui mover tudo. Feche a sua IA e tente de novo. " + e.Message; }
+        return MudarPasta(nova) ? null : "Não consegui gravar nessa pasta. Escolha outra.";
+    }
+
+    void AoAtalho()
+    {
+        aviso?.Close();
+        if (overlay == null) AbrirAjustes(); else overlay.Atalho();
+    }
+
+    void AoGuardarPrint()
+    {
+        if (overlay == null) { AbrirAjustes(); return; }
+        aviso?.Close();
+        Mostrar(CriarAvisoCurto(overlay.GuardarPrint()), 2.5);
+    }
+
+    void AbrirAjustes()
+    {
+        if (ajustes == null)
+        {
+            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, Renomear, () => ponte);
+            ajustes.Closed += (_, _) => ajustes = null;
+            ajustes.Show();
+        }
+        if (ajustes.WindowState == WindowState.Minimized) ajustes.WindowState = WindowState.Normal;
+        ajustes.Activate();
+    }
+
+    void CriarBandeja()
+    {
+        var menu = new WF.ContextMenuStrip();
+        menu.Items.Add("Configurações", null, (_, _) => AbrirAjustes());
+        menu.Items.Add("Abrir a pasta", null, (_, _) => { if (cfg.Pasta != null) Ajustes.AbrirNoExplorer(cfg.Pasta); });
+        menu.Items.Add("Sair", null, (_, _) => { bandeja!.Visible = false; Shutdown(); });
+        bandeja = new WF.NotifyIcon { Text = $"Escudeiro {Apoio.Versao}", Icon = Icone(), ContextMenuStrip = menu, Visible = true };
+        bandeja.DoubleClick += (_, _) => AbrirAjustes();
+    }
+
+    static System.Drawing.Icon Icone()
+    {
+        using var b = new System.Drawing.Bitmap(32, 32);
+        using (var g = System.Drawing.Graphics.FromImage(b))
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var fundo = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(0xDC, 0xE9, 0x75));
+            using var tinta = new System.Drawing.Pen(System.Drawing.Color.FromArgb(0x1B, 0x1E, 0x0C), 3.5f);
+            g.FillPolygon(fundo, new System.Drawing.PointF[] { new(3, 3), new(29, 3), new(29, 17), new(16, 30), new(3, 17) });
+            g.DrawLine(tinta, 10, 10, 22, 10);
+            g.DrawLine(tinta, 10, 16, 18, 16);
+        }
+        return System.Drawing.Icon.FromHandle(b.GetHicon());
+    }
+
+    /// Pop-up curto quando a resposta chega com a telinha fechada. Não rouba o foco do jogo.
+    void Avisar(string jogo, string texto)
+    {
+        aviso?.Close();
+        Mostrar(CriarAviso(jogo, texto, Nativo.NomeAtalho(cfg.Atalho)), 12);
+    }
+
+    void Mostrar(Window w, double segundos)
+    {
+        aviso = w;
+        var h = new WindowInteropHelper(w).EnsureHandle();
+        Nativo.Atravessavel(h, true);
+        Nativo.ForaDaCaptura(h, true); // não pode sair no próximo print
+        w.Show();
+        var (t, escala) = Nativo.Monitor(Nativo.GetForegroundWindow());
+        Nativo.SetWindowPos(h, Nativo.NoTopo, t.R - (int)(424 * escala), t.T + (int)(24 * escala), 0, 0, 0x0011);
+        var fim = new DispatcherTimer { Interval = TimeSpan.FromSeconds(segundos) };
+        fim.Tick += (_, _) => { fim.Stop(); w.Close(); };
+        w.Closed += (_, _) => { fim.Stop(); if (aviso == w) aviso = null; };
+        fim.Start();
+    }
+
+    public static Window CriarAviso(string jogo, string texto, string atalho, bool comentario = false)
+    {
+        Brush C(string n) => (Brush)Current.FindResource(n);
+        texto = texto.Replace("**", "").Replace("\n", " ");
+        if (texto.Length > 220) texto = texto[..220].TrimEnd() + "...";
+        var p = new StackPanel();
+        p.Children.Add(new TextBlock { Text = comentario ? $"Participativo em {jogo}" : $"Resposta sobre {jogo}", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
+        p.Children.Add(new TextBlock { Text = texto, FontSize = 14, LineHeight = 20, Foreground = C("Texto"), Margin = new Thickness(0, 5, 0, 8) });
+        p.Children.Add(new TextBlock { Text = comentario ? $"{atalho} para responder ou desligar" : $"{atalho} para ver tudo", FontSize = 12.5, Foreground = C("Texto2") });
+        return Cartao(p);
+    }
+
+    public static Window CriarAvisoCurto(string texto) =>
+        Cartao(new TextBlock { Text = texto, FontSize = 14, LineHeight = 20, Foreground = (Brush)Current.FindResource("Texto") });
+
+    static Window Cartao(UIElement p)
+    {
+        Brush C(string n) => (Brush)Current.FindResource(n);
+        return new Window
+        {
+            Title = "Escudeiro: aviso", WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true,
+            ShowInTaskbar = false, ShowActivated = false, Width = 400, SizeToContent = SizeToContent.Height, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"),
+            Content = new Border { Background = C("Fundo"), BorderBrush = C("Linha"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 13, 16, 13), Child = p }
+        };
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        bandeja?.Dispose();
+        base.OnExit(e);
+    }
+}
+
+/// Gera imagens da interface fora da tela, para conferir o visual sem atrapalhar quem está usando o PC.
+static class Amostras
+{
+    public static void Gerar(string pasta, string saida, string dados)
+    {
+        Directory.CreateDirectory(saida);
+        var ponte = new Ponte(pasta);
+        var cfg = Config.Abrir(dados);
+        var o = new Overlay(cfg, ponte) { Left = -9000, Top = 0, ShowActivated = false };
+        var nome = Directory.GetDirectories(pasta).Select(Path.GetFileName).First(n => !n!.StartsWith('.'))!;
+        o.Abrir(new Jogo(nome, IntPtr.Zero, Directory.GetFiles(pasta, "*.jpg", SearchOption.AllDirectories).FirstOrDefault() is { } j ? File.ReadAllBytes(j) : [1]));
+        foreach (var aba in new[] { "resposta", "passos", "tarefas", "planta" }) { o.Preparar(aba, false); Foto(o.Raiz, Path.Combine(saida, aba + ".png")); }
+        o.Preparar("mapa", false);
+        foreach (var (e, nomeFoto) in new[] { (false, "mapa-print"), (true, "mapa-esboco") }) { o.PrepararMapa(e, 1); Foto(o.Raiz, Path.Combine(saida, nomeFoto + ".png")); }
+        o.Preparar("planta", false, 5);
+        Foto(o.Raiz, Path.Combine(saida, "planta-area.png"));
+        o.PrepararZoom(4);
+        Foto(o.Raiz, Path.Combine(saida, "planta-zoom.png"));
+        for (int nv = 0; nv < (ponte.Historico(nome).LastOrDefault(c => c.Resposta.Planta != null)?.Resposta.Planta?.Niveis().Count ?? 0); nv++) { o.PrepararNivel(nv); Foto(o.Raiz, Path.Combine(saida, $"nivel-{nv}.png")); o.PrepararFim(); Foto(o.Raiz, Path.Combine(saida, $"nivel-{nv}-fim.png")); }
+        o.PrepararGuardados(5);
+        Foto(o.Raiz, Path.Combine(saida, "guardados.png"));
+        cfg.ParticipaEm.Add(nome);
+        o.PrepararParticipa(true);
+        Foto(o.Raiz, Path.Combine(saida, "participativo.png"));
+        o.PrepararParticipa(false);
+        o.PrepararPartidas(true);
+        Foto(o.Raiz, Path.Combine(saida, "partidas.png"));
+        o.PrepararPartidas(false);
+        o.PrepararAjuda(true);
+        Foto(o.Raiz, Path.Combine(saida, "ajuda.png"));
+        o.PrepararAjuda(false);
+        o.Preparar("tarefas", true);
+        Foto(o.Raiz, Path.Combine(saida, "fixado.png"));
+        o.Hide();
+        var a = new Ajustes(cfg, _ => null, _ => true, (_, _) => null, () => ponte) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false };
+        a.Show();
+        Foto(a.Raiz, Path.Combine(saida, "ajustes.png"));
+        a.AbrirJogos();
+        Foto(a.Raiz, Path.Combine(saida, "jogos.png"));
+        a.Close();
+        var n = new Ajustes(new Config(), _ => null, _ => true, (_, _) => null, () => null) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false };
+        n.Show();
+        Foto(n.Raiz, Path.Combine(saida, "primeira-vez.png"));
+        var v = App.CriarAviso(nome, ponte.Historico(nome).LastOrDefault()?.Resposta.Texto ?? "", cfg.Atalho);
+        v.Left = -9000;
+        v.Show();
+        Foto((FrameworkElement)v.Content, Path.Combine(saida, "aviso.png"));
+        v = App.CriarAviso(nome, "Três canteiros plantados e nenhuma cerca. Os coelhos do vale agradecem o banquete.", cfg.Atalho, comentario: true);
+        v.Left = -9000;
+        v.Show();
+        Foto((FrameworkElement)v.Content, Path.Combine(saida, "aviso-participativo.png"));
+    }
+
+    static void Foto(FrameworkElement e, string arquivo)
+    {
+        e.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        double l = e.ActualWidth, a = e.ActualHeight;
+        var d = new DrawingVisual();
+        using (var c = d.RenderOpen())
+        {
+            // Fundo claro e movimentado: o pior caso para ler texto sobre um jogo.
+            c.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0xE8, 0xE0, 0xC8), Color.FromRgb(0x5E, 0x86, 0x4B), 60), null, new Rect(0, 0, l + 40, a + 40));
+            c.DrawRectangle(new VisualBrush(e) { Stretch = Stretch.None, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, l, a) }, null, new Rect(20, 20, l, a));
+        }
+        var b = new RenderTargetBitmap((int)((l + 40) * 1.5), (int)((a + 40) * 1.5), 144, 144, PixelFormats.Pbgra32);
+        b.Render(d);
+        var p = new PngBitmapEncoder();
+        p.Frames.Add(BitmapFrame.Create(b));
+        using var f = File.Create(arquivo);
+        p.Save(f);
+    }
+}

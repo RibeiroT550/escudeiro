@@ -1,0 +1,100 @@
+# Escudeiro: desenho da primeira versão (aprovado em 2026-12-25)
+
+**Por quê:** ter um assistente a um atalho de distância em qualquer jogo, como o Win+G, sem minimizar o jogo.
+
+**Caminhos avaliados**
+- Só interface + pasta (**escolhido**): simples, serve para qualquer jogo e qualquer IA que leia pastas.
+- Kits por jogo que geram arquivos importáveis (ex.: Blueprints do RimWorld): adiado.
+- IA agindo dentro do jogo por mods: descartado nesta fase.
+
+**Como funciona:** o app grava pergunta e print na pasta; a IA do usuário, aberta nessa pasta, espera com
+`.escudeiro/esperar.ps1`, lê e grava a resposta; o app mostra. O app não faz login, não usa chave e não acessa a rede.
+
+**Primeira versão:** atalho (Ctrl+Alt+G ou o próximo livre, configurável), print, telinha com Resposta / Passo a passo / Tarefas / Planta,
+fixar na tela, escolha da pasta, prompt testado com o Claude Code.
+
+**Fora desta versão:** Steam, outras IAs testadas, importação para dentro do jogo, tela cheia exclusiva garantida.
+
+**Regras do código**
+- Só o app grava `tarefas.json`; a IA propõe tarefas na resposta. Evita um apagar o que o outro escreveu.
+- Nada é injetado no jogo: é uma janela comum do Windows, sempre no topo.
+- O print só vai para o disco quando a pergunta é enviada.
+
+## Versão 0.2 (2026-12-26): vários jogos e planta interativa
+
+- **Sem perfil por jogo:** a IA descobre o jogo e devolve `sugestoes`, que viram os botões. Nada a configurar.
+- **Formato pelo tipo de jogo:** planta (com andares e áreas abertas), passos, tabela ou só texto. Aba vazia não aparece.
+- **Medidas vêm do código**, a partir das coordenadas, nunca do texto da IA.
+- **Mouse mostra, clique age:** apontar (na planta ou na legenda) mostra medidas; clicar fixa e oferece "Pedir mudança".
+- **Versões:** respostas e plantas antigas continuam acessíveis; a pergunta leva a planta que está na tela (`planta_atual`).
+- **Transparência até 85%**, com sombra no texto para manter a leitura sobre cenário claro.
+- **Pasta com outros arquivos ganha a subpasta `Escudeiro`**, para não misturar com saves.
+
+## Versão 0.3 (2026-12-26): pasta própria e "Meus jogos"
+
+- **Pasta padrão `C:\Users\<nome>\Escudeiro`**, só confirmar. Fora de Documentos por causa de saves e da sincronização com a nuvem.
+- **Sem menu de criar pasta de jogo:** ela nasce na primeira pergunta. "Meus jogos" abre, renomeia, junta e apaga prints (vão para a Lixeira).
+- **Nome errado se corrige clicando nele;** a correção vale para as próximas vezes (`nomes` no config).
+- **Trocar de pasta leva os jogos junto**, tudo ou nada, e não toca no que não é do Escudeiro. Também por `--mudar-para <pasta>`.
+
+## Versão 0.4 (2026-12-26): mapa, mouse e código
+
+- **Mapa:** a IA manda pontos (posição na fonte, no print, ou nas duas) e o código alinha, enquadra e descreve a direção. Se o alinhamento errar mais de 3% da largura do print, os pontos da fonte não vão para o print. Sem `fonte`, a tela diz que é estimativa.
+- **Sem HTML da IA:** dados estruturados desenham rápido e sempre com a mesma aparência.
+- **Mouse:** se o jogo esconde o ponteiro, uma janela quase invisível cobre o jogo, o mouse é solto e levado à telinha. Se o ponteiro já aparece, nada muda e o jogo continua clicável. Clicar fora volta ao jogo.
+- **Teclado:** Ctrl+número escolhe a sugestão (só o número atrapalharia perguntas como "10 colonos"). Com o campo vazio, setas trocam de aba e rolam.
+- **Tela cheia exclusiva:** aviso por jogo, até "Entendi".
+- **Código:** bloco com linhas numeradas e recuo.
+- **Resposta parcialmente fora do formato:** o campo ruim é descartado e o resto aparece.
+
+## Versão 0.5 (2026-12-26): zoom, ajuda e código aberto
+
+- **Zoom na planta:** a roda aproxima no ponto do mouse, arrastar move, clicar continua marcando. Com a planta inteira, girar para trás volta a rolar a resposta. Nomes não crescem. Fixar ou ampliar mantém o zoom. Teclado: Ctrl e +, −, 0; Ctrl e setas andam.
+- **Botão "?":** sugestão e problema abrem as Issues, só com as versões preenchidas. Pix por chave aleatória, com teste que lê o QR Code. Ko-fi fica para quando a página existir.
+- **Miniatura do print:** o atalho captura a janela da frente, então o jogador vê o que vai junto antes de perguntar.
+- **Permissões mínimas para o Claude Code** em `.claude/settings.json`, sem tocar em arquivo que já exista.
+- **Respostas têm limite** de tamanho e de itens; vazios e números absurdos são descartados.
+- **Publicação:** o executável sai do GitHub Actions, com SHA-256 e atestado de origem, como rascunho que o autor confere.
+
+## Versão 0.6 (2026-12-26): print sempre atual e até 5 guardados
+
+- **Erro corrigido:** o print só era tirado ao abrir a telinha. Quem a deixava aberta, ia ao jogo e voltava enviava a foto antiga (no Defilade, três perguntas em 21 minutos com o mesmo print do menu).
+- **Agora** o print é refeito ao voltar para a telinha e antes de cada nova pergunta. A telinha fica fora da captura (`SetWindowDisplayAffinity`), sem piscar.
+- **Nunca foto velha:** se o jogo estiver minimizado ou coberto por outra janela, a pergunta vai sem print e a telinha diz "Sem print". Camadas que deixam o clique passar, como contador de FPS, não contam.
+- **Prints guardados:** até 5 por jogo, pelo botão + ou pelo atalho com Shift. Só na memória até perguntar; cancelar devolve. Vão em `prints_guardados`, com a hora.
+
+## Versão 0.7 (2026-12-26): a planta segue a regra de cada jogo
+
+- **Parede:** `parede` diz quanto da grade ela ocupa (1 = quadrado inteiro, 0 = na linha). Medidas, portas, sobreposição e desenho usam esse número. Sem o campo, vale 1, como nas respostas antigas, e a telinha avisa que é suposição.
+- **A IA entende antes de desenhar:** o prompt manda descobrir grade, parede, porta, tamanhos e tipo de construção, guardar na memória do jogo e escrever a regra em `como_funciona`. Ela aparece com o botão "Corrigir".
+- **Referências do terreno** usam as coordenadas da planta. O código escreve a distância até a construção; as muito distantes vão tracejadas para a beirada, sem encolher a planta. Listrado = já existe; cheio = a construir.
+- **3D:** a IA descreve peças (`volumes`) uma vez e o código gera as três vistas, então elas nunca se contradizem. Peça `oco` mostra só o contorno. Sem corte por camadas: três vistas bastam para começar.
+
+## Versão 0.8 (2026-12-26): prompt curto
+
+- O jogador cola um texto de poucas linhas (`CONVITE.md`) com o endereço da pasta; as instruções completas ficam em `PROMPT.md`, na pasta de trabalho, e não junto do executável, porque é a pasta que a IA consegue abrir.
+- `PROMPT.md` é regravado ao abrir o app e ao copiar o prompt.
+- Cada pergunta leva `instrucoes`, um código calculado do texto. Se for diferente do que a IA leu, ela relê o arquivo: atualizar o Escudeiro não exige colar tudo de novo.
+
+## Versão 0.9 (2026-12-26): modo Participativo
+
+- **Ligado por jogo, desligado de início.** Só fotografa com aquele jogo na frente; navegadores são recusados, porque qualquer aba iria junto.
+- **Conta tempo de jogo:** sair do jogo ou abrir a telinha pausa a contagem, e fazer uma pergunta zera.
+- **Não gasta à toa:** sem IA ouvindo, com a cena igual à anterior ou com outra janela por cima, não pergunta. A IA pode responder vazio, e nada aparece.
+- **Não atrapalha:** comentário com mais de 8 minutos é descartado; fora do jogo, só vai para o histórico. O id termina em `-c`, para 10 comentários no máximo ocuparem o histórico sem empurrar plantas.
+- O print é apagado depois da resposta.
+
+## Versão 0.10 (2026-12-26): partidas
+
+- **Estrutura:** a partida atual fica direto em `<Jogo>/`, onde a IA sempre olhou; as outras esperam em `<Jogo>/partidas/<nome>/`. Trocar é mover pastas no mesmo disco: instantâneo, sem copiar prints, e quem já usava não precisa converter nada.
+- **Duas memórias:** `jogo.md` (regras de construção, mods, preferências) vale para todas; `memoria.md` (fase, base, personagens) é da partida. Na primeira troca, mods e "Como se constrói" passam da memória antiga para `jogo.md`.
+- **A conversa da IA também lembra:** cada pergunta leva `partida` (`id`, `nome`, `nova`), e as instruções mandam esquecer o resto quando o `id` muda. O id não muda ao renomear.
+- **Seguro:** não troca com resposta a caminho; se um arquivo estiver preso, desfaz tudo; resposta sem pergunta correspondente não aparece no histórico.
+- A IA pode mandar `parece_nova_partida`; isso só abre o painel, e quem decide é o jogador.
+
+## Versão 0.11 (2026-12-26): abrir mostrando a janela
+
+- **Aberto pelo jogador:** mostra a janela sempre, com atalho, estado da IA e versão. **Junto com o Windows** (`--quieto`): fica perto do relógio. Quem já usava essa opção ganha o argumento na primeira abertura.
+- **Aberto de novo:** a segunda cópia sinaliza a primeira (evento `Local\Escudeiro.Mostrar`), que mostra a janela, e termina.
+- A versão aparece na janela e na dica do ícone.
+- **Revisão de segurança antes de publicar:** navegador renomeado continua bloqueado no Participativo; bibliotecas do Windows e o Explorer só são abertos da pasta do Windows; na geração de versões, os testes rodam sem permissão de escrita.

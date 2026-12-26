@@ -1,0 +1,67 @@
+# Uma etiqueta v0.5.0 gera o executável a partir deste código e cria um rascunho em Releases.
+# O autor confere e publica à mão.
+name: Gerar versão
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: versao-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Separado de propósito: os pacotes de teste vêm de terceiros e não podem rodar com permissão de escrita.
+  testar:
+    name: Testar
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test testes
+
+  gerar:
+    name: Compilar e criar o rascunho
+    needs: testar
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # criar o rascunho em Releases
+      id-token: write # assinar o atestado de origem
+      attestations: write # guardar o atestado
+      artifact-metadata: write # registrar o arquivo atestado
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Conferir se a etiqueta bate com a versão do projeto
+        shell: pwsh
+        run: |
+          $versao = ([xml](Get-Content src/Escudeiro.csproj)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_NAME -ne "v$versao") { throw "Etiqueta $env:GITHUB_REF_NAME, projeto $versao" }
+      - name: Gerar o executável
+        shell: pwsh
+        run: |
+          ./app-gerar.ps1
+          $hash = (Get-FileHash app/Escudeiro.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  Escudeiro.exe" | Out-File app/Escudeiro.exe.sha256 -Encoding ascii
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: app/Escudeiro.exe
+      - name: Criar o rascunho
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME app/Escudeiro.exe app/Escudeiro.exe.sha256 --repo $env:GITHUB_REPOSITORY --draft --verify-tag --generate-notes

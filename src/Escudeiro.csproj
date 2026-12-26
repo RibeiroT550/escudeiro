@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.11.0</Version>
+    <Authors>Thiago Augusto Ribeiro</Authors>
+    <Product>Escudeiro</Product>
+    <Copyright>Copyright (C) 2026 Thiago Augusto Ribeiro</Copyright>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/RibeiroT550/escudeiro</RepositoryUrl>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Resource Include="Imagens\pix.png" />
+    <EmbeddedResource Include="Pasta\PROMPT.md" LogicalName="PROMPT.md" />
+    <EmbeddedResource Include="Pasta\CONVITE.md" LogicalName="CONVITE.md" />
+    <EmbeddedResource Include="Pasta\claude-settings.json" LogicalName="claude-settings.json" />
+    <EmbeddedResource Include="Pasta\esperar.ps1" LogicalName="esperar.ps1" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,153 @@
+<Window x:Class="Escudeiro.Overlay"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Escudeiro" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        Topmost="True" ShowInTaskbar="False" Width="480" Height="720" MinWidth="380" MinHeight="320"
+        FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Grid x:Name="Raiz">
+    <Border x:Name="Painel" CornerRadius="10" BorderBrush="{StaticResource Linha}" BorderThickness="1">
+      <Border.Background><SolidColorBrush x:Name="FundoPainel" Color="{StaticResource CorFundo}"/></Border.Background>
+      <DockPanel x:Name="Miolo" Margin="16,10,16,12">
+
+        <DockPanel x:Name="Cabecalho" DockPanel.Dock="Top" Background="Transparent" MouseLeftButtonDown="Arrastar">
+          <StackPanel x:Name="Botoes" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,-6,0" VerticalAlignment="Top">
+            <Button Style="{StaticResource BotaoIcone}" Content="&#xE718;" ToolTip="Fixar sobre o jogo: os cliques passam direto" AutomationProperties.Name="Fixar" Click="AoFixar"/>
+            <Button x:Name="BotaoParticipa" Style="{StaticResource BotaoIcone}" Content="&#xE8BD;" ToolTip="Modo Participativo: sua IA comenta o jogo sozinha" AutomationProperties.Name="Modo Participativo" Click="AoParticipa"/>
+            <Button x:Name="BotaoAjuda" Style="{StaticResource BotaoIcone}" Content="&#xE897;" ToolTip="Ajuda, sugestões e apoio" AutomationProperties.Name="Ajuda" Click="AoAjuda"/>
+            <Button Style="{StaticResource BotaoIcone}" Content="&#xE713;" ToolTip="Configurações" AutomationProperties.Name="Configurações" Click="AoConfigurar"/>
+            <Button Style="{StaticResource BotaoIcone}" Content="&#xE8BB;" ToolTip="Fechar (Esc)" AutomationProperties.Name="Fechar" Click="AoFechar"/>
+          </StackPanel>
+          <StackPanel Margin="0,4,0,0">
+            <Button x:Name="BotaoNome" Click="AoEditarNome" Background="Transparent" BorderThickness="0" Padding="4,0" Margin="-4,0,0,0" HorizontalAlignment="Left"
+                    ToolTip="Nome errado? Clique para corrigir" AutomationProperties.Name="Corrigir o nome do jogo">
+              <TextBlock x:Name="NomeJogo" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Texto}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </Button>
+            <TextBox x:Name="CampoNome" Visibility="Collapsed" MaxLength="60" AutomationProperties.Name="Nome do jogo" PreviewKeyDown="AoTeclarNome" LostKeyboardFocus="AoSairDoNome"/>
+            <WrapPanel x:Name="LinhaEstado" Margin="0,2,0,0">
+              <Ellipse x:Name="PontoEstado" Width="8" Height="8" VerticalAlignment="Center" Margin="0,1,7,0"/>
+              <TextBlock x:Name="TextoEstado" FontSize="12.5" Foreground="{StaticResource Texto2}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+              <Button x:Name="BotaoPartida" Click="AoPartidas" Background="Transparent" BorderThickness="0" Padding="4,1" Margin="-4,0,0,0" ToolTip="Começar outra partida ou continuar uma anterior" AutomationProperties.Name="Partidas">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock x:Name="NomePartida" FontSize="12.5" Foreground="{StaticResource Texto}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="130"/>
+                  <TextBlock Text="&#xE70D;" FontFamily="{StaticResource Icones}" FontSize="9" Foreground="{StaticResource Texto2}" VerticalAlignment="Center" Margin="5,1,0,0"/>
+                </StackPanel>
+              </Button>
+            </WrapPanel>
+          </StackPanel>
+        </DockPanel>
+
+        <Grid>
+        <DockPanel x:Name="Corpo">
+        <DockPanel x:Name="Rodape" DockPanel.Dock="Bottom" Margin="0,10,0,0">
+          <Thumb DockPanel.Dock="Right" Width="18" Height="18" Cursor="SizeNWSE" DragDelta="Redimensionar" ToolTip="Redimensionar" Margin="8,0,-8,-4">
+            <Thumb.Template><ControlTemplate TargetType="Thumb"><Grid Background="Transparent">
+              <Path Data="M4,14 L14,4 M9,14 L14,9" Stroke="{StaticResource Texto2}" StrokeThickness="1.5"/></Grid></ControlTemplate></Thumb.Template>
+          </Thumb>
+          <CheckBox x:Name="ComPrint" DockPanel.Dock="Right" Content="Enviar print" IsChecked="True" FontSize="12.5" VerticalAlignment="Center" Checked="AoMarcarPrint" Unchecked="AoMarcarPrint"/>
+          <Button x:Name="Guardar" DockPanel.Dock="Right" Style="{StaticResource BotaoIcone}" Content="&#xE710;" Margin="-6,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="Guardar este print" Click="AoGuardar" ToolTipService.ShowOnDisabled="True"/>
+          <Border x:Name="CaixaPrint" DockPanel.Dock="Right" BorderBrush="{StaticResource Linha}" BorderThickness="1" Margin="8,0,10,0" VerticalAlignment="Center" Background="{StaticResource Fundo}"
+                  ToolTipService.InitialShowDelay="150" ToolTipService.ShowDuration="60000">
+            <Image x:Name="Miniatura" MaxWidth="84" MaxHeight="48" AutomationProperties.Name="Print que será enviado"/>
+          </Border>
+          <TextBlock Text="Transparência" FontSize="12.5" Foreground="{StaticResource Texto2}" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="NoWrap"/>
+          <Slider x:Name="Transparencia" Minimum="0" Maximum="0.85" LargeChange="0.1" SmallChange="0.05" MaxWidth="110" VerticalAlignment="Center"
+                  AutomationProperties.Name="Transparência" ValueChanged="AoMudarTransparencia"/>
+        </DockPanel>
+
+        <StackPanel x:Name="Entrada" DockPanel.Dock="Top" Margin="0,14,0,0">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBox x:Name="Campo" TextWrapping="Wrap" MaxHeight="110" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Sua pergunta" PreviewKeyDown="AoTeclar" TextChanged="AoDigitar"/>
+            <TextBlock x:Name="Dica" Text="Pergunte sobre o que está na tela" Foreground="{StaticResource Texto2}" FontSize="14" Margin="12,9,0,0" IsHitTestVisible="False"/>
+            <Button x:Name="Enviar" Grid.Column="1" Style="{StaticResource Principal}" Content="Perguntar" Margin="8,0,0,0" Padding="14,8" VerticalAlignment="Top" Click="AoEnviar"/>
+          </Grid>
+          <WrapPanel x:Name="Guardados" Margin="0,9,0,0" Visibility="Collapsed"/>
+          <WrapPanel x:Name="Sugestoes" Margin="0,9,-6,-6"/>
+        </StackPanel>
+
+        <Border x:Name="PainelPartidas" DockPanel.Dock="Top" Background="{StaticResource Campo}" CornerRadius="6" Padding="12,10" Margin="0,12,0,0" Visibility="Collapsed">
+          <StackPanel>
+            <TextBlock x:Name="AvisoPartidas" FontSize="13" Foreground="{StaticResource Texto}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
+            <DockPanel>
+              <Button x:Name="NovaPartida" DockPanel.Dock="Right" Style="{StaticResource Principal}" Content="Nova partida" Margin="8,0,0,0" Click="AoNovaPartida"/>
+              <TextBox x:Name="CampoPartida" MaxLength="40" VerticalContentAlignment="Center" AutomationProperties.Name="Nome da partida atual" ToolTip="Nome da partida atual. Enter salva." PreviewKeyDown="AoTeclarPartida" LostKeyboardFocus="AoSairDaPartida"/>
+            </DockPanel>
+            <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,8,0,0"><StackPanel x:Name="ListaPartidas"/></ScrollViewer>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="PainelParticipa" DockPanel.Dock="Top" Background="{StaticResource Campo}" CornerRadius="6" Padding="12,10" Margin="0,12,0,0" Visibility="Collapsed">
+          <StackPanel>
+            <DockPanel>
+              <Button x:Name="LigarParticipa" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="10,0,0,0" Click="AoLigarParticipa"/>
+              <TextBlock x:Name="TextoParticipa" FontSize="13" Foreground="{StaticResource Texto}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+            <WrapPanel x:Name="OpcoesParticipa" Margin="-2,6,0,0"/>
+            <TextBlock x:Name="CustoParticipa" FontSize="12.5" Foreground="{StaticResource Texto2}" Margin="0,4,0,0"/>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="AvisoTela" DockPanel.Dock="Top" Background="{StaticResource Campo}" CornerRadius="6" Padding="12,9" Margin="0,12,0,0" Visibility="Collapsed">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Entendi" Background="{StaticResource CampoAtivo}" VerticalAlignment="Center" Margin="10,0,0,0" Click="AoEntenderTela"/>
+            <TextBlock FontSize="13" Foreground="{StaticResource Texto}" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Text="Este jogo parece estar em tela cheia exclusiva. Nas opções de vídeo dele, escolha tela cheia sem bordas ou janela, para a telinha não minimizar o jogo."/>
+          </DockPanel>
+        </Border>
+
+        <Border x:Name="Andamento" DockPanel.Dock="Top" Background="{StaticResource Campo}" CornerRadius="6" Padding="12,9" Margin="0,12,0,0" Visibility="Collapsed">
+          <DockPanel>
+            <Button x:Name="AcaoAndamento" DockPanel.Dock="Right" Content="Cancelar" Background="{StaticResource CampoAtivo}" VerticalAlignment="Center" Margin="10,0,0,0" Click="AoAcaoAndamento"/>
+            <TextBlock x:Name="TextoAndamento" FontSize="13" Foreground="{StaticResource Texto}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+          </DockPanel>
+        </Border>
+
+        <StackPanel x:Name="Abas" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,10,0,0">
+          <RadioButton x:Name="AbaResposta" Style="{StaticResource Aba}" GroupName="a" Content="Resposta" Checked="AoTrocarAba"/>
+          <RadioButton x:Name="AbaPassos" Style="{StaticResource Aba}" GroupName="a" Content="Passo a passo" Checked="AoTrocarAba"/>
+          <RadioButton x:Name="AbaTarefas" Style="{StaticResource Aba}" GroupName="a" Content="Tarefas" Checked="AoTrocarAba"/>
+          <RadioButton x:Name="AbaPlanta" Style="{StaticResource Aba}" GroupName="a" Content="Planta" Checked="AoTrocarAba"/>
+          <RadioButton x:Name="AbaMapa" Style="{StaticResource Aba}" GroupName="a" Content="Mapa" Checked="AoTrocarAba"/>
+        </StackPanel>
+
+        <ScrollViewer x:Name="Rolagem" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,-8,0">
+          <StackPanel x:Name="Conteudo" Margin="0,0,10,0"/>
+        </ScrollViewer>
+        </DockPanel>
+
+        <ScrollViewer x:Name="Ajuda" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,14,-8,0">
+          <StackPanel Margin="0,0,10,0">
+            <Button x:Name="VoltarAjuda" Content="Voltar às perguntas" HorizontalAlignment="Left" Click="AoAjuda"/>
+
+            <TextBlock Text="Ajude a melhorar" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,20,0,4"/>
+            <TextBlock FontSize="13.5" LineHeight="20" Foreground="{StaticResource Texto2}"
+                       Text="Abre o GitHub no navegador. É preciso ter uma conta, e o que você escrever fica público. Só a versão do Escudeiro e a do Windows vão preenchidas."/>
+            <WrapPanel Margin="0,10,0,0">
+              <Button Content="Enviar sugestão" Padding="14,7" Margin="0,0,8,6" Click="AoSugerir"/>
+              <Button Content="Reportar problema" Padding="14,7" Margin="0,0,8,6" Click="AoReportar"/>
+            </WrapPanel>
+
+            <TextBlock Text="Apoie o projeto" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,20,0,4"/>
+            <TextBlock FontSize="13.5" LineHeight="20" Foreground="{StaticResource Texto2}"
+                       Text="O Escudeiro é gratuito, com ou sem apoio. Se quiser contribuir, faça um Pix de qualquer valor pelo app do seu banco."/>
+            <DockPanel Margin="0,12,0,0">
+              <Border DockPanel.Dock="Left" Background="White" CornerRadius="6" Padding="4" VerticalAlignment="Top" Margin="0,0,14,0">
+                <Image Source="Imagens/pix.png" Width="160" Height="160" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="QR Code do Pix"/>
+              </Border>
+              <StackPanel>
+                <TextBlock x:Name="Recebedor" FontSize="13.5" LineHeight="20" Foreground="{StaticResource Texto}"/>
+                <TextBox x:Name="ChavePix" IsReadOnly="True" TextWrapping="Wrap" FontSize="13" Margin="0,10,0,0" AutomationProperties.Name="Chave Pix"/>
+                <Button x:Name="CopiarPix" Style="{StaticResource Principal}" Content="Copiar chave Pix" Padding="14,8" Margin="0,8,0,0" HorizontalAlignment="Left" Click="AoCopiarPix"/>
+              </StackPanel>
+            </DockPanel>
+            <TextBlock x:Name="AvisoPix" FontSize="13" Foreground="{StaticResource Texto2}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+
+            <TextBlock x:Name="Sobre" FontSize="13" Foreground="{StaticResource Texto2}" Margin="0,18,0,0"/>
+            <Button Content="Ver o código no GitHub" HorizontalAlignment="Left" Margin="0,8,0,4" Click="AoVerCodigo"/>
+          </StackPanel>
+        </ScrollViewer>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

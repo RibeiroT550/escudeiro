@@ -1,0 +1,35 @@
+name: Reportar problema
+description: Algo não funcionou como deveria
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Esta página é pública.** Antes de anexar um print, confira se ele não mostra conversas, nomes, e-mails ou outros dados pessoais. Caminhos como `C:\Users\seu-nome` também mostram o seu nome.
+  - type: textarea
+    id: ocorrido
+    attributes:
+      label: O que aconteceu?
+      description: O que você fez, o que esperava e o que apareceu.
+    validations:
+      required: true
+  - type: input
+    id: jogo
+    attributes:
+      label: Jogo e modo de tela
+      placeholder: "Ex.: Minecraft, janela"
+  - type: input
+    id: ia
+    attributes:
+      label: Qual IA você usa?
+      placeholder: "Ex.: Claude Code, Antigravity"
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Escudeiro
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versão do Windows

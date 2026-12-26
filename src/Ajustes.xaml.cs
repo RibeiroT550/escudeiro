@@ -1,0 +1,217 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
+
+namespace Escudeiro;
+
+public partial class Ajustes : Window
+{
+    const string Chave = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    readonly Config cfg;
+    readonly Func<string, string?> levarPara;
+    readonly Func<string, bool> mudarAtalho;
+    readonly Func<string, string, string?> renomear;
+    readonly Func<Ponte?> ponte;
+
+    public Ajustes(Config cfg, Func<string, string?> levarPara, Func<string, bool> mudarAtalho, Func<string, string, string?> renomear, Func<Ponte?> ponte)
+    {
+        this.cfg = cfg;
+        this.levarPara = levarPara;
+        this.mudarAtalho = mudarAtalho;
+        this.renomear = renomear;
+        this.ponte = ponte;
+        InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height; // tela pequena ou com zoom do Windows: rola
+        TextoVersao.Text = "Versão " + Apoio.Versao;
+        CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho);
+        MostrarDicaPrint();
+        using var k = Registry.CurrentUser.OpenSubKey(Chave);
+        Iniciar.IsChecked = k?.GetValue("Escudeiro") != null;
+        ApagarAntigos.IsChecked = cfg.ApagarPrintsAntigos;
+        Atualizar();
+        var ritmo = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        ritmo.Tick += (_, _) => MostrarSituacao();
+        ritmo.Start();
+        Closed += (_, _) => ritmo.Stop();
+    }
+
+    void MostrarSituacao()
+    {
+        var p = ponte();
+        Situacao.Visibility = p == null ? Visibility.Collapsed : Visibility.Visible;
+        Apresentacao.Visibility = p == null ? Visibility.Visible : Visibility.Collapsed;
+        Passo1.Margin = new Thickness(0, p == null ? 22 : 4, 0, 8);
+        if (p == null) return;
+        var atalho = Nativo.NomeAtalho(cfg.Atalho);
+        TextoSituacao.Text = cfg.AtalhoOcupado ? $"{atalho} já é usado por outro programa. Escolha outro no passo 3." : $"O Escudeiro está ligado. No jogo, aperte {atalho}.";
+        TextoSituacao.Foreground = (Brush)FindResource(cfg.AtalhoOcupado ? "Alerta" : "Texto");
+        bool ia = p.Estado(null) != EstadoIA.Desconectada;
+        PontoIA.Fill = (Brush)FindResource(ia ? "Acento" : "Alerta");
+        TextoIA.Text = ia ? "Sua IA está conectada." : "Sua IA ainda não está conectada. Siga o passo 2.";
+    }
+
+    void Atualizar()
+    {
+        MostrarSituacao();
+        bool pronta = cfg.Pasta != null;
+        CampoPasta.Text = cfg.Pasta ?? Ponte.PastaPadrao;
+        Usar.Visibility = pronta ? Visibility.Collapsed : Visibility.Visible;
+        Abrir.Visibility = AbaJogos.Visibility = pronta ? Visibility.Visible : Visibility.Collapsed;
+        // Um passo de cada vez: o resto só aparece depois que existe uma pasta.
+        Depois.Visibility = Abrir.Visibility;
+        if (Ponte.Compartilhada(CampoPasta.Text)) AvisarPasta("Esta pasta parece estar na nuvem ou na rede. Seus prints podem sair do PC, e quem grava nela pode mudar o que a sua IA executa. Prefira uma pasta só deste PC.", false);
+        else AvisarPasta(pronta ? "" : "Só o Escudeiro e a sua IA usam esta pasta. Ela será criada agora.", true);
+    }
+
+    void AvisarPasta(string s, bool ok)
+    {
+        AvisoPasta.Text = s;
+        AvisoPasta.Visibility = s == "" ? Visibility.Collapsed : Visibility.Visible;
+        AvisoPasta.Foreground = (Brush)FindResource(ok ? "Texto2" : "Alerta");
+    }
+
+    void Escolhida(string pasta)
+    {
+        bool tinha = cfg.Pasta != null;
+        if (levarPara(pasta) is { } erro) { AvisarPasta(erro, false); return; }
+        Atualizar();
+        if (tinha && !Ponte.Compartilhada(pasta)) AvisarPasta("Seus jogos foram junto. Abra sua IA na pasta nova e cole o prompt de novo.", true);
+    }
+
+    void AoUsar(object s, RoutedEventArgs e) => Escolhida(Ponte.PastaPadrao);
+
+    void AoAbrir(object s, RoutedEventArgs e) => AbrirNoExplorer(cfg.Pasta!);
+
+    internal static void AbrirNoExplorer(string pasta) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { ArgumentList = { pasta } });
+
+    void AoEscolher(object s, RoutedEventArgs e)
+    {
+        var d = new OpenFolderDialog { Title = "Onde guardar a pasta do Escudeiro" };
+        if (d.ShowDialog(this) == true) Escolhida(Ponte.PastaDeTrabalho(d.FolderName));
+    }
+
+    public void AbrirJogos() => AbaJogos.IsChecked = true;
+
+    void AoTrocarAba(object s, RoutedEventArgs e)
+    {
+        if (PainelJogos == null) return;
+        bool jogos = AbaJogos.IsChecked == true;
+        PainelJogos.Visibility = jogos ? Visibility.Visible : Visibility.Collapsed;
+        Conexao.Visibility = jogos ? Visibility.Collapsed : Visibility.Visible;
+        if (jogos) ListarJogos("");
+    }
+
+    void ListarJogos(string aviso)
+    {
+        AvisoJogos.Text = aviso;
+        ListaJogos.Children.Clear();
+        var jogos = ponte()?.Jogos() ?? [];
+        if (jogos.Count == 0) AvisoJogos.Text = "Nenhum jogo ainda. Abra um jogo, aperte o atalho e faça a primeira pergunta.";
+        foreach (var j in jogos) ListaJogos.Children.Add(Linha(j));
+    }
+
+    internal static string Quando(DateTime d) => (DateTime.Today - d.Date).Days switch { <= 0 => "hoje", 1 => "ontem", < 30 and var n => $"há {n} dias", _ => d.ToString("dd/MM/yyyy") };
+
+    Border Linha(ResumoJogo j)
+    {
+        var nome = new TextBlock { Text = j.Nome, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Texto"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+        var campo = new TextBox { Text = j.Nome, MaxLength = 60, Visibility = Visibility.Collapsed };
+        System.Windows.Automation.AutomationProperties.SetName(campo, "Novo nome de " + j.Nome);
+        var dados = new TextBlock { FontSize = 13, Foreground = (Brush)FindResource("Texto2"), Margin = new Thickness(0, 2, 0, 0),
+            Text = $"{j.Perguntas} {(j.Perguntas == 1 ? "pergunta" : "perguntas")}, {Quando(j.Ultima)}" + (j.Partidas > 1 ? $". {j.Partidas} partidas" : "") + (j.Prints == 0 ? "" : $". {j.Prints} {(j.Prints == 1 ? "print" : "prints")}, {j.BytesPrints / 1048576.0:0.0} MB") };
+        var botoes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        Button B(string t, Action a, bool ativo = true)
+        {
+            var b = new Button { Content = t, Margin = new Thickness(0, 0, 6, 0), IsEnabled = ativo };
+            System.Windows.Automation.AutomationProperties.SetName(b, $"{t}: {j.Nome}");
+            b.Click += (_, _) => a();
+            botoes.Children.Add(b);
+            return b;
+        }
+        void Editar(bool sim)
+        {
+            campo.Visibility = sim ? Visibility.Visible : Visibility.Collapsed;
+            nome.Visibility = sim ? Visibility.Collapsed : Visibility.Visible;
+            if (sim) { campo.Focus(); campo.SelectAll(); AvisoJogos.Text = "Enter salva, Esc cancela. Use o nome de outro jogo da lista para juntar os dois."; }
+        }
+        B("Abrir pasta", () => AbrirNoExplorer(ponte()!.PastaDoJogo(j.Nome)));
+        B("Renomear", () => Editar(true));
+        B("Apagar prints", () =>
+        {
+            if (MessageBox.Show(this, $"Mandar {j.Prints} prints de {j.Nome} para a Lixeira? As perguntas, respostas e tarefas continuam.", "Escudeiro", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            try
+            {
+                foreach (var pasta in ponte()!.PastasDePrints(j.Nome)) Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(pasta,
+                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                ListarJogos("Prints na Lixeira.");
+            }
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or OperationCanceledException) { ListarJogos("Não consegui apagar os prints. Tente de novo."); }
+        }, j.Prints > 0);
+        campo.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) { e.Handled = true; Editar(false); AvisoJogos.Text = ""; }
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            if (string.IsNullOrWhiteSpace(campo.Text)) return;
+            var erro = renomear(j.Nome, campo.Text);
+            ListarJogos(erro ?? "Nome salvo. O Escudeiro vai lembrar dele.");
+        };
+        return new Border { BorderBrush = (Brush)FindResource("CampoLinha"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 12, 0, 14),
+            Child = new StackPanel { Children = { nome, campo, dados, botoes } } };
+    }
+
+    void Avisar(string s, bool ok) { Aviso.Text = s; Aviso.Foreground = (Brush)FindResource(ok ? "Acento" : "Alerta"); }
+
+    void AoCopiar(object s, RoutedEventArgs e) { Clipboard.SetText(ponte()?.Convite() ?? ""); Avisar("Copiado. Cole na sua IA.", true); }
+
+    void AoGravarAtalho(object s, KeyEventArgs e)
+    {
+        var k = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (k is Key.Tab or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
+        e.Handled = true;
+        var m = Keyboard.Modifiers;
+        if (m == ModifierKeys.None && k is < Key.F1 or > Key.F24) { Dica("Use Ctrl, Alt ou Shift junto, ou uma tecla F.", false); return; }
+        var texto = (m.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") + (m.HasFlag(ModifierKeys.Alt) ? "Alt+" : "") + (m.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + k;
+        if (mudarAtalho(texto)) { CampoAtalho.Text = Nativo.NomeAtalho(texto); MostrarDicaPrint(); MostrarSituacao(); Dica("Atalho trocado.", true); }
+        else Dica($"{Nativo.NomeAtalho(texto)} já é usado por outro programa.", false);
+    }
+
+    void MostrarDicaPrint() => DicaPrint.Text = cfg.AtalhoPrint is { } a
+        ? $"Para juntar vários momentos numa pergunta só, aperte {Nativo.NomeAtalho(a)} durante o jogo: guarda até 5 prints sem abrir a telinha."
+        : "Para juntar vários momentos numa pergunta só, use o botão + ao lado do print, na telinha: guarda até 5.";
+
+    public void Dica(string s, bool ok) { DicaAtalho.Text = s; DicaAtalho.Foreground = (Brush)FindResource(ok ? "Acento" : "Alerta"); }
+
+    void AoIniciar(object s, RoutedEventArgs e)
+    {
+        using var k = Registry.CurrentUser.CreateSubKey(Chave);
+        if (Iniciar.IsChecked == true) k.SetValue("Escudeiro", Comando($"\"{Environment.ProcessPath}\""));
+        else k.DeleteValue("Escudeiro", false);
+    }
+
+    /// O comando de início, sem abrir a janela. Até a 0.10 ele não tinha o argumento.
+    public static string Comando(string atual) => atual.EndsWith(" " + App.Quieto) ? atual : atual + " " + App.Quieto;
+
+    public static void AtualizarInicio()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(Chave, true);
+            if (k?.GetValue("Escudeiro") is string s && Comando(s) != s) k.SetValue("Escudeiro", Comando(s));
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException) { } // só abriria a janela junto com o Windows
+    }
+
+    void AoApagarAntigos(object s, RoutedEventArgs e)
+    {
+        cfg.ApagarPrintsAntigos = ApagarAntigos.IsChecked == true;
+        cfg.Salvar();
+        if (!cfg.ApagarPrintsAntigos || ponte() is not { } p) return;
+        int n = App.LimparPrints(p);
+        ListarJogos(n == 0 ? "Nenhum print com mais de 30 dias por enquanto." : $"{n} {(n == 1 ? "print foi" : "prints foram")} para a Lixeira.");
+    }
+
+    void AoFechar(object s, RoutedEventArgs e) => Close();
+}

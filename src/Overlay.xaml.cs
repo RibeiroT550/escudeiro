@@ -1,0 +1,1170 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace Escudeiro;
+
+public partial class Overlay : Window
+{
+    enum Modo { Oculto, Aberto, Fixado }
+
+    readonly Config cfg;
+    readonly DispatcherTimer relogio = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    readonly IntPtr hwnd;
+    readonly DispatcherTimer guarda = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    /// Cobre o jogo que esconde o mouse: o ponteiro volta a aparecer e o clique não chega no jogo.
+    Window? veu;
+    (int X, int Y)? mouseAntes;
+    Ponte ponte;
+    Modo modo;
+    Jogo jogo = new("", IntPtr.Zero, null);
+    string tipo = "geral";
+    List<Conversa> historico = [];
+    /// Quantas versões para trás o jogador está vendo; zera quando chega resposta nova.
+    int recuo, andar;
+    int[]? antesDeAmpliar;
+    /// O zoom sobrevive a ampliar, fixar e trocar de aba; muda a planta ou o andar, volta a ver tudo.
+    (Planta De, int Andar, Lente Lente)? vista;
+    (string Jogo, string Id, DateTime Desde)? pendente;
+
+    const int MaxGuardados = 5;
+    /// Por jogo, só na memória: nada vai para o disco antes da pergunta.
+    readonly Dictionary<string, List<PrintGuardado>> guardados = [];
+    List<PrintGuardado> enviados = [];
+    /// O print já foi numa pergunta / o jogador saiu da telinha aberta e voltou: nos dois casos ele ficou velho.
+    bool usado, saiu;
+    /// Trocado nos testes, que não têm um jogo na tela.
+    public Func<IntPtr, byte[]?> Fotografar { get; set; } = Nativo.Fotografar;
+
+    public event Action? PedirConfiguracao;
+    public Func<string, string, string?>? PedirRenomear;
+    public bool Esperando => pendente != null;
+    /// Chegou resposta com a telinha fechada.
+    public event Action<string, string>? RespostaEscondida;
+
+    static readonly (string Rotulo, string Texto, string Tipo)[] Fixas =
+    [
+        ("O que eu faço agora?", "O que eu faço agora?", "geral"),
+        ("Não entendi esta tela", "Não entendi o que devo fazer nesta tela. Me explique.", "geral"),
+    ];
+    /// Só até a IA conhecer o jogo e sugerir as dela. "..." = o jogador completa a frase.
+    static readonly (string Rotulo, string Texto, string Tipo)[] Iniciais =
+    [
+        ("Passo a passo", "Me dê um passo a passo do que fazer a partir daqui.", "passos"),
+        ("Lista de tarefas", "Monte uma lista de tarefas para esta fase do jogo.", "tarefas"),
+        ("Me ajude a planejar...", "Me ajude a planejar...", "geral"),
+    ];
+
+    public Overlay(Config cfg, Ponte ponte)
+    {
+        this.cfg = cfg;
+        this.ponte = ponte;
+        InitializeComponent();
+        hwnd = new WindowInteropHelper(this).EnsureHandle();
+        Transparencia.Value = cfg.Transparencia;
+        AplicarTransparencia();
+        KeyDown += (_, e) => { if (e.Key != Key.Escape) return; if (NaAjuda) MostrarAjuda(false); else Ocultar(); };
+        ChavePix.Text = Apoio.ChavePix;
+        Recebedor.Inlines.Add(new Run("Antes de pagar, confira o nome no banco: "));
+        Recebedor.Inlines.Add(new Run(Apoio.Recebedor) { FontWeight = FontWeights.SemiBold });
+        Recebedor.Inlines.Add(new Run(". Se aparecer outro, não pague."));
+        Sobre.Text = $"Escudeiro {Apoio.Versao}. Código aberto, licença GPL-3.0.";
+        PreviewKeyDown += AoTeclarJanela;
+        Deactivated += (_, _) => saiu = modo == Modo.Aberto;
+        Activated += (_, _) => { if (saiu && modo == Modo.Aberto) RenovarPrint(); };
+        guarda.Tick += (_, _) => GuardarMouse();
+        relogio.Tick += (_, _) => Verificar();
+        AbaResposta.IsChecked = true;
+    }
+
+    void MontarSugestoes()
+    {
+        Sugestoes.Children.Clear();
+        var daIA = historico.LastOrDefault(c => c.Resposta.Sugestoes is { Count: > 0 })?.Resposta.Sugestoes!
+            .Where(x => !string.IsNullOrWhiteSpace(x)).Take(3).Select(x => (x.Trim(), x.Trim(), "geral"));
+        foreach (var (rotulo, texto, tipoDela) in daIA == null ? Fixas.Concat(Iniciais) : Fixas.Take(1).Concat(daIA))
+        {
+            var nome = new TextBlock { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 245 };
+            nome.Inlines.Add(new Run($"{Sugestoes.Children.Count + 1}  ") { Foreground = Cor("Texto2"), FontSize = 11.5 });
+            nome.Inlines.Add(new Run(rotulo));
+            var b = new Button { Content = nome, ToolTip = $"{rotulo} (Ctrl+{Sugestoes.Children.Count + 1})", Margin = new Thickness(0, 0, 6, 6) };
+            System.Windows.Automation.AutomationProperties.SetName(b, rotulo);
+            b.Click += (_, _) => { if (texto.EndsWith("...")) Completar(texto[..^3].TrimEnd() + " ", tipoDela); else { tipo = tipoDela; Perguntar(texto); } };
+            Sugestoes.Children.Add(b);
+        }
+    }
+
+    void Completar(string inicio, string tipoDela)
+    {
+        Campo.Text = inicio;
+        tipo = tipoDela;
+        Campo.CaretIndex = inicio.Length;
+        Campo.Focus();
+    }
+
+    public void TrocarPonte(Ponte p) { ponte = p; pendente = null; if (jogo.Nome != "") Carregar(jogo.Nome); }
+
+    public void Atalho()
+    {
+        if (modo == Modo.Aberto) { Ocultar(); return; }
+        var (escondido, mx, my) = Nativo.Mouse(); // tudo isto antes de aparecer, enquanto o jogo ainda está na frente
+        bool exclusiva = Nativo.TelaCheiaExclusiva();
+        var atual = JogoNaFrente();
+        Abrir(atual);
+        // ponytail: só o monitor do jogo importa; várias telas com DPI diferente usam o DPI do monitor do jogo
+        Posicionar();
+        Activate();
+        Campo.Focus();
+        AvisoTela.Visibility = Ver(exclusiva && !cfg.SemAvisoTela.Contains(jogo.Nome));
+        if (escondido) Cobrir(mx, my);
+        guarda.Start();
+    }
+
+    void Cobrir(int x, int y)
+    {
+        if (veu != null) return;
+        mouseAntes = (x, y);
+        // Quase invisível, mas não totalmente: janela 100% transparente não recebe o mouse.
+        veu = new Window { Title = "Escudeiro: fundo", WindowStyle = WindowStyle.None, AllowsTransparency = true, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Cursor = Cursors.Arrow, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) };
+        veu.MouseLeftButtonUp += (_, _) => Ocultar();
+        var h = new WindowInteropHelper(veu).EnsureHandle();
+        Nativo.NuncaAtiva(h);
+        var t = Nativo.TelaInteira(jogo.Janela);
+        veu.Show();
+        Nativo.SetWindowPos(h, hwnd, t.L, t.T, t.R - t.L, t.B - t.T, 0x0010); // logo atrás da telinha
+        Nativo.SoltarMouse(hwnd);
+        if (Nativo.GetWindowRect(hwnd, out var r)) Nativo.SetCursorPos((r.L + r.R) / 2, r.T + (r.B - r.T) / 4);
+    }
+
+    void Descobrir()
+    {
+        guarda.Stop();
+        if (veu == null) return;
+        veu.Close();
+        veu = null;
+        if (mouseAntes is var (x, y)) Nativo.SetCursorPos(x, y);
+        mouseAntes = null;
+    }
+
+    /// Alguns jogos prendem ou escondem o mouse de novo, mesmo sem o foco.
+    void GuardarMouse()
+    {
+        if (modo != Modo.Aberto || !IsActive) return;
+        Nativo.SoltarMouse(hwnd);
+        if (veu == null && Nativo.Mouse() is (true, var x, var y)) Cobrir(x, y);
+    }
+
+    void AoEntenderTela(object s, RoutedEventArgs e)
+    {
+        cfg.SemAvisoTela.Add(jogo.Nome);
+        cfg.Salvar();
+        AvisoTela.Visibility = Visibility.Collapsed;
+        Campo.Focus();
+    }
+
+    /// Ctrl+número escolhe a sugestão; com o campo vazio, setas trocam de aba e rolam a resposta.
+    void AoTeclarJanela(object s, KeyEventArgs e)
+    {
+        if (modo != Modo.Aberto || NaAjuda) return;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && TeclaDeZoom(e.Key)) { e.Handled = true; return; }
+        int n = e.Key is >= Key.D1 and <= Key.D9 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? e.Key - Key.NumPad1 : -1;
+        if (Keyboard.Modifiers == ModifierKeys.Control && n >= 0)
+        {
+            e.Handled = true;
+            if (n < Sugestoes.Children.Count && Sugestoes.IsEnabled) ((Button)Sugestoes.Children[n]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            return;
+        }
+        if (Keyboard.Modifiers != ModifierKeys.None || !Campo.IsKeyboardFocused || Campo.Text != "") return;
+        double tela = Rolagem.ViewportHeight * 0.8;
+        double? rolar = e.Key switch { Key.Up => -50, Key.Down => 50, Key.PageUp => -tela, Key.PageDown => tela, _ => null };
+        if (rolar is { } d) { e.Handled = true; Rolagem.ScrollToVerticalOffset(Rolagem.VerticalOffset + d); return; }
+        if (e.Key is not (Key.Left or Key.Right) || Abas.Visibility != Visibility.Visible) return;
+        e.Handled = true;
+        var abas = Abas.Children.OfType<RadioButton>().Where(a => a.Visibility == Visibility.Visible).ToList();
+        abas[(abas.FindIndex(a => a.IsChecked == true) + (e.Key == Key.Right ? 1 : -1) + abas.Count) % abas.Count].IsChecked = true;
+    }
+
+    /// Ctrl e +, - ou 0; com a planta aproximada e o campo vazio, Ctrl e setas andam por ela.
+    bool TeclaDeZoom(Key k)
+    {
+        if (AbaPlanta.IsChecked != true || desenhoAtual is not { } d) return false;
+        switch (k)
+        {
+            case Key.OemPlus or Key.Add: d.Aproximar(true); return true;
+            case Key.OemMinus or Key.Subtract: d.Aproximar(false); return true;
+            case Key.D0 or Key.NumPad0: d.VerTudo(); return true;
+        }
+        if (d.Lente.Tudo || Campo.Text != "" || k is not (Key.Left or Key.Right or Key.Up or Key.Down)) return false;
+        d.Mover(k == Key.Left ? -1 : k == Key.Right ? 1 : 0, k == Key.Up ? -1 : k == Key.Down ? 1 : 0);
+        return true;
+    }
+
+    bool NaAjuda => Ajuda.Visibility == Visibility.Visible;
+
+    void MostrarAjuda(bool sim)
+    {
+        Ajuda.Visibility = Ver(sim);
+        Corpo.Visibility = Ver(!sim);
+        AvisoPix.Text = "";
+        Ajuda.ScrollToTop();
+        if (sim) VoltarAjuda.Focus(); else Campo.Focus();
+    }
+
+    void AoAjuda(object s, RoutedEventArgs e) => MostrarAjuda(!NaAjuda);
+    void AoSugerir(object s, RoutedEventArgs e) => AbrirNoNavegador(Apoio.LinkSugestao);
+    void AoReportar(object s, RoutedEventArgs e) => AbrirNoNavegador(Apoio.LinkProblema);
+    void AoVerCodigo(object s, RoutedEventArgs e) => AbrirNoNavegador(Apoio.Repositorio);
+
+    /// Fecha sem devolver o foco ao jogo, senão o navegador abre atrás dele.
+    void AbrirNoNavegador(string link)
+    {
+        GuardarPosicao();
+        MudarModo(Modo.Oculto);
+        Apoio.Abrir(link);
+    }
+
+    void AoCopiarPix(object s, RoutedEventArgs e)
+    {
+        try { Clipboard.SetText(Apoio.ChavePix); AvisoPix.Text = "Chave copiada. Cole na área Pix do seu banco e confira o nome. Obrigado!"; }
+        catch (System.Runtime.InteropServices.COMException) { ChavePix.Focus(); ChavePix.SelectAll(); AvisoPix.Text = "Não consegui copiar. A chave está selecionada: aperte Ctrl+C."; }
+    }
+
+    /// O atalho captura a janela que estiver na frente; o jogador precisa ver o que vai junto.
+    void MostrarPrint()
+    {
+        var jpg = jogo.Print;
+        ComPrint.IsEnabled = jpg != null;
+        ComPrint.Content = jpg != null ? "Enviar print" : "Sem print";
+        ComPrint.ToolTip = jpg != null ? "A IA vê a tela do jogo de quando você abriu ou voltou para a telinha" : "Não consegui ver o jogo. Deixe-o na frente, em tela cheia sem bordas ou janela.";
+        ToolTipService.SetShowOnDisabled(ComPrint, true);
+        Miniatura.Source = Previa(jpg, out var dica, "É isto que a sua IA vai receber. Desmarque para não enviar.");
+        CaixaPrint.ToolTip = dica;
+        CaixaPrint.Visibility = Ver(Miniatura.Source != null);
+        AoMarcarPrint(this, new RoutedEventArgs());
+        MostrarGuardados();
+    }
+
+    static ImageSource? Previa(byte[]? jpg, out object? dica, string texto)
+    {
+        dica = null;
+        if (jpg == null || Imagem(b => b.StreamSource = new System.IO.MemoryStream(jpg), 840) is not { } img) return null;
+        dica = new StackPanel { Children = { new Image { Source = img, MaxWidth = 560, MaxHeight = 400 }, new TextBlock { Text = texto, Margin = new Thickness(0, 6, 0, 2) } } };
+        return img;
+    }
+
+    // --- Partidas ---
+
+    /// Antes de mexer nas pastas do jogo.
+    public event Action<string>? VaiTrocarPartida;
+
+    void AoPartidas(object s, RoutedEventArgs e) => AbrirPartidas(!PainelPartidas.IsVisible, "");
+
+    void AbrirPartidas(bool sim, string aviso)
+    {
+        if (NaAjuda) MostrarAjuda(false);
+        PainelPartidas.Visibility = Ver(sim);
+        if (sim) PainelParticipa.Visibility = Visibility.Collapsed;
+        MostrarPartidas(aviso);
+    }
+
+    void MostrarPartidas(string aviso)
+    {
+        NomePartida.Text = jogo.Nome == "" ? "" : ponte.PartidaAtual(jogo.Nome).Nome;
+        if (PainelPartidas.Visibility != Visibility.Visible) return;
+        bool vazia = ponte.PartidaVazia(jogo.Nome);
+        CampoPartida.Text = NomePartida.Text;
+        NovaPartida.IsEnabled = !vazia && pendente == null;
+        AvisoPartidas.Text = aviso != "" ? aviso : pendente != null ? "Espere a resposta chegar para trocar de partida."
+            : vazia ? "Esta partida está em branco. É só perguntar." : "Nova partida começa em branco: sem respostas, plantas nem tarefas. A atual fica guardada.";
+        ListaPartidas.Children.Clear();
+        foreach (var p in ponte.Partidas(jogo.Nome))
+        {
+            var b = new Button { Content = "Continuar", FontSize = 12.5, Padding = new Thickness(8, 3, 8, 3), IsEnabled = pendente == null, VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetName(b, "Continuar " + p.Nome);
+            b.Click += (_, _) => TrocarPartida(() => ponte.ContinuarPartida(jogo.Nome, p.Pasta), $"Você voltou para {p.Nome}.");
+            DockPanel.SetDock(b, Dock.Right);
+            var t = new TextBlock { FontSize = 13, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
+            t.Inlines.Add(new Run(p.Nome) { Foreground = Cor("Texto") });
+            t.Inlines.Add(new Run($"  {p.Perguntas} {(p.Perguntas == 1 ? "pergunta" : "perguntas")}, {Ajustes.Quando(p.Ultima)}"));
+            ListaPartidas.Children.Add(new DockPanel { Margin = new Thickness(0, 3, 0, 3), Children = { b, t } });
+        }
+    }
+
+    void AoNovaPartida(object s, RoutedEventArgs e)
+    {
+        var antiga = ponte.PartidaAtual(jogo.Nome).Nome;
+        TrocarPartida(() => ponte.NovaPartida(jogo.Nome), $"Partida nova. {antiga} ficou guardada, e você pode voltar a ela aqui.");
+    }
+
+    void TrocarPartida(Action troca, string pronto)
+    {
+        if (pendente != null) return;
+        SalvarNomeDaPartida();
+        VaiTrocarPartida?.Invoke(jogo.Nome);
+        try { troca(); }
+        catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException)
+        {
+            MostrarPartidas("Não consegui trocar agora, e nada foi mudado. Feche arquivos abertos deste jogo e tente de novo.");
+            return;
+        }
+        // Os prints guardados eram da outra partida.
+        DoJogo(jogo.Nome).Clear();
+        MostrarGuardados();
+        vista = null;
+        Carregar(jogo.Nome);
+        MostrarPartidas(pronto);
+        Campo.Focus();
+    }
+
+    void SalvarNomeDaPartida()
+    {
+        var novo = CampoPartida.Text.Trim();
+        if (!PainelPartidas.IsVisible || novo == "" || novo == NomePartida.Text || jogo.Nome == "") return;
+        try { ponte.NomearPartida(jogo.Nome, novo); NomePartida.Text = ponte.PartidaAtual(jogo.Nome).Nome; }
+        catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException) { CampoPartida.Text = NomePartida.Text; }
+    }
+
+    void AoTeclarPartida(object s, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) { e.Handled = true; CampoPartida.Text = NomePartida.Text; Campo.Focus(); }
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        SalvarNomeDaPartida();
+        Campo.Focus();
+    }
+
+    void AoSairDaPartida(object s, KeyboardFocusChangedEventArgs e) => SalvarNomeDaPartida();
+
+    // --- Modo Participativo ---
+
+    void AoParticipa(object s, RoutedEventArgs e)
+    {
+        if (NaAjuda) MostrarAjuda(false);
+        PainelParticipa.Visibility = Ver(!PainelParticipa.IsVisible);
+        PainelPartidas.Visibility = Visibility.Collapsed;
+        MostrarParticipa();
+    }
+
+    void AoLigarParticipa(object s, RoutedEventArgs e)
+    {
+        if (!cfg.ParticipaEm.Remove(jogo.Nome)) cfg.ParticipaEm.Add(jogo.Nome);
+        cfg.Salvar();
+        MostrarParticipa();
+    }
+
+    void MostrarParticipa()
+    {
+        bool sim = cfg.ParticipaEm.Contains(jogo.Nome), navegador = Participativo.Navegador(cfg, jogo.Nome);
+        BotaoParticipa.Foreground = Cor(sim ? "Acento" : "Texto");
+        if (PainelParticipa.Visibility != Visibility.Visible) return;
+        LigarParticipa.Visibility = OpcoesParticipa.Visibility = CustoParticipa.Visibility = Ver(!navegador);
+        if (navegador) { TextoParticipa.Text = "O modo Participativo não funciona em navegadores, porque mandaria para a IA qualquer página aberta."; return; }
+        LigarParticipa.Content = sim ? "Desligar" : "Ligar neste jogo";
+        LigarParticipa.Style = (Style)FindResource(sim ? "Botao" : "Principal");
+        TextoParticipa.Text = sim ? $"Participativo ligado em {jogo.Nome}." : "De tempos em tempos, sua IA vê o jogo e comenta sozinha.";
+        int min = cfg.ParticipaMinutos, i = Math.Max(0, Array.FindLastIndex(Participativo.Minutos, m => m <= min));
+        void Trocar(int n) { cfg.ParticipaMinutos = Participativo.Minutos[n]; cfg.Salvar(); MostrarParticipa(); }
+        OpcoesParticipa.Children.Clear();
+        OpcoesParticipa.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0),
+            Children =
+            {
+                Icone("\uE738", "Comentar mais vezes", i > 0, () => Trocar(i - 1)),
+                new TextBlock { Text = $"a cada {min} min", FontSize = 13, Foreground = Cor("Texto"), VerticalAlignment = VerticalAlignment.Center, MinWidth = 86, TextAlignment = TextAlignment.Center },
+                Icone("\uE710", "Comentar menos vezes", i < Participativo.Minutos.Length - 1, () => Trocar(i + 1)),
+            }
+        });
+        foreach (var (id, nome) in Participativo.Estilos)
+        {
+            var b = new RadioButton { Style = (Style)FindResource("Aba"), Content = nome, IsChecked = cfg.ParticipaEstilo == id, GroupName = "estilo", ToolTip = id == "surpresa" ? "A IA escolhe: análise, dica ou algo bem-humorado" : null };
+            b.Click += (_, _) => { cfg.ParticipaEstilo = id; cfg.Salvar(); };
+            OpcoesParticipa.Children.Add(b);
+        }
+        CustoParticipa.Text = $"Até {60.0 / min:0.#} por hora de jogo. Cada um envia um print só de {jogo.Nome} e gasta um pouco da sua IA.";
+    }
+
+    /// Entra no histórico sem tirar o jogador da aba em que ele estava.
+    public void Comentario(string nome, string id, Resposta r)
+    {
+        if (nome != jogo.Nome) return;
+        historico.Add(new Conversa(id, ponte.TextoDaPergunta(nome, id), r));
+        if (AbaResposta.IsChecked != true) return;
+        // Lendo uma resposta com a telinha aberta: ela continua ali, e o comentário fica na versão seguinte.
+        if (modo == Modo.Oculto) { recuo = 0; Mostrar(); } else { recuo++; Mostrar(); }
+    }
+
+    public bool Aberta => modo == Modo.Aberto;
+
+    public byte[]? FotografarJogo(IntPtr h) => SemTelinha(() => Fotografar(h));
+
+    /// A telinha pode estar na frente: some do print, não da tela.
+    T SemTelinha<T>(Func<T> f)
+    {
+        if (!IsVisible) return f();
+        Nativo.ForaDaCaptura(hwnd, true);
+        try { return f(); }
+        finally { Nativo.ForaDaCaptura(hwnd, false); }
+    }
+
+    Jogo JogoNaFrente()
+    {
+        var j = SemTelinha(Nativo.JogoAtual);
+        return j with { Nome = cfg.NomeDe(j.Nome) };
+    }
+
+    /// Nunca reaproveita foto velha: se não der para tirar outra, fica sem print e a telinha diz.
+    void RenovarPrint()
+    {
+        usado = saiu = false;
+        bool tinha = jogo.Print != null;
+        jogo = jogo with { Print = SemTelinha(() => Fotografar(jogo.Janela)) };
+        if (jogo.Print == null) ComPrint.IsChecked = false;
+        else if (!tinha) ComPrint.IsChecked = true;
+        MostrarPrint();
+    }
+
+    List<PrintGuardado> DoJogo(string nome) => guardados.TryGetValue(nome, out var l) ? l : guardados[nome] = [];
+
+    void AoGuardar(object s, RoutedEventArgs e) { GuardarAberta(); Campo.Focus(); }
+
+    string GuardarAberta()
+    {
+        // Tocar de novo com o jogo andando guarda a tela de agora, não a mesma foto.
+        if (usado || DoJogo(jogo.Nome).Any(g => g.Jpg == jogo.Print)) RenovarPrint();
+        return Guarda(jogo);
+    }
+
+    /// Pelo atalho, sem abrir a telinha nem tirar o foco do jogo. Devolve o que dizer ao jogador.
+    public string GuardarPrint() => modo == Modo.Aberto && IsActive ? GuardarAberta() : Guarda(JogoNaFrente());
+
+    string Guarda(Jogo j)
+    {
+        var l = DoJogo(j.Nome);
+        if (j.Print == null) return "Não consegui ver o jogo. Use tela cheia sem bordas ou janela.";
+        if (l.Count >= MaxGuardados) return $"Já são {MaxGuardados} prints. Faça a pergunta ou tire algum.";
+        l.Add(new PrintGuardado(j.Print, DateTime.Now));
+        if (j.Nome == jogo.Nome) MostrarGuardados();
+        return $"Print {l.Count} de {MaxGuardados} guardado. Vai com a próxima pergunta.";
+    }
+
+    void MostrarGuardados()
+    {
+        var l = DoJogo(jogo.Nome);
+        Guardados.Children.Clear();
+        Guardados.Visibility = Ver(l.Count > 0);
+        Guardar.IsEnabled = l.Count < MaxGuardados && jogo.Print != null;
+        Guardar.ToolTip = l.Count >= MaxGuardados ? $"Já são {MaxGuardados} prints guardados"
+            : $"Guardar este print para enviar junto com outros, até {MaxGuardados}" + (cfg.AtalhoPrint is { } a ? $". No jogo: {Nativo.NomeAtalho(a)}" : "");
+        if (l.Count == 0) return;
+        Guardados.Children.Add(new TextBlock { Text = l.Count == 1 ? "Vai junto:" : "Vão juntos:", FontSize = 12.5, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        for (int i = 0; i < l.Count; i++)
+        {
+            var g = l[i];
+            var img = Previa(g.Jpg, out var dica, $"Guardado às {g.Quando:HH:mm:ss}. Vai com a próxima pergunta.");
+            var tirar = Icone("\uE711", $"Tirar o print {i + 1}", true, () => { l.Remove(g); MostrarGuardados(); Campo.Focus(); });
+            tirar.FontSize = 10;
+            tirar.Padding = new Thickness(5);
+            var caixa = new Border { BorderBrush = Cor("Linha"), BorderThickness = new Thickness(1), Background = Cor("Fundo"), Width = 50, Height = 30, ToolTip = dica, Child = new Image { Source = img } };
+            ToolTipService.SetInitialShowDelay(caixa, 150);
+            ToolTipService.SetShowDuration(caixa, 60000);
+            Guardados.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 2, 0), Children = { caixa, tirar } });
+        }
+    }
+
+    void AoMarcarPrint(object s, RoutedEventArgs e) { if (CaixaPrint != null) CaixaPrint.Opacity = ComPrint.IsChecked == true ? 1 : 0.35; }
+
+    public void Abrir(Jogo novo)
+    {
+        bool mudou = novo.Nome != jogo.Nome;
+        jogo = novo;
+        FecharNome();
+        NomeJogo.Text = novo.Nome;
+        MostrarParticipa();
+        if (mudou) PainelPartidas.Visibility = Visibility.Collapsed;
+        MostrarPartidas("");
+        usado = saiu = false;
+        ComPrint.IsChecked = novo.Print != null;
+        MostrarPrint();
+        if (mudou) Carregar(novo.Nome);
+        MudarModo(Modo.Aberto);
+        Verificar();
+    }
+
+    void Carregar(string nome)
+    {
+        historico = ponte.Historico(nome);
+        recuo = andar = 0;
+        MontarSugestoes();
+        AbaResposta.IsChecked = true;
+        Mostrar();
+    }
+
+    void MudarModo(Modo m)
+    {
+        modo = m;
+        if (NaAjuda) MostrarAjuda(false);
+        if (m != Modo.Aberto) Descobrir();
+        var fixo = m == Modo.Fixado;
+        var ver = fixo ? Visibility.Collapsed : Visibility.Visible;
+        if (fixo) PainelPartidas.Visibility = PainelParticipa.Visibility = Visibility.Collapsed;
+        BotaoPartida.Visibility = ver;
+        Botoes.Visibility = Entrada.Visibility = Rodape.Visibility = Abas.Visibility = PontoEstado.Visibility = ver;
+        if (fixo) TextoEstado.Text = $"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer";
+        if (fixo) Andamento.Visibility = Visibility.Collapsed;
+        Mostrar();
+        // Fixado encolhe até o conteúdo; o resto da janela fica invisível e atravessável.
+        Painel.VerticalAlignment = fixo ? VerticalAlignment.Top : VerticalAlignment.Stretch;
+        Nativo.Atravessavel(hwnd, fixo);
+        if (m == Modo.Oculto) Hide(); else Show();
+        relogio.IsEnabled = m != Modo.Oculto || pendente != null;
+    }
+
+    void Posicionar()
+    {
+        var (t, escala) = Nativo.Monitor(jogo.Janela);
+        antesDeAmpliar = null;
+        int[] p = cfg.Janela is { Length: 4 } c && c[0] >= t.L - 40 && c[1] >= t.T - 40 && c[0] + 120 < t.R && c[1] + 120 < t.B ? c : [];
+        if (p.Length == 0)
+        {
+            int l = (int)(480 * escala), a = Math.Min((int)(720 * escala), t.B - t.T - 48), m = (int)(24 * escala);
+            p = [t.R - l - m, t.T + m, l, a];
+        }
+        Nativo.SetWindowPos(hwnd, Nativo.NoTopo, p[0], p[1], p[2], p[3], 0x0010);
+    }
+
+    void GuardarPosicao()
+    {
+        if (!Nativo.GetWindowRect(hwnd, out var r)) return;
+        cfg.Janela = antesDeAmpliar ?? [r.L, r.T, r.R - r.L, r.B - r.T];
+        cfg.Salvar();
+    }
+
+    /// Planta grande precisa de espaço: dobra a janela e volta com o mesmo botão.
+    void Ampliar()
+    {
+        if (antesDeAmpliar is { } v) { antesDeAmpliar = null; Nativo.SetWindowPos(hwnd, Nativo.NoTopo, v[0], v[1], v[2], v[3], 0x0010); }
+        else if (Nativo.GetWindowRect(hwnd, out var r))
+        {
+            antesDeAmpliar = [r.L, r.T, r.R - r.L, r.B - r.T];
+            var (t, _) = Nativo.Monitor(hwnd);
+            int l = Math.Min((r.R - r.L) * 2, t.R - t.L), x = Math.Clamp(r.R - l, t.L, t.R - l);
+            Nativo.SetWindowPos(hwnd, Nativo.NoTopo, x, t.T + 12, l, t.B - t.T - 24, 0x0010);
+        }
+        Mostrar();
+    }
+
+    public void Ocultar()
+    {
+        GuardarPosicao();
+        MudarModo(Modo.Oculto);
+        Nativo.SetForegroundWindow(jogo.Janela);
+    }
+
+    void AoFixar(object s, RoutedEventArgs e)
+    {
+        GuardarPosicao();
+        MudarModo(Modo.Fixado);
+        Nativo.SetForegroundWindow(jogo.Janela);
+    }
+
+    void AoFechar(object s, RoutedEventArgs e) => Ocultar();
+    void AoConfigurar(object s, RoutedEventArgs e) { Ocultar(); PedirConfiguracao?.Invoke(); }
+    void Arrastar(object s, MouseButtonEventArgs e) { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); }
+
+    void Redimensionar(object s, DragDeltaEventArgs e)
+    {
+        Width = Math.Max(MinWidth, ActualWidth + e.HorizontalChange);
+        Height = Math.Max(MinHeight, ActualHeight + e.VerticalChange);
+    }
+
+    void AoMudarTransparencia(object s, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded) return;
+        cfg.Transparencia = e.NewValue;
+        AplicarTransparencia();
+    }
+
+    void AplicarTransparencia()
+    {
+        FundoPainel.Opacity = 1 - cfg.Transparencia;
+        // Com pouco fundo, quem garante a leitura sobre cenário claro é a sombra do texto.
+        // Bem transparente, uma sombra só não basta: a segunda, no painel, reforça a primeira.
+        Miolo.Effect = cfg.Transparencia < 0.25 ? null : Sombra(Math.Min(1, 0.5 + cfg.Transparencia));
+        Painel.Effect = cfg.Transparencia < 0.6 ? null : Sombra(1);
+    }
+
+    static System.Windows.Media.Effects.DropShadowEffect Sombra(double forca) => new()
+    { Color = Colors.Black, BlurRadius = 5, ShadowDepth = 1, Direction = 270, Opacity = forca, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance };
+
+    void AoEditarNome(object s, RoutedEventArgs e)
+    {
+        CampoNome.Text = jogo.Nome;
+        BotaoNome.Visibility = Visibility.Collapsed;
+        CampoNome.Visibility = Visibility.Visible;
+        CampoNome.Focus();
+        CampoNome.SelectAll();
+    }
+
+    void FecharNome()
+    {
+        CampoNome.Visibility = Visibility.Collapsed;
+        BotaoNome.Visibility = Visibility.Visible;
+    }
+
+    void AoTeclarNome(object s, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) { e.Handled = true; FecharNome(); Campo.Focus(); }
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        var erro = string.IsNullOrWhiteSpace(CampoNome.Text) ? null : PedirRenomear?.Invoke(jogo.Nome, CampoNome.Text);
+        FecharNome();
+        Campo.Focus();
+        if (erro != null) MessageBox.Show(this, erro, "Escudeiro");
+    }
+
+    void AoSairDoNome(object s, KeyboardFocusChangedEventArgs e) => FecharNome();
+
+    public void Renomeado(string de, string para)
+    {
+        if (de != para && guardados.Remove(de, out var g)) DoJogo(para).AddRange(g.Take(MaxGuardados - DoJogo(para).Count));
+        if (jogo.Nome != de && jogo.Nome != para) return;
+        jogo = jogo with { Nome = para };
+        NomeJogo.Text = para;
+        MostrarParticipa();
+        MostrarPartidas("");
+        MostrarGuardados();
+        Carregar(para);
+    }
+
+    void AoTeclar(object s, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers == ModifierKeys.Shift) return;
+        e.Handled = true;
+        Perguntar(Campo.Text);
+    }
+
+    void AoDigitar(object s, TextChangedEventArgs e)
+    {
+        Dica.Visibility = Campo.Text == "" ? Visibility.Visible : Visibility.Collapsed;
+        if (Campo.Text == "") tipo = "geral";
+        else if (usado) RenovarPrint(); // pergunta nova começa com a tela de agora
+    }
+
+    void AoEnviar(object s, RoutedEventArgs e) => Perguntar(Campo.Text);
+
+    void Perguntar(string texto)
+    {
+        if (pendente != null || string.IsNullOrWhiteSpace(texto)) return;
+        if (usado) RenovarPrint();
+        try
+        {
+            var atual = ComPrint.IsChecked == true ? jogo.Print : null;
+            var juntos = DoJogo(jogo.Nome);
+            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)]);
+            pendente = (jogo.Nome, id, DateTime.Now);
+            usado = true;
+            enviados = [.. juntos];
+            juntos.Clear();
+            MostrarGuardados();
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            historico.Add(new Conversa("", texto, new Resposta { Texto = $"Não consegui gravar na pasta **{ponte.Raiz}**. Confira se ela existe e se você pode gravar nela.\n\n{e.Message}" }));
+            recuo = 0;
+            AbaResposta.IsChecked = true;
+            Mostrar();
+            return;
+        }
+        Campo.Clear();
+        tipo = "geral";
+        Verificar();
+    }
+
+    void AoAcaoAndamento(object s, RoutedEventArgs e)
+    {
+        if (pendente is not { } p) { Clipboard.SetText(ponte.Convite()); TextoAndamento.Text = "Prompt copiado. Cole na sua IA, aberta na pasta escolhida."; return; }
+        ponte.Cancelar(p.Jogo, p.Id);
+        pendente = null;
+        // Quem cancela quer perguntar de outro jeito: os prints voltam.
+        var volta = DoJogo(p.Jogo);
+        volta.InsertRange(0, enviados.Take(MaxGuardados - volta.Count));
+        MostrarGuardados();
+        Verificar();
+    }
+
+    public void Verificar()
+    {
+        if (pendente is { } p && ponte.LerResposta(p.Jogo, p.Id) is { } r)
+        {
+            pendente = null;
+            ponte.Mesclar(p.Jogo, r);
+            if (p.Jogo == jogo.Nome)
+            {
+                if (r.PareceNovaPartida) AbrirPartidas(true, "Parece que você recomeçou o jogo. Quer guardar a partida anterior e começar outra em branco?");
+                else MostrarPartidas("");
+                historico.Add(new Conversa(p.Id, ponte.TextoDaPergunta(p.Jogo, p.Id), r));
+                recuo = andar = 0;
+                esboco = null;
+                MontarSugestoes();
+                (r.Planta is { Valida: true } ? AbaPlanta : r.Mapa is { Valido: true } ? AbaMapa : r.Passos is { Count: > 0 } ? AbaPassos : r.Tarefas is { Count: > 0 } ? AbaTarefas : AbaResposta).IsChecked = true;
+                Mostrar();
+            }
+            if (modo == Modo.Oculto) RespostaEscondida?.Invoke(p.Jogo, r.Texto);
+        }
+        relogio.IsEnabled = modo != Modo.Oculto || pendente != null;
+        if (modo != Modo.Aberto) return;
+
+        var estado = ponte.Estado(pendente?.Id);
+        PontoEstado.Fill = (Brush)FindResource(estado == EstadoIA.Desconectada ? "Alerta" : "Acento");
+        TextoEstado.Text = estado switch
+        {
+            EstadoIA.Lendo => "Sua IA está respondendo",
+            EstadoIA.Ouvindo => "Sua IA está ouvindo",
+            _ => "Nenhuma IA ouvindo a pasta"
+        };
+        Sugestoes.IsEnabled = Enviar.IsEnabled = pendente == null;
+        if (pendente is { } q)
+        {
+            var seg = (int)(DateTime.Now - q.Desde).TotalSeconds;
+            TextoAndamento.Text = estado switch
+            {
+                EstadoIA.Desconectada => "Pergunta salva. Abra sua IA na pasta e cole o prompt para ela responder.",
+                _ when seg > 360 => $"Já são {seg / 60} min. Vale conferir se sua IA está pedindo alguma permissão.",
+                _ => $"Aguardando a resposta, {seg / 60}:{seg % 60:00}. Pode voltar ao jogo que eu aviso."
+            };
+            AcaoAndamento.Content = "Cancelar";
+            Andamento.Visibility = Visibility.Visible;
+        }
+        else if (estado == EstadoIA.Desconectada)
+        {
+            if (Andamento.Visibility != Visibility.Visible || (string)AcaoAndamento.Content == "Cancelar")
+                TextoAndamento.Text = "Cole o prompt na sua IA, aberta na pasta, para conectar.";
+            AcaoAndamento.Content = "Copiar prompt";
+            Andamento.Visibility = Visibility.Visible;
+        }
+        else Andamento.Visibility = Visibility.Collapsed;
+    }
+
+    void AoTrocarAba(object s, RoutedEventArgs e) { recuo = andar = 0; esboco = null; Mostrar(); }
+
+    List<Conversa> Versoes(RadioButton aba) =>
+        aba == AbaPassos ? historico.FindAll(c => c.Resposta.Passos is { Count: > 0 }) :
+        aba == AbaPlanta ? historico.FindAll(c => c.Resposta.Planta is { Valida: true }) :
+        aba == AbaMapa ? historico.FindAll(c => c.Resposta.Mapa is { Valido: true }) : historico;
+
+    Conversa? Atual(RadioButton aba)
+    {
+        var v = Versoes(aba);
+        return v.Count == 0 ? null : v[^(Math.Min(aba.IsChecked == true ? recuo : 0, v.Count - 1) + 1)];
+    }
+
+    Conversa? PlantaNaTela() => Atual(AbaPlanta);
+
+    void Mostrar()
+    {
+        if (Conteudo == null) return;
+        Conteudo.Children.Clear();
+        Rolagem.ScrollToTop();
+        var tarefas = jogo.Nome == "" ? [] : ponte.Tarefas(jogo.Nome);
+        ContarTarefas(tarefas);
+        // Só aparece a aba que tem algo: jogo de luta não precisa ver "Planta".
+        AbaPassos.Visibility = Ver(Versoes(AbaPassos).Count > 0);
+        AbaPlanta.Visibility = Ver(Versoes(AbaPlanta).Count > 0);
+        AbaMapa.Visibility = Ver(Versoes(AbaMapa).Count > 0);
+        AbaTarefas.Visibility = Ver(tarefas.Count > 0);
+        if (modo != Modo.Fixado) Abas.Visibility = Ver(historico.Count > 0 || tarefas.Count > 0);
+
+        if (AbaTarefas.IsChecked == true) { foreach (var t in tarefas) Conteudo.Children.Add(LinhaTarefa(t, tarefas)); return; }
+        var aba = AbaPassos.IsChecked == true ? AbaPassos : AbaPlanta.IsChecked == true ? AbaPlanta : AbaMapa.IsChecked == true ? AbaMapa : AbaResposta;
+        if (Atual(aba) is not { } c) { Vazio("Escreva sua dúvida ou toque em uma sugestão. Sua IA vê a tela do jogo e responde aqui."); return; }
+
+        if (aba == AbaMapa) { MostrarMapa(c); return; }
+        if (aba == AbaPlanta) { MostrarPlanta(c.Resposta.Planta!); return; }
+        Topo(new TextBlock { Text = c.Pergunta, FontSize = 13, Foreground = Cor("Texto2"), MaxHeight = 56, TextTrimming = TextTrimming.WordEllipsis, ToolTip = c.Pergunta.Length > 150 ? new TextBlock { Text = c.Pergunta, MaxWidth = 420 } : null }, aba);
+        if (aba == AbaResposta) { Rico(c.Resposta.Texto, 0); if (c.Resposta.Codigo is { Linhas.Count: > 0 } cod) MostrarCodigo(cod); if (c.Resposta.Tabela is { } tab) MostrarTabela(tab); return; }
+        var passos = c.Resposta.Passos!;
+        for (int i = 0; i < passos.Count; i++)
+        {
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            g.ColumnDefinitions.Add(new() { Width = new GridLength(28) });
+            g.ColumnDefinitions.Add(new());
+            g.Children.Add(new TextBlock { Text = $"{i + 1}.", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Cor("Acento") });
+            var t = Paragrafo(passos[i]);
+            Grid.SetColumn(t, 1);
+            g.Children.Add(t);
+            Conteudo.Children.Add(g);
+        }
+    }
+
+    static Visibility Ver(bool sim) => sim ? Visibility.Visible : Visibility.Collapsed;
+
+    /// Título à esquerda; à direita, voltar às versões anteriores quando houver mais de uma.
+    void Topo(FrameworkElement titulo, RadioButton aba, params UIElement[] extras)
+    {
+        var d = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+        int total = Versoes(aba).Count;
+        if (modo != Modo.Fixado && (total > 1 || extras.Length > 0))
+        {
+            var nav = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, -5, -6, 0) };
+            DockPanel.SetDock(nav, Dock.Right);
+            if (total > 1)
+            {
+                int vendo = total - Math.Min(recuo, total - 1);
+                nav.Children.Add(Icone("\uE76B", "Versão anterior", vendo > 1, () => { recuo++; andar = 0; esboco = null; Mostrar(); }));
+                nav.Children.Add(new TextBlock { Text = $"{vendo} de {total}", FontSize = 12.5, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center });
+                nav.Children.Add(Icone("\uE76C", "Versão seguinte", vendo < total, () => { recuo--; andar = 0; esboco = null; Mostrar(); }));
+            }
+            foreach (var x in extras) nav.Children.Add(x);
+            d.Children.Add(nav);
+        }
+        d.Children.Add(titulo);
+        Conteudo.Children.Add(d);
+    }
+
+    Button Icone(string glifo, string nome, bool ativo, Action acao)
+    {
+        var b = new Button { Style = (Style)FindResource("BotaoIcone"), Content = glifo, ToolTip = nome, IsEnabled = ativo };
+        System.Windows.Automation.AutomationProperties.SetName(b, nome);
+        b.Click += (_, _) => acao();
+        return b;
+    }
+
+    void MostrarPlanta(Planta inteira)
+    {
+        var titulo = new TextBlock { FontSize = 15, Foreground = Cor("Texto") };
+        titulo.Inlines.Add(new Run(inteira.Titulo ?? "Planta") { FontWeight = FontWeights.SemiBold });
+        titulo.Inlines.Add(new Run($"  {inteira.Tamanho}") { Foreground = Cor("Texto2") });
+        Topo(titulo, AbaPlanta, Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? "Ampliar" : "Voltar ao tamanho normal", true, Ampliar));
+
+        var niveis = inteira.Niveis();
+        if (niveis.Count > 1)
+        {
+            var linha = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+            for (int i = 0; i < niveis.Count; i++)
+            {
+                int n = i;
+                var b = new RadioButton { Style = (Style)FindResource("Aba"), Content = niveis[i].Nome, IsChecked = i == andar, GroupName = "andar" };
+                b.Click += (_, _) => { andar = n; Mostrar(); };
+                linha.Children.Add(b);
+            }
+            Conteudo.Children.Add(linha);
+        }
+        int nivel = Math.Min(andar, niveis.Count - 1);
+        var planta = niveis[nivel].Planta;
+        var areas = planta.Areas ?? [];
+        if (vista is not { } v || v.De != inteira || v.Andar != nivel) vista = v = (inteira, nivel, new Lente(planta.Quadro.Width, planta.Quadro.Height));
+        var desenho = new DesenhoPlanta(planta, v.Lente);
+
+        // Altura reservada: apontar um cômodo não pode fazer a planta pular.
+        var info = new TextBlock { FontSize = 13, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center };
+        var mudar = new Button { Content = "Pedir mudança", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Visibility = Visibility.Collapsed };
+        DockPanel.SetDock(mudar, Dock.Right);
+        var barra = new DockPanel { MinHeight = 38, Margin = new Thickness(0, 0, 0, 6), Visibility = Ver(modo != Modo.Fixado) };
+        var menos = Icone("\uE71F", "Afastar (Ctrl e -)", true, () => desenho.Aproximar(false));
+        var mais = Icone("\uE8A3", "Aproximar (Ctrl e +, ou a roda do mouse)", true, () => desenho.Aproximar(true));
+        var tudo = Icone("\uE9A6", "Ver tudo (Ctrl e 0)", true, desenho.VerTudo);
+        var lupa = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, -6, 0), Children = { menos, mais, tudo } };
+        DockPanel.SetDock(lupa, Dock.Right);
+        barra.Children.Add(lupa);
+        barra.Children.Add(mudar);
+        barra.Children.Add(info);
+        Conteudo.Children.Add(barra);
+        Conteudo.Children.Add(desenho);
+
+        var legenda = new WrapPanel { Margin = new Thickness(-6, 8, 0, 0) };
+        var linhas = new List<Button>();
+        for (int i = 0; i < areas.Count; i++)
+        {
+            int n = i;
+            var b = new Button { Content = $"{i + 1}. {areas[i].Nome}", FontSize = 12.5, Padding = new Thickness(6, 3, 6, 3), Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Foreground = Cor("Texto2") };
+            b.MouseEnter += (_, _) => desenho.Apontada = n;
+            b.MouseLeave += (_, _) => desenho.Apontada = null;
+            b.GotKeyboardFocus += (_, _) => { if (InputManager.Current.MostRecentInputDevice is KeyboardDevice) desenho.Apontada = n; };
+            b.LostKeyboardFocus += (_, _) => desenho.Apontada = null;
+            b.Click += (_, _) => { desenho.Marcada = desenho.Marcada == n ? null : n; if (desenho.Marcada != null) desenho.Trazer(n); };
+            linhas.Add(b);
+            legenda.Children.Add(b);
+        }
+        Conteudo.Children.Add(legenda);
+
+        void Atualizar()
+        {
+            for (int i = 0; i < linhas.Count; i++)
+            {
+                bool aqui = i == (desenho.Apontada ?? desenho.Marcada);
+                linhas[i].BorderBrush = aqui ? Cor("Acento") : Brushes.Transparent;
+                linhas[i].Foreground = Cor(aqui ? "Texto" : "Texto2");
+            }
+            var m = desenho.Marcada is { } x && x < areas.Count ? areas[x] : null;
+            mudar.Visibility = Ver(m != null);
+            menos.IsEnabled = tudo.IsEnabled = !v.Lente.Tudo;
+            mais.IsEnabled = !v.Lente.NoMaximo;
+            info.Text = m == null ? v.Lente.Tudo ? planta.Dica ?? "Passe o mouse para ver as medidas. Clique num espaço para pedir mudança." : "Arraste para andar pela planta. Clique num espaço para pedir mudança." : $"{m.Nome}: {planta.Medidas(m)[0]}";
+            info.Foreground = Cor(m == null ? "Texto2" : "Texto");
+        }
+        desenho.Mudou += Atualizar;
+        mudar.Click += (_, _) => { if (desenho.Marcada is { } x) Completar($"Na planta, mude {areas[x].Nome}: ", "planta"); };
+        Atualizar();
+        desenhoAtual = desenho;
+
+        if (planta.Referencias is { Count: > 0 } refs)
+        {
+            Conteudo.Children.Add(new TextBlock { Text = "Para achar o lugar", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto"), Margin = new Thickness(0, 8, 0, 2) });
+            for (int i = 0; i < refs.Count; i++)
+                Conteudo.Children.Add(new TextBlock { Text = $"{(char)('A' + i)}. {refs[i].Nome}: {planta.Distancia(refs[i])}", FontSize = 13, Foreground = Cor("Texto2"), Margin = new Thickness(0, 1, 0, 1) });
+        }
+
+        var erros = planta.Problemas();
+        if (erros.Count > 0)
+            Conteudo.Children.Add(new TextBlock { Text = "Confira antes de construir: " + string.Join("; ", erros.Take(5)) + (erros.Count > 5 ? $"; e mais {erros.Count - 5}" : "") + ".", FontSize = 13, Foreground = Cor("Alerta"), Margin = new Thickness(0, 8, 0, 0) });
+        // A regra fica à vista: é nela que a IA mais erra de um jogo para o outro.
+        var regra = !string.IsNullOrWhiteSpace(inteira.ComoFunciona) ? "Regra do jogo: " + inteira.ComoFunciona.Trim()
+            : inteira.Parede == null && areas.Any(a => a.Paredes) ? "A IA não disse como é a parede neste jogo. Esta planta supõe que ela ocupa 1 quadrado inteiro." : null;
+        if (regra != null)
+        {
+            var corrigir = new Button { Content = "Corrigir", FontSize = 12.5, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, Visibility = Ver(modo != Modo.Fixado) };
+            corrigir.Click += (_, _) => Completar("Refaça a planta. Neste jogo, a regra é: ", "planta");
+            DockPanel.SetDock(corrigir, Dock.Right);
+            Conteudo.Children.Add(new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { corrigir, new TextBlock { Text = regra, FontSize = 13, Foreground = Cor("Texto2") } } });
+        }
+        if (!string.IsNullOrWhiteSpace(inteira.Notas)) Rico(inteira.Notas, 10);
+    }
+
+    DesenhoPlanta? desenhoAtual;
+    DesenhoMapa? mapaAtual;
+    /// null = o app escolhe a vista que mostra mais pontos.
+    bool? esboco;
+
+    static System.Windows.Media.Imaging.BitmapSource? Imagem(string? arquivo) => arquivo == null ? null : Imagem(b => b.UriSource = new Uri(arquivo));
+
+    static System.Windows.Media.Imaging.BitmapSource? Imagem(Action<System.Windows.Media.Imaging.BitmapImage> origem, int largura = 0)
+    {
+        try
+        {
+            var b = new System.Windows.Media.Imaging.BitmapImage();
+            b.BeginInit();
+            b.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; // não prende o arquivo
+            b.DecodePixelWidth = largura;
+            origem(b);
+            b.EndInit();
+            b.Freeze();
+            return b;
+        }
+        catch (Exception e) when (e is System.IO.IOException or NotSupportedException or System.IO.FileFormatException) { return null; }
+    }
+
+    void MostrarMapa(Conversa c)
+    {
+        var m = c.Resposta.Mapa!;
+        var img = Imagem(ponte.PrintDe(jogo.Nome, m.Print ?? c.Id));
+        double? prop = img == null ? null : (double)img.PixelHeight / img.PixelWidth;
+        var print = prop is { } q ? m.NoPrint(q) : new VistaMapa();
+        var desenhado = m.NoEsboco(prop);
+        int procurados = (m.Pontos ?? []).Count(p => !p.Referencia);
+        var (lx, ly, ll, la) = m.Limite(prop ?? 1);
+        var limite = new Rect(lx, ly, ll, la);
+        int dentro = print.Marcas.Count(k => k.Numero > 0 && limite.Contains(k.X, k.Y));
+        bool temPrint = dentro > 0, temEsboco = desenhado.Marcas.Count > 1 && desenhado.Marcas.Any(k => k.Numero > 0);
+
+        Topo(new TextBlock { Text = m.Titulo ?? "Mapa", FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto") }, AbaMapa,
+            Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? "Ampliar" : "Voltar ao tamanho normal", true, Ampliar));
+        if (!temPrint && !temEsboco) { Vazio("O print deste mapa foi apagado. Pergunte de novo com o mapa do jogo aberto."); return; }
+        bool usarEsboco = temEsboco && (!temPrint || (esboco ?? dentro * 2 < procurados));
+        var vista = usarEsboco ? desenhado : print;
+        var d = new DesenhoMapa(vista, usarEsboco ? null : img, limite);
+
+        if (temPrint && temEsboco && modo != Modo.Fixado)
+        {
+            var linha = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+            foreach (var (nome, e) in new[] { ("No seu print", false), ("Esboço", true) })
+            {
+                var b = new RadioButton { Style = (Style)FindResource("Aba"), Content = nome, IsChecked = e == usarEsboco, GroupName = "vista" };
+                b.Click += (_, _) => { esboco = e; Mostrar(); };
+                linha.Children.Add(b);
+            }
+            Conteudo.Children.Add(linha);
+        }
+        Conteudo.Children.Add(d);
+
+        var alinhado = prop is { } q2 ? m.Alinhar(q2) : null;
+        string aviso = string.IsNullOrWhiteSpace(m.Fonte) ? "Posições estimadas pela sua IA. Podem não ser exatas." : $"Posições: {m.Fonte.Trim().TrimEnd('.')}.";
+        if (alinhado != null && !Mapa.Serve(alinhado)) aviso += " Elas não bateram com o seu print, então use só como direção.";
+        Conteudo.Children.Add(new TextBlock { Text = aviso, FontSize = 12.5, Foreground = Cor("Texto2"), Margin = new Thickness(0, 6, 0, 6) });
+
+        var linhas = new Dictionary<PontoMapa, Button>();
+        int n = 0;
+        foreach (var p in (m.Pontos ?? []).Where(p => !p.Referencia))
+        {
+            n++;
+            var marca = vista.Marcas.Find(k => k.Ponto == p);
+            bool aparece = marca != null && d.Aparece(marca);
+            // Fora do print, a direção ainda sai do cálculo.
+            var onde = marca != null ? vista.Onde(marca) : "";
+            if (!aparece && usarEsboco) onde = "sem posição conhecida";
+            else if (!aparece) onde = (onde == "" ? "" : onde + ", ") + "fora deste print";
+            var t = new TextBlock { FontSize = 13.5, LineHeight = 19 };
+            t.Inlines.Add(new Run($"{n}. {p.Nome}") { FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto") });
+            if (onde != "") t.Inlines.Add(new Run($"  {onde}") { Foreground = Cor("Texto2") });
+            if (!string.IsNullOrWhiteSpace(p.Detalhe)) { t.Inlines.Add(new LineBreak()); t.Inlines.Add(new Run(p.Detalhe.Trim()) { Foreground = Cor("Texto2") }); }
+            var b = new Button { Content = t, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(-8, 0, 0, 0) };
+            System.Windows.Automation.AutomationProperties.SetName(b, $"{n}. {p.Nome}");
+            linhas[p] = b;
+            if (marca != null)
+            {
+                b.MouseEnter += (_, _) => d.Apontada = marca;
+                b.MouseLeave += (_, _) => d.Apontada = null;
+                b.GotKeyboardFocus += (_, _) => { if (InputManager.Current.MostRecentInputDevice is KeyboardDevice) d.Apontada = marca; };
+                b.LostKeyboardFocus += (_, _) => d.Apontada = null;
+            }
+            b.Click += (_, _) => Completar($"Como chego em {p.Nome}? ", "geral");
+            b.ToolTip = "Clique para perguntar como chegar";
+            Conteudo.Children.Add(b);
+        }
+        d.Mudou += () => { foreach (var (p, b) in linhas) b.BorderBrush = p == (d.Apontada ?? d.Marcada)?.Ponto ? Cor("Acento") : Brushes.Transparent; };
+        d.MouseLeftButtonUp += (_, _) => { if (d.Marcada is { } x) Completar($"Como chego em {x.Ponto.Nome}? ", "geral"); };
+        mapaAtual = d;
+        if (!string.IsNullOrWhiteSpace(m.Notas)) Rico(m.Notas, 10);
+    }
+
+    void MostrarCodigo(Codigo c)
+    {
+        if (!string.IsNullOrWhiteSpace(c.Titulo)) Conteudo.Children.Add(new TextBlock { Text = c.Titulo, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto"), Margin = new Thickness(0, 4, 0, 6) });
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new());
+        for (int i = 0; i < c.Linhas!.Count; i++)
+        {
+            var linha = c.Linhas[i].Replace("\t", "    ").TrimEnd();
+            int recuoDela = linha.Length - linha.TrimStart().Length;
+            g.RowDefinitions.Add(new() { Height = GridLength.Auto });
+            var num = new TextBlock { Text = $"{i + 1:00}", Foreground = Cor("Texto2"), Margin = new Thickness(0, 0, 12, 0) };
+            // O recuo vira margem: linha longa quebra alinhada, sem perder a estrutura.
+            var t = new TextBlock { Text = linha.TrimStart(), Foreground = Cor("Texto"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(Math.Min(recuoDela, 24) * 6, 0, 0, 0) };
+            foreach (var x in new[] { num, t }) { x.FontFamily = new FontFamily("Cascadia Mono, Consolas"); x.FontSize = 13; x.LineHeight = 21; Grid.SetRow(x, i); g.Children.Add(x); }
+            Grid.SetColumn(t, 1);
+        }
+        Conteudo.Children.Add(new Border { Background = Cor("Campo"), CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 0, 0, 10), Child = g });
+    }
+
+    void MostrarTabela(Tabela t)
+    {
+        var linhas = t.Linhas ?? [];
+        int n = Math.Min(6, Math.Max(t.Colunas?.Count ?? 0, linhas.Select(l => l.Count).DefaultIfEmpty().Max()));
+        if (n == 0) return;
+        if (!string.IsNullOrWhiteSpace(t.Titulo)) Conteudo.Children.Add(new TextBlock { Text = t.Titulo, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto"), Margin = new Thickness(0, 8, 0, 6) });
+        var g = new Grid();
+        for (int c = 0; c < n; c++) g.ColumnDefinitions.Add(new() { Width = new GridLength(c == 0 ? 1.6 : 1, GridUnitType.Star) });
+        void Linha(IEnumerable<string> celulas, bool cabeca)
+        {
+            g.RowDefinitions.Add(new() { Height = GridLength.Auto });
+            int y = g.RowDefinitions.Count - 1, c = 0;
+            var risco = new Border { BorderBrush = Cor("Linha"), BorderThickness = new Thickness(0, 0, 0, cabeca ? 1.5 : 0.5) };
+            Grid.SetRow(risco, y);
+            Grid.SetColumnSpan(risco, n);
+            g.Children.Add(risco);
+            foreach (var s in celulas.Take(n))
+            {
+                var x = Paragrafo(s);
+                x.FontSize = 13;
+                x.LineHeight = 18;
+                x.Margin = new Thickness(0, 6, 10, 6);
+                if (cabeca) x.Foreground = Cor("Texto2");
+                Grid.SetRow(x, y);
+                Grid.SetColumn(x, c++);
+                g.Children.Add(x);
+            }
+        }
+        if (t.Colunas is { Count: > 0 }) Linha(t.Colunas, true);
+        foreach (var l in linhas) Linha(l.Select(v => v.ToString()), false);
+        Conteudo.Children.Add(g);
+    }
+
+    void ContarTarefas(List<Tarefa> t)
+    {
+        int n = t.Count(x => !x.Feita);
+        AbaTarefas.Content = n == 0 ? "Tarefas" : $"Tarefas ({n})";
+    }
+
+    Brush Cor(string nome) => (Brush)FindResource(nome);
+    void Vazio(string s) => Conteudo.Children.Add(new TextBlock { Text = s, FontSize = 14, Foreground = Cor("Texto2") });
+
+    CheckBox LinhaTarefa(Tarefa t, List<Tarefa> todas)
+    {
+        var texto = new TextBlock { Text = t.Texto };
+        void Pintar()
+        {
+            texto.TextDecorations = t.Feita ? TextDecorations.Strikethrough : null;
+            texto.Foreground = Cor(t.Feita ? "Texto2" : "Texto");
+        }
+        Pintar();
+        var c = new CheckBox { Content = texto, IsChecked = t.Feita, Margin = new Thickness(0, 0, 0, 10) };
+        c.Click += (_, _) =>
+        {
+            t.Feita = c.IsChecked == true;
+            Pintar();
+            ponte.SalvarTarefas(jogo.Nome, todas);
+            ContarTarefas(todas);
+        };
+        return c;
+    }
+
+    void Rico(string texto, double topo)
+    {
+        foreach (var linha in texto.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var l = linha.Trim();
+            bool item = l.StartsWith("- ") || l.StartsWith("* ");
+            var t = Paragrafo(item ? "•  " + l[2..] : l.TrimStart('#', ' '));
+            t.Margin = new Thickness(item ? 6 : 0, topo, 0, item ? 5 : 9);
+            topo = 0;
+            Conteudo.Children.Add(t);
+        }
+    }
+
+    TextBlock Paragrafo(string s)
+    {
+        var t = new TextBlock { FontSize = 14, LineHeight = 21, Foreground = Cor("Texto") };
+        var partes = s.Split("**");
+        for (int i = 0; i < partes.Length; i++)
+            if (partes[i] != "") t.Inlines.Add(i % 2 == 1 ? new Bold(new Run(partes[i])) : new Run(partes[i]));
+        return t;
+    }
+
+    /// Usado pelas capturas de teste.
+    public void PrepararMapa(bool? comEsboco, int apontar)
+    {
+        esboco = comEsboco;
+        Mostrar();
+        if (mapaAtual != null && VistaDe(mapaAtual, apontar) is { } k) mapaAtual.Apontada = k;
+    }
+
+    static Marca? VistaDe(DesenhoMapa d, int numero) => d.Marcas.Find(k => k.Numero == numero);
+
+    public void PrepararGuardados(int n) { for (int i = 0; i < n; i++) Guarda(jogo); }
+
+    public void PrepararAjuda(bool sim) => MostrarAjuda(sim);
+
+    public void PrepararZoom(int vezes) { for (int i = 0; i < vezes; i++) desenhoAtual?.Aproximar(true); }
+
+    public void PrepararParticipa(bool sim) { PainelParticipa.Visibility = Ver(sim); MostrarParticipa(); }
+
+    public void PrepararPartidas(bool sim) => AbrirPartidas(sim, "");
+
+    public void PrepararFim() => Rolagem.ScrollToEnd();
+
+    public void PrepararNivel(int n) { andar = n; vista = null; Mostrar(); }
+
+    public void Preparar(string aba, bool fixo, int? area = null)
+    {
+        (aba switch { "passos" => AbaPassos, "tarefas" => AbaTarefas, "planta" => AbaPlanta, "mapa" => AbaMapa, _ => AbaResposta }).IsChecked = true;
+        MudarModo(fixo ? Modo.Fixado : Modo.Aberto);
+        Verificar();
+        if (area != null && desenhoAtual != null) { desenhoAtual.Marcada = area; desenhoAtual.Apontada = area; }
+    }
+}

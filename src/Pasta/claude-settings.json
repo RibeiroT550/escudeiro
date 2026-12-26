@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .escudeiro/esperar.ps1)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .escudeiro/esperar.ps1 -Limite 500)",
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .escudeiro/esperar.ps1)",
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .escudeiro/esperar.ps1 -Limite 500)",
+      "Edit(/*/respostas/**)",
+      "Edit(/*/memoria.md)",
+      "Edit(/*/jogo.md)",
+      "WebSearch"
+    ],
+    "deny": [
+      "Edit(/.escudeiro/**)",
+      "Edit(/.claude/**)",
+      "Edit(/PROMPT.md)",
+      "Edit(/*/perguntas/**)",
+      "Edit(/*/prints/**)",
+      "Edit(/*/tarefas.json)",
+      "Edit(/*/partida.json)",
+      "Edit(/*/partidas/**)"
+    ]
+  }
+}
