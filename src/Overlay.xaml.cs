@@ -566,10 +566,11 @@ public partial class Overlay : Window
     {
         var l = DoJogo(j.Nome);
         if (j.Print == null) return "Não consegui ver o jogo. Use tela cheia sem bordas ou janela.";
-        if (l.Count >= MaxGuardados) return $"Já são {MaxGuardados} prints. Faça a pergunta ou tire algum.";
         l.Add(new PrintGuardado(j.Print, DateTime.Now));
+        bool cheio = l.Count > MaxGuardados;
+        if (cheio) l.RemoveRange(0, l.Count - MaxGuardados); // vale o mais recente: no meio do jogo não dá para escolher qual tirar
         if (j.Nome == jogo.Nome) MostrarGuardados();
-        return $"Print {l.Count} de {MaxGuardados} guardado. Vai com a próxima pergunta.";
+        return cheio ? $"Print guardado. O mais antigo saiu: ficam os {MaxGuardados} últimos." : $"Print {l.Count} de {MaxGuardados} guardado. Vai com a próxima pergunta.";
     }
 
     void MostrarGuardados()
@@ -577,9 +578,9 @@ public partial class Overlay : Window
         var l = DoJogo(jogo.Nome);
         Guardados.Children.Clear();
         Guardados.Visibility = Ver(l.Count > 0);
-        Guardar.IsEnabled = l.Count < MaxGuardados && jogo.Print != null;
-        Guardar.ToolTip = l.Count >= MaxGuardados ? $"Já são {MaxGuardados} prints guardados"
-            : $"Guardar este print para enviar junto com outros, até {MaxGuardados}" + (cfg.AtalhoPrint is { } a ? $". No jogo: {Nativo.NomeAtalho(a)}" : "");
+        Guardar.IsEnabled = jogo.Print != null;
+        Guardar.ToolTip = (l.Count >= MaxGuardados ? $"Guardar este print. Já são {MaxGuardados}: o mais antigo sai"
+            : $"Guardar este print para enviar junto com outros, até {MaxGuardados}") + (cfg.AtalhoPrint is { } a ? $". No jogo: {Nativo.NomeAtalho(a)}" : "");
         if (l.Count == 0) return;
         Guardados.Children.Add(new TextBlock { Text = l.Count == 1 ? "Vai junto:" : "Vão juntos:", FontSize = 12.5, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         for (int i = 0; i < l.Count; i++)
@@ -756,7 +757,7 @@ public partial class Overlay : Window
 
     public void Renomeado(string de, string para)
     {
-        if (de != para && guardados.Remove(de, out var g)) DoJogo(para).AddRange(g.Take(MaxGuardados - DoJogo(para).Count));
+        if (de != para && guardados.Remove(de, out var g)) DoJogo(para).AddRange(g.TakeLast(MaxGuardados - DoJogo(para).Count));
         if (jogo.Nome != de && jogo.Nome != para) return;
         jogo = jogo with { Nome = para };
         NomeJogo.Text = para;
@@ -790,7 +791,7 @@ public partial class Overlay : Window
         {
             var atual = ComPrint.IsChecked == true ? jogo.Print : null;
             var juntos = DoJogo(jogo.Nome);
-            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)], seuNome: cfg.NomeEscudeiro);
+            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)]);
             pendente = (jogo.Nome, id, DateTime.Now);
             usado = true;
             enviados = [.. juntos];
@@ -817,7 +818,7 @@ public partial class Overlay : Window
         pendente = null;
         // Quem cancela quer perguntar de outro jeito: os prints voltam.
         var volta = DoJogo(p.Jogo);
-        volta.InsertRange(0, enviados.Take(MaxGuardados - volta.Count));
+        volta.InsertRange(0, enviados.TakeLast(MaxGuardados - volta.Count));
         MostrarGuardados();
         Verificar();
     }

@@ -122,12 +122,27 @@ public partial class App : Application
     {
         var h = janelaAtalho!.Handle;
         bool Pega(int id, string a) { var (mod, vk) = Nativo.LerAtalho(a); return Nativo.RegisterHotKey(h, id, mod, vk); }
-        void PegarPrint(string a) => cfg.AtalhoPrint = Nativo.AtalhoDePrint(a) is { } p && Pega(2, p) ? p : null;
+        void PegarPrint(string a) => cfg.AtalhoPrint = new[] { cfg.AtalhoGuardar, Nativo.AtalhoDePrint(a) }.FirstOrDefault(p => p != null && Pega(2, p));
         Nativo.UnregisterHotKey(h, 1);
         Nativo.UnregisterHotKey(h, 2);
         if (Pega(1, atalho)) { PegarPrint(atalho); return true; }
         if (atalho != cfg.Atalho && Pega(1, cfg.Atalho)) PegarPrint(cfg.Atalho);
         return false;
+    }
+
+    bool MudarAtalhoPrint(string novo)
+    {
+        var h = janelaAtalho!.Handle;
+        bool Pega(string a) { var (mod, vk) = Nativo.LerAtalho(a); return Nativo.RegisterHotKey(h, 2, mod, vk); }
+        Nativo.UnregisterHotKey(h, 2);
+        if (!Pega(novo))
+        {
+            if (cfg.AtalhoPrint is { } antes && !Pega(antes)) cfg.AtalhoPrint = null;
+            return false;
+        }
+        cfg.AtalhoPrint = cfg.AtalhoGuardar = novo;
+        cfg.Salvar();
+        return true;
     }
 
     bool MudarAtalho(string novo)
@@ -198,7 +213,7 @@ public partial class App : Application
     {
         if (ajustes == null)
         {
-            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, Renomear, () => ponte);
+            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte);
             ajustes.Closed += (_, _) => ajustes = null;
             ajustes.Show();
         }
@@ -332,13 +347,13 @@ static class Amostras
         o.Preparar("tarefas", true);
         Foto(o.Raiz, Path.Combine(saida, "fixado.png"));
         o.Hide();
-        var a = new Ajustes(cfg, _ => null, _ => true, (_, _) => null, () => ponte) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false };
+        var a = new Ajustes(cfg, _ => null, _ => true, _ => true, (_, _) => null, () => ponte) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false };
         a.Show();
         Foto(a.Raiz, Path.Combine(saida, "ajustes.png"));
         a.AbrirJogos();
         Foto(a.Raiz, Path.Combine(saida, "jogos.png"));
         a.Close();
-        var n = new Ajustes(new Config(), _ => null, _ => true, (_, _) => null, () => null) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false };
+        var n = new Ajustes(new Config(), _ => null, _ => true, _ => true, (_, _) => null, () => null) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false };
         n.Show();
         Foto(n.Raiz, Path.Combine(saida, "primeira-vez.png"));
         var v = App.CriarAviso(nome, ponte.Historico(nome).LastOrDefault()?.Resposta.Texto ?? "", cfg.Atalho);

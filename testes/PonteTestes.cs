@@ -283,7 +283,7 @@ public class PonteTestes : IDisposable
         tela = Cena(System.Drawing.Color.White);
         cfg.NomeEscudeiro = "Sancho";
         Assert.Null(m.Comentar(jogo));
-        Assert.Equal("Sancho", JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Perguntas().Max()!), Ponte.Json)!.SeuNome);
+        Assert.DoesNotContain("Sancho", File.ReadAllText(Perguntas().Max()!)); // a IA chamava o jogador pelo nome do escudeiro
         Assert.Contains("a caminho", m.Comentar(jogo));
         Assert.NotNull(m.Comentar(jogo with { Nome = "Outro" }));
     }

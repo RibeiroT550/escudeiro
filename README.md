@@ -29,7 +29,7 @@ Também mostra passo a passo, lista de tarefas, tabelas e código.
 3. Abra sua IA nessa pasta e cole o prompt (botão "Copiar prompt"). É um texto curto, que manda a IA ler as instruções completas em `PROMPT.md`, na mesma pasta.
 4. No jogo, aperte o atalho mostrado na janela. Ao fechá-la, o Escudeiro continua ligado, no ícone perto do relógio.
 
-Para mostrar vários momentos numa pergunta só, aperte o mesmo atalho com Shift durante o jogo: guarda até 5 prints sem abrir a telinha. O botão + ao lado do print faz o mesmo.
+Para mostrar vários momentos numa pergunta só, aperte o mesmo atalho com Shift durante o jogo: ele guarda o print sem abrir a telinha, avisa na tela e mantém os 5 últimos. Dá para trocar essa combinação nas configurações. O botão + ao lado do print faz o mesmo.
 
 ### Partidas
 

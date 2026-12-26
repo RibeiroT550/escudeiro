@@ -11,15 +11,16 @@ public partial class Ajustes : Window
     const string Chave = @"Software\Microsoft\Windows\CurrentVersion\Run";
     readonly Config cfg;
     readonly Func<string, string?> levarPara;
-    readonly Func<string, bool> mudarAtalho;
+    readonly Func<string, bool> mudarAtalho, mudarAtalhoPrint;
     readonly Func<string, string, string?> renomear;
     readonly Func<Ponte?> ponte;
 
-    public Ajustes(Config cfg, Func<string, string?> levarPara, Func<string, bool> mudarAtalho, Func<string, string, string?> renomear, Func<Ponte?> ponte)
+    public Ajustes(Config cfg, Func<string, string?> levarPara, Func<string, bool> mudarAtalho, Func<string, bool> mudarAtalhoPrint, Func<string, string, string?> renomear, Func<Ponte?> ponte)
     {
         this.cfg = cfg;
         this.levarPara = levarPara;
         this.mudarAtalho = mudarAtalho;
+        this.mudarAtalhoPrint = mudarAtalhoPrint;
         this.renomear = renomear;
         this.ponte = ponte;
         InitializeComponent();
@@ -175,13 +176,14 @@ public partial class Ajustes : Window
         var m = Keyboard.Modifiers;
         if (m == ModifierKeys.None && k is < Key.F1 or > Key.F24) { Dica("Use Ctrl, Alt ou Shift junto, ou uma tecla F.", false); return; }
         var texto = (m.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") + (m.HasFlag(ModifierKeys.Alt) ? "Alt+" : "") + (m.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + k;
-        if (mudarAtalho(texto)) { CampoAtalho.Text = Nativo.NomeAtalho(texto); MostrarDicaPrint(); MostrarSituacao(); Dica("Atalho trocado.", true); }
+        bool doPrint = s == CampoAtalhoPrint;
+        // Apertar a combinação que o próprio Escudeiro já usa no outro campo não é "outro programa".
+        if (texto == (doPrint ? cfg.Atalho : cfg.AtalhoPrint)) { Dica("Esse já é o outro atalho do Escudeiro.", false); return; }
+        if ((doPrint ? mudarAtalhoPrint : mudarAtalho)(texto)) { CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho); MostrarDicaPrint(); MostrarSituacao(); Dica("Atalho trocado.", true); }
         else Dica($"{Nativo.NomeAtalho(texto)} já é usado por outro programa.", false);
     }
 
-    void MostrarDicaPrint() => DicaPrint.Text = cfg.AtalhoPrint is { } a
-        ? $"Para juntar vários momentos numa pergunta só, aperte {Nativo.NomeAtalho(a)} durante o jogo: guarda até 5 prints sem abrir a telinha."
-        : "Para juntar vários momentos numa pergunta só, use o botão + ao lado do print, na telinha: guarda até 5.";
+    void MostrarDicaPrint() => CampoAtalhoPrint.Text = cfg.AtalhoPrint is { } a ? Nativo.NomeAtalho(a) : "Escolha um";
 
     public void Dica(string s, bool ok) { DicaAtalho.Text = s; DicaAtalho.Foreground = (Brush)FindResource(ok ? "Acento" : "Alerta"); }
 

@@ -96,7 +96,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         try
         {
             var estilo = Proximo(cfg.ParticipaEstilos, ultimoEstilo);
-            var id = p.Perguntar(j.Nome, $"Comentário automático das {Agora():HH:mm}", "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome), seuNome: cfg.NomeEscudeiro);
+            var id = p.Perguntar(j.Nome, $"Comentário automático das {Agora():HH:mm}", "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome));
             ultimoEstilo = estilo;
             esperando = (j.Nome, id, Agora());
             nota = "";

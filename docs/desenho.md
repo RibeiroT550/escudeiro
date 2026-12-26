@@ -112,5 +112,10 @@ fixar na tela, escolha da pasta, prompt testado com o Claude Code.
 - **Falha corrigida:** o Participativo parava de contar com a telinha aberta, mesmo com o jogo em foco. Quem joga com ela ao lado nunca recebia comentário, e o ícone verde não dizia nada. Agora conta sempre que o jogo está em foco.
 - **Sem silêncio:** a aba diz quanto falta ou por que ainda não veio nada (IA desconectada, jogo coberto, cena parada). "Comentar agora" pede um na hora.
 - **Aba própria:** comentários saíram de "Resposta". Ficam na aba, do mais novo ao mais antigo, com contagem de não lidos. O aviso sobre o jogo fica ao lado da telinha, não por cima.
-- **Nome do escudeiro:** opcional, nas configurações. Vai para a aba, o aviso, a situação da IA e a pergunta (`seu_nome`).
+- **Nome do escudeiro:** opcional, nas configurações. Só aparece na tela: aba, aviso e situação da IA. A IA não o recebe; quando recebia, chamava o jogador por ele.
 - **Partidas:** menu que desce do nome, por cima do conteúdo. A atual vem marcada, as outras continuam com um clique, e a nova pede o nome na criação. A última pergunta ajuda a reconhecer cada uma.
+
+## Versão 0.14 (2026-12-26): jogar sem mouse e sem trocar os nomes
+
+- **Atalho de print próprio:** continua sendo o de abrir com Shift, agora visível nas configurações e trocável. Funciona com a telinha fechada e avisa na tela.
+- **Sempre os 5 últimos:** o sexto print entra e o mais antigo sai. Antes o atalho recusava, e no meio do jogo não dá para escolher qual tirar.

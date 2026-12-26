@@ -36,6 +36,9 @@ public class Config
         if (ParticipaEm.Remove(de) && !ParticipaEm.Contains(para)) ParticipaEm.Add(para);
     }
 
+    /// Escolhido pelo jogador; null = o de abrir a telinha, mais Shift.
+    public string? AtalhoGuardar { get; set; }
+
     /// Definido ao abrir; null se outro programa já usa a combinação.
     [JsonIgnore] public string? AtalhoPrint { get; set; }
     /// Outro programa já usa o atalho; vale só enquanto o app está aberto.

@@ -193,12 +193,16 @@ public class TelinhaTestes
             Assert.Null(Perguntar("só texto").Print);
             marcado.IsChecked = true;
 
-            // Junta cinco; o sexto não entra; tirar abre lugar.
+            // Junta cinco; o sexto entra e o mais antigo sai.
             for (byte i = 1; i <= 5; i++) { naTela = Tela((byte)(i * 20)); Clicar("Guardar este print"); Foco("OnDeactivated"); Foco("OnActivated"); }
             Assert.NotNull(B("Tirar o print 5"));
-            Assert.False(B("Guardar este print")!.IsEnabled);
+            naTela = Tela(120);
+            Foco("OnDeactivated"); Foco("OnActivated");
+            Clicar("Guardar este print");
+            Assert.NotNull(B("Tirar o print 5"));
+            Assert.Null(B("Tirar o print 6"));
             Assert.Empty(Directory.GetFiles(pastaPrints, "*-?.jpg")); // nada no disco antes de perguntar
-            Clicar("Tirar o print 1");
+            Clicar("Tirar o print 5");
             Assert.True(B("Guardar este print")!.IsEnabled);
             naTela = derrota;
             Foco("OnDeactivated"); Foco("OnActivated");
@@ -289,7 +293,7 @@ public class TelinhaTestes
         {
             Ponte? ponte = null;
             var cfg = Config.Abrir(dir);
-            Ajustes Nova() { var a = new Ajustes(cfg, _ => null, _ => true, (_, _) => null, () => ponte) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false }; a.Show(); return a; }
+            Ajustes Nova() { var a = new Ajustes(cfg, _ => null, _ => true, _ => true, (_, _) => null, () => ponte) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false }; a.Show(); return a; }
             string T(Ajustes a, string n) => ((TextBlock)a.FindName(n)).Text;
             var j = Nova();
             Assert.False(((UIElement)j.FindName("Situacao")).IsVisible); // primeira vez: explica antes
