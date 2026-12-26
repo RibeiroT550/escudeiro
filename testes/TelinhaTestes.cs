@@ -325,6 +325,13 @@ public class TelinhaTestes
             var salvo = Config.Abrir(dir);
             Assert.Equal((15, "Jogo Z"), (salvo.ParticipaMinutos, Assert.Single(salvo.ParticipaEm)));
 
+            void Marcar(string nome) { var c = Todos<CheckBox>(o).First(x => (x.Content as string) == nome); c.IsChecked = !c.IsChecked; c.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pronto(); }
+            Marcar("Análise");
+            Assert.Equal(["dica", "humor"], Config.Abrir(dir).ParticipaEstilos);
+            Marcar("Dica");
+            Marcar("Humor"); // o último não sai
+            Assert.Equal(["humor"], Config.Abrir(dir).ParticipaEstilos);
+
             // Lendo a resposta quando o comentário chega: ela não some.
             o.Comentario("Jogo Z", "x-c", new Resposta { Texto = "um comentário" });
             Pronto();

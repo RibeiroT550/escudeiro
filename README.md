@@ -29,7 +29,7 @@ Começou o jogo de novo? Clique no nome da partida, abaixo do nome do jogo, e em
 
 ### Modo Participativo
 
-No botão de balão da telinha, você pode ligar comentários automáticos naquele jogo: a cada 2 a 60 minutos de partida, a IA vê um print e solta uma análise, uma dica ou uma piada. Vem desligado, vale por jogo, não funciona em navegadores e só tira print com o jogo na frente. O print é apagado depois do comentário. Cada comentário gasta da sua IA.
+No botão de balão da telinha, você pode ligar comentários automáticos naquele jogo: a cada 2 a 60 minutos de partida, a IA vê um print e solta uma análise, uma dica ou uma piada. Marque os estilos que quiser, e eles se revezam. Vem desligado, vale por jogo, não funciona em navegadores e só tira print com o jogo na frente. O print é apagado depois do comentário. Cada comentário gasta da sua IA.
 
 Para o funcionamento ideal, configure seu jogo em tela cheia sem bordas ou janela.
 
@@ -40,6 +40,10 @@ Para o funcionamento ideal, configure seu jogo em tela cheia sem bordas ou janel
 | App do Gemini | Não |
 
 Outras IAs que leem, gravam e rodam comandos numa pasta devem funcionar. Conte nas issues se testar alguma.
+
+### Onde a IA pesquisa
+
+As instruções mandam a IA procurar nas fontes de quem joga: a wiki do jogo, guias, discussões e Oficina da Steam, Nexus Mods e outros sites de mods, sites de builds, PCGamingWiki e notas de atualização. Ela diz de onde tirou a resposta e guarda as melhores fontes de cada jogo. Quem baixa e instala mods é sempre você.
 
 ### O Windows mostrou um alerta
 
@@ -66,7 +70,7 @@ gh attestation verify .\Escudeiro.exe --repo RibeiroT550/escudeiro
 ## Segurança
 
 - **Não use a IA no modo que aprova tudo sozinho.** Um texto no chat do jogo ou num site pode tentar dar ordens a ela. O prompt manda ignorar, mas a proteção de verdade é a sua IA pedir permissão.
-- Para o Claude Code, o Escudeiro cria `.claude/settings.json` na pasta. Ele libera só o comando que espera perguntas, a gravação de respostas e memória e a pesquisa na internet. O resto continua pedindo sua permissão. Se já existir um arquivo seu, ou se você mudar o dele, o Escudeiro não mexe.
+- Para o Claude Code, o Escudeiro cria `.claude/settings.json` na pasta. Ele libera só o comando que espera perguntas, a gravação de respostas e memória, a pesquisa na internet e a leitura de alguns sites conhecidos de jogos (Steam, Fandom, Nexus Mods e outros, listados no arquivo). O resto continua pedindo sua permissão. Se já existir um arquivo seu, ou se você mudar o dele, o Escudeiro não mexe.
 - Use uma pasta só deste PC. Se ela estiver na nuvem ou na rede, quem grava nela pode mudar o que a sua IA executa.
 - Achou uma falha? Veja [SECURITY.md](SECURITY.md).
 

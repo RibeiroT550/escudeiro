@@ -98,3 +98,11 @@ fixar na tela, escolha da pasta, prompt testado com o Claude Code.
 - **Aberto de novo:** a segunda cópia sinaliza a primeira (evento `Local\Escudeiro.Mostrar`), que mostra a janela, e termina.
 - A versão aparece na janela e na dica do ícone.
 - **Revisão de segurança antes de publicar:** navegador renomeado continua bloqueado no Participativo; bibliotecas do Windows e o Explorer só são abertos da pasta do Windows; na geração de versões, os testes rodam sem permissão de escrita.
+
+## Versão 0.12 (2026-12-26): pesquisa em fontes de jogador
+
+- `PROMPT.md` diz **que tipo** de fonte procurar para cada pergunta (wiki, mods, builds, erros), sem listar jogo por jogo: a IA descobre as de cada um e guarda em `jogo.md`, na seção "Fontes".
+- No Claude Code, sites conhecidos são lidos sem pedir permissão, para a resposta não parar no meio do jogo. É uma lista fechada de domínios em que terceiros não veem o que foi acessado; o resto continua pedindo.
+- Teste em 2026-12-26: Steam, Fandom, Modrinth e Maxroll aceitam leitura automática; Nexus Mods, CurseForge, Icy Veins e PCGamingWiki responderam 403. Por isso a IA usa o resultado da busca e não tenta contornar.
+- YouTube só por título e descrição, até 2 vídeos.
+- **Participativo:** um ou mais estilos (análise, dica, humor), usados em rodízio na ordem da tela. O antigo "surpresa" virou todos marcados.

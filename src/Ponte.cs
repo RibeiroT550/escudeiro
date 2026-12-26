@@ -203,7 +203,7 @@ public partial class Ponte
         Gravar(Path.Combine(raiz, "PROMPT.md"), Prompt);
         // Permissões mínimas para o Claude Code. Se já houver um arquivo ali, é do usuário: não mexe.
         // Se for o nosso de uma versão anterior, sem mudanças, atualiza.
-        if (!File.Exists(Permissoes) || Marca(File.ReadAllText(Permissoes)) == "e8d7fadd31584a36") Gravar(Permissoes, Recurso("claude-settings.json"));
+        if (!File.Exists(Permissoes) || Marca(File.ReadAllText(Permissoes)) is "e8d7fadd31584a36" or "f0241258ecbcdd7b") Gravar(Permissoes, Recurso("claude-settings.json"));
     }
 
     string Permissoes => Path.Combine(Raiz, ".claude", "settings.json");
