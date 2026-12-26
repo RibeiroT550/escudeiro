@@ -200,7 +200,7 @@ public class PonteTestes : IDisposable
             b.Save(m, System.Drawing.Imaging.ImageFormat.Jpeg);
             return m.ToArray();
         }
-        var cfg = new Config { ParticipaMinutos = 5, ParticipaEstilo = "humor" };
+        var cfg = new Config { ParticipaMinutos = 5, ParticipaEstilos = ["humor"] };
         string frente = "Jogo X";
         byte[]? tela = Cena(System.Drawing.Color.Green);
         int fotos = 0;
@@ -371,13 +371,28 @@ public class PonteTestes : IDisposable
     }
 
     [Fact]
+    public void Permissoes_liberam_so_sites_conhecidos()
+    {
+        _ = new Ponte(dir);
+        using var j = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, ".claude", "settings.json")));
+        var webs = j.RootElement.GetProperty("permissions").GetProperty("allow").EnumerateArray().Select(x => x.GetString()!).Where(x => x.StartsWith("WebFetch")).ToList();
+        Assert.Contains("WebFetch(domain:steamcommunity.com)", webs);
+        // Curinga só na frente de um domínio completo: nada de liberar a internet inteira.
+        Assert.All(webs, w => Assert.Matches(@"^WebFetch\(domain:(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\)$", w));
+    }
+
+    [Fact]
     public void Permissoes_antigas_sem_mudancas_sao_atualizadas()
     {
         var p = new Ponte(dir);
         var f = Path.Combine(dir, ".claude", "settings.json");
         var novo = File.ReadAllText(f);
         Assert.Contains("partidas/**", novo);
-        var velho = novo.Replace("\r", "").Replace("      \"Edit(/*/jogo.md)\",\n", "").Replace(",\n      \"Edit(/*/partida.json)\",\n      \"Edit(/*/partidas/**)\"", "");
+        var v11 = System.Text.RegularExpressions.Regex.Replace(novo.Replace("\r", ""), @",\n      ""WebFetch[^\n,]*", "");
+        File.WriteAllText(f, v11);
+        _ = new Ponte(dir);
+        Assert.Equal(novo, File.ReadAllText(f));
+        var velho = v11.Replace("      \"Edit(/*/jogo.md)\",\n", "").Replace(",\n      \"Edit(/*/partida.json)\",\n      \"Edit(/*/partidas/**)\"", "");
         File.WriteAllText(f, velho);
         _ = new Ponte(dir);
         Assert.Equal(novo, File.ReadAllText(f));
@@ -412,6 +427,31 @@ public class PonteTestes : IDisposable
         var novo = Ajustes.Comando("\"C:\\Meus jogos\\Escudeiro.exe\"");
         Assert.Equal("\"C:\\Meus jogos\\Escudeiro.exe\" --quieto", novo);
         Assert.Equal(novo, Ajustes.Comando(novo));
+    }
+
+    [Fact]
+    public void Estilos_marcados_se_revezam()
+    {
+        static string[] Fila(List<string>? escolhidos, int n) { var l = new List<string>(); for (int i = 0; i < n; i++) l.Add(Participativo.Proximo(escolhidos, l.LastOrDefault())); return [.. l]; }
+        Assert.Equal(["analise", "dica", "humor", "analise"], Fila(["humor", "dica", "analise"], 4));
+        Assert.Equal(["analise", "humor", "analise"], Fila(["humor", "analise"], 3));
+        Assert.Equal(["dica", "dica"], Fila(["dica"], 2));
+        Assert.Equal("analise", Participativo.Proximo(["analise", "dica"], "humor")); // desmarcou o último usado
+        Assert.Equal(["analise", "dica", "humor"], Fila([], 3));
+    }
+
+    [Theory]
+    [InlineData("surpresa", 3)]
+    [InlineData("humor", 1)]
+    public void Estilo_unico_antigo_vira_lista(string antigo, int quantos)
+    {
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "config.json"), $$"""{"participa_estilo": "{{antigo}}"}""");
+        var c = Config.Abrir(dir);
+        Assert.Equal(quantos, c.ParticipaEstilos.Count);
+        c.ParticipaEstilos = ["dica", "humor"];
+        c.Salvar();
+        Assert.Equal(["dica", "humor"], Config.Abrir(dir).ParticipaEstilos);
     }
 
     [Fact]

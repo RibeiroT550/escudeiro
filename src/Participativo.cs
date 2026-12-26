@@ -6,7 +6,7 @@ namespace Escudeiro;
 public class Participativo(Config cfg, Func<Ponte?> ponte)
 {
     public static readonly int[] Minutos = [2, 3, 5, 10, 15, 20, 30, 45, 60];
-    public static readonly (string Id, string Nome)[] Estilos = [("surpresa", "Surpresa"), ("analise", "Análise"), ("dica", "Dica"), ("humor", "Humor")];
+    public static readonly (string Id, string Nome)[] Estilos = [("analise", "Análise"), ("dica", "Dica"), ("humor", "Humor")];
     /// Ligado num navegador, mandaria qualquer página aberta para a IA.
     static readonly string[] navegadores = ["browser", "navegador", "chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "iexplore", "chromium", "waterfox", "librewolf", "yandex", "duckduckgo", "floorp", "thorium"];
     public static bool Navegador(string nome) => nome.ToLowerInvariant().Split(' ', '-', '_').Any(navegadores.Contains);
@@ -20,6 +20,17 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
 
     /// Jogo, id, resposta e se o jogador ainda está nele (senão, só fica no histórico).
     public event Action<string, string, Resposta, bool>? Comentou;
+
+    string? ultimoEstilo;
+
+    /// O escolhido que vem depois do último, dando a volta. Lista vazia ou estranha vale como todos.
+    public static string Proximo(List<string>? escolhidos, string? ultimo)
+    {
+        var fila = Estilos.Select(e => e.Id).ToList();
+        int i = ultimo == null ? -1 : fila.IndexOf(ultimo);
+        var daqui = fila.Skip(i + 1).Concat(fila.Take(i + 1)).ToList();
+        return daqui.Find(e => escolhidos?.Contains(e) == true) ?? daqui[0];
+    }
 
     string atual = "";
     double jogado;
@@ -50,7 +61,9 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         anterior = marca;
         try
         {
-            var id = p.Perguntar(j.Nome, $"Comentário automático das {Agora():HH:mm}", "participativo", jpg, estilo: cfg.ParticipaEstilo, comentarios: ditos.GetValueOrDefault(j.Nome));
+            var estilo = Proximo(cfg.ParticipaEstilos, ultimoEstilo);
+            var id = p.Perguntar(j.Nome, $"Comentário automático das {Agora():HH:mm}", "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome));
+            ultimoEstilo = estilo;
             esperando = (j.Nome, id, Agora());
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { } // tenta no próximo intervalo

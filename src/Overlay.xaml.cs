@@ -382,11 +382,20 @@ public partial class Overlay : Window
         });
         foreach (var (id, nome) in Participativo.Estilos)
         {
-            var b = new RadioButton { Style = (Style)FindResource("Aba"), Content = nome, IsChecked = cfg.ParticipaEstilo == id, GroupName = "estilo", ToolTip = id == "surpresa" ? "A IA escolhe: análise, dica ou algo bem-humorado" : null };
-            b.Click += (_, _) => { cfg.ParticipaEstilo = id; cfg.Salvar(); };
+            var b = new CheckBox { Content = nome, FontSize = 13, IsChecked = cfg.ParticipaEstilos.Contains(id), Margin = new Thickness(0, 6, 16, 6), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Marque quantos quiser: a IA usa um em cada comentário" };
+            b.Click += (_, _) =>
+            {
+                if (b.IsChecked == true) cfg.ParticipaEstilos.Add(id);
+                else if (cfg.ParticipaEstilos.Count > 1) cfg.ParticipaEstilos.Remove(id);
+                else { b.IsChecked = true; return; } // sem nenhum, não haveria o que comentar
+                cfg.Salvar();
+                MostrarCusto();
+            };
             OpcoesParticipa.Children.Add(b);
         }
-        CustoParticipa.Text = $"Até {60.0 / min:0.#} por hora de jogo. Cada um envia um print só de {jogo.Nome} e gasta um pouco da sua IA.";
+        MostrarCusto();
+        void MostrarCusto() => CustoParticipa.Text = (cfg.ParticipaEstilos.Count > 1 ? "Os estilos marcados se revezam. " : "")
+            + $"Até {60.0 / min:0.#} por hora de jogo. Cada um envia um print só de {jogo.Nome} e gasta um pouco da sua IA.";
     }
 
     /// Entra no histórico sem tirar o jogador da aba em que ele estava.

@@ -14,7 +14,10 @@ public class Config
     /// Modo Participativo: vazio = desligado. É por jogo, porque tira prints sozinho.
     public List<string> ParticipaEm { get; set; } = [];
     public int ParticipaMinutos { get; set; } = 10;
-    public string ParticipaEstilo { get; set; } = "surpresa";
+    /// Um ou mais; cada comentário usa o próximo.
+    public List<string> ParticipaEstilos { get; set; } = ["analise", "dica", "humor"];
+    /// Até a 0.11 era um só.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ParticipaEstilo { get; set; }
     /// Jogos em que o aviso de tela cheia exclusiva já foi dispensado.
     public List<string> SemAvisoTela { get; set; } = [];
 
@@ -48,6 +51,8 @@ public class Config
         try { c = JsonSerializer.Deserialize<Config>(File.ReadAllText(f), Ponte.Json) ?? new(); }
         catch (Exception e) when (e is IOException or JsonException) { c = new(); }
         c.Arquivo = f;
+        if (c.ParticipaEstilo is { } antigo && antigo != "surpresa") c.ParticipaEstilos = [antigo];
+        c.ParticipaEstilo = null;
         return c;
     }
 

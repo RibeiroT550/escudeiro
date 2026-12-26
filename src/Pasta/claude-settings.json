@@ -8,7 +8,20 @@
       "Edit(/*/respostas/**)",
       "Edit(/*/memoria.md)",
       "Edit(/*/jogo.md)",
-      "WebSearch"
+      "WebSearch",
+      "WebFetch(domain:steamcommunity.com)",
+      "WebFetch(domain:store.steampowered.com)",
+      "WebFetch(domain:*.fandom.com)",
+      "WebFetch(domain:*.wiki.gg)",
+      "WebFetch(domain:minecraft.wiki)",
+      "WebFetch(domain:www.pcgamingwiki.com)",
+      "WebFetch(domain:www.nexusmods.com)",
+      "WebFetch(domain:www.curseforge.com)",
+      "WebFetch(domain:modrinth.com)",
+      "WebFetch(domain:mod.io)",
+      "WebFetch(domain:maxroll.gg)",
+      "WebFetch(domain:www.icy-veins.com)",
+      "WebFetch(domain:www.youtube.com)"
     ],
     "deny": [
       "Edit(/.escudeiro/**)",
