@@ -18,6 +18,8 @@ public class Config
     public List<string> ParticipaEstilos { get; set; } = ["analise", "dica", "humor"];
     /// Até a 0.11 era um só.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ParticipaEstilo { get; set; }
+    /// Como o jogador chama a IA. Vazio = sem nome.
+    public string NomeEscudeiro { get; set; } = "";
     /// Jogos em que o aviso de tela cheia exclusiva já foi dispensado.
     public List<string> SemAvisoTela { get; set; } = [];
 

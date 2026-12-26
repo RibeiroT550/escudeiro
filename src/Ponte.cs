@@ -10,7 +10,7 @@ namespace Escudeiro;
 public record Pergunta(string Id, string Jogo, [property: JsonPropertyName("pergunta")] string Texto, string Tipo,
     string? Print, string ResponderEm, string Tarefas, string Memoria, string? PlantaAtual = null, string? MapaAtual = null,
     List<PrintEnviado>? PrintsGuardados = null, string? Instrucoes = null,
-    string? Estilo = null, List<string>? ComentariosAnteriores = null, PartidaDaPergunta? Partida = null, string? MemoriaDoJogo = null);
+    string? Estilo = null, List<string>? ComentariosAnteriores = null, PartidaDaPergunta? Partida = null, string? MemoriaDoJogo = null, string? SeuNome = null);
 
 public record PrintEnviado(string Arquivo, string Hora);
 /// Fica só na memória até a pergunta sair.
@@ -172,7 +172,10 @@ public class Resposta
 
 public record ResumoJogo(string Nome, int Perguntas, DateTime Ultima, int Prints, long BytesPrints, int Partidas = 1);
 
-public record Conversa(string Id, string Pergunta, Resposta Resposta);
+public record Conversa(string Id, string Pergunta, Resposta Resposta, string? Estilo = null)
+{
+    public bool Comentario => Ponte.EhComentario(Id);
+}
 
 public class Tarefa { public string Texto { get; set; } = ""; public bool Feita { get; set; } }
 
@@ -372,7 +375,7 @@ public partial class Ponte
 
     string Do(string jogo, params string[] resto) => Path.Combine([Raiz, NomeDePasta(jogo), .. resto]);
 
-    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null)
+    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? seuNome = null)
     {
         var id = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + (tipo == "participativo" ? Comentario : "");
         var g = NomeDePasta(jogo);
@@ -387,13 +390,13 @@ public partial class Ponte
             jpg == null ? null : $"{g}/prints/{id}.jpg", $"{g}/respostas/{id}.json",
             $"{g}/tarefas.json", $"{g}/memoria.md", idDaPlanta == null ? null : $"{g}/respostas/{idDaPlanta}.json",
             idDoMapa == null ? null : $"{g}/respostas/{idDoMapa}.json",
-            guardados.Count == 0 ? null : [.. guardados.Select((x, i) => new PrintEnviado($"{g}/prints/{id}-{i + 1}.jpg", x.Quando.ToString("HH:mm:ss")))], Versao, estilo, comentarios, new PartidaDaPergunta(partida.Id, partida.Nome, nova), $"{g}/jogo.md"), Json));
+            guardados.Count == 0 ? null : [.. guardados.Select((x, i) => new PrintEnviado($"{g}/prints/{id}-{i + 1}.jpg", x.Quando.ToString("HH:mm:ss")))], Versao, estilo, comentarios, new PartidaDaPergunta(partida.Id, partida.Nome, nova), $"{g}/jogo.md", string.IsNullOrWhiteSpace(seuNome) ? null : seuNome), Json));
         return id;
     }
 
     /// Fim do id dos comentários automáticos: não podem empurrar plantas e respostas para fora do histórico.
     const string Comentario = "-c";
-    static bool EhComentario(string arquivo) => Path.GetFileNameWithoutExtension(arquivo).EndsWith(Comentario);
+    internal static bool EhComentario(string arquivo) => Path.GetFileNameWithoutExtension(arquivo).EndsWith(Comentario);
 
     public void Cancelar(string jogo, string id)
     {
@@ -461,20 +464,25 @@ public partial class Ponte
         var lista = new List<Conversa>();
         if (!Directory.Exists(dir)) return lista;
         var todos = Directory.GetFiles(dir, "*.json").Order().ToList();
-        foreach (var f in todos.Where(f => !EhComentario(f)).TakeLast(max).Concat(todos.Where(EhComentario).TakeLast(10)).Order())
+        foreach (var f in todos.Where(f => !EhComentario(f)).TakeLast(max).Concat(todos.Where(EhComentario).TakeLast(30)).Order())
         {
             var id = Path.GetFileNameWithoutExtension(f);
             // Resposta que chegou depois de cancelada ou de trocar de partida: ninguém mais a espera.
             if (!File.Exists(Do(jogo, "perguntas", id + ".json"))) continue;
-            if (LerResposta(jogo, id) is { } r) lista.Add(new Conversa(id, TextoDaPergunta(jogo, id), r));
+            if (LerResposta(jogo, id) is { } r) lista.Add(new Conversa(id, TextoDaPergunta(jogo, id), r, EstiloDaPergunta(jogo, id)));
         }
         return lista;
     }
 
-    public string TextoDaPergunta(string jogo, string id)
+    public string TextoDaPergunta(string jogo, string id) => LerPergunta(Do(jogo, "perguntas", id + ".json"))?.Texto ?? "";
+
+    /// Só nos comentários do Participativo.
+    public string? EstiloDaPergunta(string jogo, string id) => EhComentario(id) ? LerPergunta(Do(jogo, "perguntas", id + ".json"))?.Estilo : null;
+
+    static Pergunta? LerPergunta(string arquivo)
     {
-        try { return JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Do(jogo, "perguntas", id + ".json")), Json)?.Texto ?? ""; }
-        catch (Exception e) when (e is IOException or JsonException) { return ""; }
+        try { return JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(arquivo), Json); }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return null; }
     }
 
     public List<Tarefa> Tarefas(string jogo)

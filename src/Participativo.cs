@@ -38,35 +38,71 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     (string Jogo, string Id, DateTime Desde)? esperando;
     readonly Dictionary<string, List<string>> ditos = [];
 
-    /// aberta = telinha em uso; perguntou = o jogador espera uma resposta, e ela vem primeiro.
-    public void Passo(double segundos, bool aberta, bool perguntou)
+    string nota = "";
+    double Alvo => Math.Clamp(cfg.ParticipaMinutos, 2, 120) * 60;
+
+    /// Para o jogador saber por que ainda não veio nada.
+    public string Situacao(string jogo)
+    {
+        if (ponte() is not { } p) return "";
+        if (esperando is { } e) return e.Jogo == jogo ? "Olhando a partida. O comentário já vem." : $"Olhando {e.Jogo} primeiro.";
+        var estado = p.Estado(null);
+        if (estado == EstadoIA.Desconectada) return "Esperando sua IA se conectar. Abra-a na pasta e cole o prompt.";
+        int s = (int)Math.Ceiling(Alvo - (atual == jogo ? jogado : 0));
+        return nota + (s <= 0 ? "Esperando sua IA terminar o que está fazendo." : $"Próximo comentário em {s / 60}:{s % 60:00}. O tempo só conta enquanto você joga.");
+    }
+
+    /// perguntou = o jogador espera uma resposta, e ela vem primeiro.
+    public void Passo(double segundos, bool perguntou)
     {
         if (ponte() is not { } p) return;
         if (esperando is { } e) { Receber(p, e); return; }
         if (perguntou) { jogado = 0; return; } // acabou de conversar: não emenda um comentário
-        if (aberta || cfg.ParticipaEm.Count == 0) return;
+        if (cfg.ParticipaEm.Count == 0) return;
+        // Só vale o jogo em foco. A telinha pode estar aberta ao lado: muita gente joga assim.
         var j = NaFrente();
         if (!cfg.ParticipaEm.Contains(j.Nome) || Navegador(cfg, j.Nome)) return;
-        if (j.Nome != atual) (atual, jogado, anterior) = (j.Nome, 0, null);
+        if (j.Nome != atual) (atual, jogado, anterior, nota) = (j.Nome, 0, null, "");
         // Conta tempo de jogo, não de relógio: sair para o navegador para a contagem.
         jogado += segundos;
-        double alvo = Math.Clamp(cfg.ParticipaMinutos, 2, 120) * 60;
-        if (jogado < alvo || p.Estado(null) != EstadoIA.Ouvindo) return;
+        if (jogado < Alvo || p.Estado(null) != EstadoIA.Ouvindo) return;
+        Pedir(p, j, false);
+    }
+
+    /// O jogador pediu um comentário já. null = pedido feito; senão, o motivo.
+    public string? Comentar(Jogo j)
+    {
+        if (ponte() is not { } p || !cfg.ParticipaEm.Contains(j.Nome) || Navegador(cfg, j.Nome)) return "Ligue o Participativo neste jogo primeiro.";
+        if (esperando != null) return "Já pedi um comentário. Ele está a caminho.";
+        if (p.Estado(null) != EstadoIA.Ouvindo) return "Sua IA não está ouvindo agora. Confira se ela está aberta na pasta e se terminou a resposta anterior.";
+        if (j.Nome != atual) (atual, anterior) = (j.Nome, null);
+        return Pedir(p, j, true) ? null : nota.Trim();
+    }
+
+    bool Pedir(Ponte p, Jogo j, bool pedido)
+    {
         var jpg = Fotografar(j.Janela);
-        if (jpg == null) { jogado = alvo - 60; return; } // coberto ou preto: tenta daqui a um minuto
+        if (jpg == null) // coberto ou preto: tenta daqui a um minuto
+        {
+            jogado = Alvo - 60;
+            nota = "Não consegui ver o jogo. Deixe-o em tela cheia sem bordas e sem janelas na frente. ";
+            return false;
+        }
         jogado = 0;
         var marca = Nativo.Assinatura(jpg);
         // Pausado ou parado no menu: não há nada novo para comentar, e cada comentário gasta da IA do jogador.
-        if (anterior != null && Nativo.Diferenca(anterior, marca) < 1) return;
+        if (!pedido && anterior != null && Nativo.Diferenca(anterior, marca) < 1) { nota = "A cena não mudou, então pulei uma vez. "; return false; }
         anterior = marca;
         try
         {
             var estilo = Proximo(cfg.ParticipaEstilos, ultimoEstilo);
-            var id = p.Perguntar(j.Nome, $"Comentário automático das {Agora():HH:mm}", "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome));
+            var id = p.Perguntar(j.Nome, $"Comentário automático das {Agora():HH:mm}", "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome), seuNome: cfg.NomeEscudeiro);
             ultimoEstilo = estilo;
             esperando = (j.Nome, id, Agora());
+            nota = "";
+            return true;
         }
-        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { } // tenta no próximo intervalo
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { nota = "Não consegui gravar na pasta. "; return false; } // tenta no próximo intervalo
     }
 
     void Receber(Ponte p, (string Jogo, string Id, DateTime Desde) e)
@@ -74,12 +110,12 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         if (p.LerResposta(e.Jogo, e.Id) is not { } r)
         {
             // Comentário atrasado não serve: a cena já mudou.
-            if ((Agora() - e.Desde).TotalMinutes > 8) { esperando = null; p.Cancelar(e.Jogo, e.Id); }
+            if ((Agora() - e.Desde).TotalMinutes > 8) { esperando = null; p.Cancelar(e.Jogo, e.Id); nota = "Sua IA não respondeu a tempo da última vez. "; }
             return;
         }
         esperando = null;
         p.ApagarPrint(e.Jogo, e.Id); // já foi visto; não acumula no disco
-        if (string.IsNullOrWhiteSpace(r.Texto)) return; // a IA achou melhor ficar quieta
+        if (string.IsNullOrWhiteSpace(r.Texto)) { nota = "Da última vez, sua IA achou melhor ficar quieta. "; return; } // a IA achou melhor ficar quieta
         if (!ditos.TryGetValue(e.Jogo, out var l)) ditos[e.Jogo] = l = [];
         l.Add(r.Texto.Length > 200 ? r.Texto[..200] : r.Texto);
         if (l.Count > 6) l.RemoveAt(0);
@@ -91,7 +127,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     {
         if (esperando is { } e && e.Jogo == jogo) { esperando = null; ponte()?.Cancelar(e.Jogo, e.Id); }
         ditos.Remove(jogo);
-        if (atual == jogo) (jogado, anterior) = (0, null);
+        if (atual == jogo) (jogado, anterior, nota) = (0, null, "");
     }
 
     public void Renomeado(string de, string para)

@@ -65,28 +65,6 @@
           <WrapPanel x:Name="Sugestoes" Margin="0,9,-6,-6"/>
         </StackPanel>
 
-        <Border x:Name="PainelPartidas" DockPanel.Dock="Top" Background="{StaticResource Campo}" CornerRadius="6" Padding="12,10" Margin="0,12,0,0" Visibility="Collapsed">
-          <StackPanel>
-            <TextBlock x:Name="AvisoPartidas" FontSize="13" Foreground="{StaticResource Texto}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
-            <DockPanel>
-              <Button x:Name="NovaPartida" DockPanel.Dock="Right" Style="{StaticResource Principal}" Content="Nova partida" Margin="8,0,0,0" Click="AoNovaPartida"/>
-              <TextBox x:Name="CampoPartida" MaxLength="40" VerticalContentAlignment="Center" AutomationProperties.Name="Nome da partida atual" ToolTip="Nome da partida atual. Enter salva." PreviewKeyDown="AoTeclarPartida" LostKeyboardFocus="AoSairDaPartida"/>
-            </DockPanel>
-            <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,8,0,0"><StackPanel x:Name="ListaPartidas"/></ScrollViewer>
-          </StackPanel>
-        </Border>
-
-        <Border x:Name="PainelParticipa" DockPanel.Dock="Top" Background="{StaticResource Campo}" CornerRadius="6" Padding="12,10" Margin="0,12,0,0" Visibility="Collapsed">
-          <StackPanel>
-            <DockPanel>
-              <Button x:Name="LigarParticipa" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="10,0,0,0" Click="AoLigarParticipa"/>
-              <TextBlock x:Name="TextoParticipa" FontSize="13" Foreground="{StaticResource Texto}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
-            </DockPanel>
-            <WrapPanel x:Name="OpcoesParticipa" Margin="-2,6,0,0"/>
-            <TextBlock x:Name="CustoParticipa" FontSize="12.5" Foreground="{StaticResource Texto2}" Margin="0,4,0,0"/>
-          </StackPanel>
-        </Border>
-
         <Border x:Name="AvisoTela" DockPanel.Dock="Top" Background="{StaticResource Campo}" CornerRadius="6" Padding="12,9" Margin="0,12,0,0" Visibility="Collapsed">
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Entendi" Background="{StaticResource CampoAtivo}" VerticalAlignment="Center" Margin="10,0,0,0" Click="AoEntenderTela"/>
@@ -102,18 +80,56 @@
           </DockPanel>
         </Border>
 
-        <StackPanel x:Name="Abas" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,10,0,0">
+        <WrapPanel x:Name="Abas" DockPanel.Dock="Top" Margin="0,10,0,0">
           <RadioButton x:Name="AbaResposta" Style="{StaticResource Aba}" GroupName="a" Content="Resposta" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaPassos" Style="{StaticResource Aba}" GroupName="a" Content="Passo a passo" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaTarefas" Style="{StaticResource Aba}" GroupName="a" Content="Tarefas" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaPlanta" Style="{StaticResource Aba}" GroupName="a" Content="Planta" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaMapa" Style="{StaticResource Aba}" GroupName="a" Content="Mapa" Checked="AoTrocarAba"/>
-        </StackPanel>
+          <RadioButton x:Name="AbaComentarios" Style="{StaticResource Aba}" GroupName="a" Content="Participativo" Checked="AoTrocarAba"/>
+        </WrapPanel>
 
         <ScrollViewer x:Name="Rolagem" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,-8,0">
-          <StackPanel x:Name="Conteudo" Margin="0,0,10,0"/>
+          <StackPanel Margin="0,0,10,0">
+            <Border x:Name="PainelParticipa" Background="{StaticResource Campo}" CornerRadius="6" Padding="12,10" Margin="0,0,0,14" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock x:Name="TextoParticipa" FontSize="13" LineHeight="19" Foreground="{StaticResource Texto}" AutomationProperties.LiveSetting="Polite"/>
+                <WrapPanel x:Name="OpcoesParticipa" Margin="-2,6,0,0"/>
+                <TextBlock x:Name="CustoParticipa" FontSize="12.5" Foreground="{StaticResource Texto2}" Margin="0,4,0,0"/>
+                <WrapPanel x:Name="BotoesParticipa" Margin="0,10,0,-6">
+                  <Button x:Name="ComentarAgora" Content="Comentar agora" Margin="0,0,8,6" Click="AoComentarAgora"/>
+                  <Button x:Name="LigarParticipa" Margin="0,0,0,6" Click="AoLigarParticipa"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <StackPanel x:Name="Conteudo"/>
+          </StackPanel>
         </ScrollViewer>
         </DockPanel>
+
+        <!-- Menu que desce do nome da partida: fica por cima, sem empurrar o resto. -->
+        <Border x:Name="PainelPartidas" VerticalAlignment="Top" Background="{StaticResource Fundo}" BorderBrush="{StaticResource Linha}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,6,0,0" Visibility="Collapsed">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel>
+            <TextBlock x:Name="AvisoPartidas" FontSize="13" LineHeight="19" Foreground="{StaticResource Texto}" Margin="8,6,8,10" AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel x:Name="ListaPartidas"/>
+            <Border BorderBrush="{StaticResource CampoLinha}" BorderThickness="0,1,0,0" Margin="8,6,8,6"/>
+            <Button x:Name="AbrirNova" Background="Transparent" BorderBrush="Transparent" Padding="8,8" HorizontalContentAlignment="Left" AutomationProperties.Name="Nova partida" ToolTipService.ShowOnDisabled="True" Click="AoAbrirNova">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE710;" FontFamily="{StaticResource Icones}" FontSize="13" Foreground="{StaticResource Acento}" Width="26" VerticalAlignment="Center"/>
+                <TextBlock Text="Nova partida" FontSize="14" Foreground="{StaticResource Texto}"/>
+              </StackPanel>
+            </Button>
+            <StackPanel x:Name="FormNova" Margin="8,4,8,8" Visibility="Collapsed">
+              <TextBlock Text="Nome da nova partida" FontSize="13" Foreground="{StaticResource Texto}" Margin="0,0,0,6"/>
+              <TextBox x:Name="CampoNova" MaxLength="40" AutomationProperties.Name="Nome da nova partida" PreviewKeyDown="AoTeclarNova"/>
+              <TextBlock x:Name="ExplicaNova" FontSize="12.5" LineHeight="18" Foreground="{StaticResource Texto2}" Margin="0,8,0,10"/>
+              <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource Principal}" Content="Começar" Padding="14,7" Margin="0,0,8,0" Click="AoNovaPartida"/>
+                <Button Content="Voltar" Padding="14,7" Click="AoDesistirNova"/>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel></ScrollViewer>
+        </Border>
 
         <ScrollViewer x:Name="Ajuda" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,14,-8,0">
           <StackPanel Margin="0,0,10,0">

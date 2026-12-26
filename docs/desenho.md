@@ -106,3 +106,11 @@ fixar na tela, escolha da pasta, prompt testado com o Claude Code.
 - Teste em 2026-12-26: Steam, Fandom, Modrinth e Maxroll aceitam leitura automática; Nexus Mods, CurseForge, Icy Veins e PCGamingWiki responderam 403. Por isso a IA usa o resultado da busca e não tenta contornar.
 - YouTube só por título e descrição, até 2 vídeos.
 - **Participativo:** um ou mais estilos (análise, dica, humor), usados em rodízio na ordem da tela. O antigo "surpresa" virou todos marcados.
+
+## Versão 0.13 (2026-12-26): Participativo visível e menu de partidas
+
+- **Falha corrigida:** o Participativo parava de contar com a telinha aberta, mesmo com o jogo em foco. Quem joga com ela ao lado nunca recebia comentário, e o ícone verde não dizia nada. Agora conta sempre que o jogo está em foco.
+- **Sem silêncio:** a aba diz quanto falta ou por que ainda não veio nada (IA desconectada, jogo coberto, cena parada). "Comentar agora" pede um na hora.
+- **Aba própria:** comentários saíram de "Resposta". Ficam na aba, do mais novo ao mais antigo, com contagem de não lidos. O aviso sobre o jogo fica ao lado da telinha, não por cima.
+- **Nome do escudeiro:** opcional, nas configurações. Vai para a aba, o aviso, a situação da IA e a pergunta (`seu_nome`).
+- **Partidas:** menu que desce do nome, por cima do conteúdo. A atual vem marcada, as outras continuam com um clique, e a nova pede o nome na criação. A última pergunta ajuda a reconhecer cada uma.

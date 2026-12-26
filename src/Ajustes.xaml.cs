@@ -26,6 +26,7 @@ public partial class Ajustes : Window
         MaxHeight = SystemParameters.WorkArea.Height; // tela pequena ou com zoom do Windows: rola
         TextoVersao.Text = "Versão " + Apoio.Versao;
         CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho);
+        CampoEscudeiro.Text = cfg.NomeEscudeiro;
         MostrarDicaPrint();
         using var k = Registry.CurrentUser.OpenSubKey(Chave);
         Iniciar.IsChecked = k?.GetValue("Escudeiro") != null;
@@ -211,6 +212,14 @@ public partial class Ajustes : Window
         if (!cfg.ApagarPrintsAntigos || ponte() is not { } p) return;
         int n = App.LimparPrints(p);
         ListarJogos(n == 0 ? "Nenhum print com mais de 30 dias por enquanto." : $"{n} {(n == 1 ? "print foi" : "prints foram")} para a Lixeira.");
+    }
+
+    void AoNomear(object s, TextChangedEventArgs e)
+    {
+        var nome = CampoEscudeiro.Text.Trim();
+        if (nome == cfg.NomeEscudeiro) return;
+        cfg.NomeEscudeiro = nome;
+        cfg.Salvar();
     }
 
     void AoFechar(object s, RoutedEventArgs e) => Close();

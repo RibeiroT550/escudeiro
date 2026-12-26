@@ -209,12 +209,12 @@ public class PonteTestes : IDisposable
         var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo(frente, IntPtr.Zero, null), Fotografar = _ => { fotos++; return tela; }, Agora = () => agora };
         m.Comentou += (_, _, r, no) => ditos.Add((r.Texto, no));
         string[] Perguntas() => Directory.Exists(Path.Combine(dir, "Jogo X", "perguntas")) ? Directory.GetFiles(Path.Combine(dir, "Jogo X", "perguntas")) : [];
-        void Jogar(int min, bool aberta = false, bool perguntou = false) { for (int i = 0; i < min * 12; i++) { Ouvir(); m.Passo(5, aberta, perguntou); } }
+        void Jogar(int min, bool perguntou = false) { for (int i = 0; i < min * 12; i++) { Ouvir(); m.Passo(5, perguntou); } }
         void Responder(string texto)
         {
             var id = Path.GetFileNameWithoutExtension(Perguntas().Max()!);
             File.WriteAllText(Path.Combine(dir, "Jogo X", "respostas", id + ".json"), JsonSerializer.Serialize(new { texto }));
-            m.Passo(5, false, false);
+            m.Passo(5, false);
         }
 
         Jogar(20);
@@ -225,9 +225,13 @@ public class PonteTestes : IDisposable
         Assert.Equal(0, fotos); // ligado, mas outra janela está na frente
         frente = "Jogo X";
         Jogar(4);
-        Jogar(10, aberta: true);
-        Assert.Equal(0, fotos); // telinha aberta não conta
+        Assert.Contains("1:00", m.Situacao("Jogo X"));
+        frente = "Escudeiro"; // mexendo na telinha
+        Jogar(10);
+        Assert.Equal(0, fotos);
+        frente = "Jogo X"; // de volta ao jogo, com a telinha aberta ou não
         Jogar(1);
+        Assert.Contains("já vem", m.Situacao("Jogo X"));
         Assert.Equal((1, 1), (fotos, Perguntas().Length));
         var q = JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Perguntas()[0]), Ponte.Json)!;
         Assert.Equal(("participativo", "humor"), (q.Tipo, q.Estilo));
@@ -240,6 +244,7 @@ public class PonteTestes : IDisposable
 
         Jogar(5);
         Assert.Equal((2, 1), (fotos, Perguntas().Length)); // tela igual: jogo pausado
+        Assert.Contains("não mudou", m.Situacao("Jogo X"));
         tela = Cena(System.Drawing.Color.Red);
         Jogar(5, perguntou: true);
         Jogar(4);
@@ -260,13 +265,27 @@ public class PonteTestes : IDisposable
         Jogar(5);
         int n = Perguntas().Length;
         agora = agora.AddMinutes(9);
-        m.Passo(5, false, false);
+        m.Passo(5, false);
         Assert.Equal(n - 1, Perguntas().Length); // atrasado: desiste
         File.Delete(Path.Combine(dir, ".escudeiro", "ia.txt"));
         int antes = fotos;
         tela = Cena(System.Drawing.Color.Yellow);
-        for (int i = 0; i < 100; i++) m.Passo(5, false, false);
+        for (int i = 0; i < 100; i++) m.Passo(5, false);
         Assert.Equal(antes, fotos); // sem IA ouvindo, não fotografa
+        Assert.Contains("se conectar", m.Situacao("Jogo X"));
+
+        // Comentar agora: não espera o tempo nem a cena mudar, mas respeita o resto.
+        var jogo = new Jogo("Jogo X", IntPtr.Zero, null);
+        Assert.Contains("não está ouvindo", m.Comentar(jogo));
+        Ouvir();
+        tela = null;
+        Assert.Contains("ver o jogo", m.Comentar(jogo));
+        tela = Cena(System.Drawing.Color.White);
+        cfg.NomeEscudeiro = "Sancho";
+        Assert.Null(m.Comentar(jogo));
+        Assert.Equal("Sancho", JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Perguntas().Max()!), Ponte.Json)!.SeuNome);
+        Assert.Contains("a caminho", m.Comentar(jogo));
+        Assert.NotNull(m.Comentar(jogo with { Nome = "Outro" }));
     }
 
     [Fact]
@@ -279,7 +298,7 @@ public class PonteTestes : IDisposable
         Par("20260101-000000-000", """{"texto":"planta"}""");
         for (int i = 0; i < 80; i++) Par($"20260102-0000{i:00}-000-c", """{"texto":"oi"}""");
         var h = p.Historico("Jogo X");
-        Assert.Equal(("planta", 11), (h[0].Resposta.Texto, h.Count));
+        Assert.Equal(("planta", 31), (h[0].Resposta.Texto, h.Count));
     }
 
     string Partida1(Ponte p, string texto = "base antiga")
@@ -465,7 +484,7 @@ public class PonteTestes : IDisposable
         Assert.True(Participativo.Navegador(cfg, "Meu jogo"));
         int fotos = 0;
         var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo("Meu jogo", IntPtr.Zero, null), Fotografar = _ => { fotos++; return null; } };
-        for (int i = 0; i < 60; i++) m.Passo(5, false, false);
+        for (int i = 0; i < 60; i++) m.Passo(5, false);
         Assert.Equal(0, fotos);
         Assert.False(Participativo.Navegador(cfg, "RimWorld"));
     }

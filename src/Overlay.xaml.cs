@@ -68,7 +68,8 @@ public partial class Overlay : Window
         hwnd = new WindowInteropHelper(this).EnsureHandle();
         Transparencia.Value = cfg.Transparencia;
         AplicarTransparencia();
-        KeyDown += (_, e) => { if (e.Key != Key.Escape) return; if (NaAjuda) MostrarAjuda(false); else Ocultar(); };
+        KeyDown += (_, e) => { if (e.Key != Key.Escape) return; if (NaAjuda) MostrarAjuda(false); else if (PainelPartidas.IsVisible) { AbrirPartidas(false, ""); Campo.Focus(); } else Ocultar(); };
+        PreviewMouseDown += AoClicarFora;
         ChavePix.Text = Apoio.ChavePix;
         Recebedor.Inlines.Add(new Run("Antes de pagar, confira o nome no banco: "));
         Recebedor.Inlines.Add(new Run(Apoio.Recebedor) { FontWeight = FontWeights.SemiBold });
@@ -264,47 +265,106 @@ public partial class Overlay : Window
 
     void AoPartidas(object s, RoutedEventArgs e) => AbrirPartidas(!PainelPartidas.IsVisible, "");
 
-    void AbrirPartidas(bool sim, string aviso)
+    bool criando, renomeando;
+
+    void AbrirPartidas(bool sim, string aviso, bool nova = false)
     {
         if (NaAjuda) MostrarAjuda(false);
+        criando = nova;
+        renomeando = false;
         PainelPartidas.Visibility = Ver(sim);
-        if (sim) PainelParticipa.Visibility = Visibility.Collapsed;
         MostrarPartidas(aviso);
+        if (sim && criando) FocarNova();
+    }
+
+    void FocarNova()
+    {
+        CampoNova.Text = ponte.ProximoNome(jogo.Nome);
+        CampoNova.Focus();
+        CampoNova.SelectAll();
     }
 
     void MostrarPartidas(string aviso)
     {
         NomePartida.Text = jogo.Nome == "" ? "" : ponte.PartidaAtual(jogo.Nome).Nome;
         if (PainelPartidas.Visibility != Visibility.Visible) return;
-        bool vazia = ponte.PartidaVazia(jogo.Nome);
-        CampoPartida.Text = NomePartida.Text;
-        NovaPartida.IsEnabled = !vazia && pendente == null;
-        AvisoPartidas.Text = aviso != "" ? aviso : pendente != null ? "Espere a resposta chegar para trocar de partida."
-            : vazia ? "Esta partida está em branco. É só perguntar." : "Nova partida começa em branco: sem respostas, plantas nem tarefas. A atual fica guardada.";
+        bool vazia = ponte.PartidaVazia(jogo.Nome), espera = pendente != null;
+        if (aviso == "" && espera) aviso = "Espere a resposta chegar para trocar de partida.";
+        AvisoPartidas.Text = aviso;
+        AvisoPartidas.Visibility = Ver(aviso != "");
         ListaPartidas.Children.Clear();
+        ListaPartidas.Children.Add(LinhaAtual(ponte.ResumoDaAtual(jogo.Nome), vazia));
         foreach (var p in ponte.Partidas(jogo.Nome))
         {
-            var b = new Button { Content = "Continuar", FontSize = 12.5, Padding = new Thickness(8, 3, 8, 3), IsEnabled = pendente == null, VerticalAlignment = VerticalAlignment.Center };
+            var b = new Button { Content = Descrever(p, false), IsEnabled = !espera, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Padding = new Thickness(34, 7, 8, 7), HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = $"Continuar {p.Nome}" };
             System.Windows.Automation.AutomationProperties.SetName(b, "Continuar " + p.Nome);
-            b.Click += (_, _) => TrocarPartida(() => ponte.ContinuarPartida(jogo.Nome, p.Pasta), $"Você voltou para {p.Nome}.");
-            DockPanel.SetDock(b, Dock.Right);
-            var t = new TextBlock { FontSize = 13, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
-            t.Inlines.Add(new Run(p.Nome) { Foreground = Cor("Texto") });
-            t.Inlines.Add(new Run($"  {p.Perguntas} {(p.Perguntas == 1 ? "pergunta" : "perguntas")}, {Ajustes.Quando(p.Ultima)}"));
-            ListaPartidas.Children.Add(new DockPanel { Margin = new Thickness(0, 3, 0, 3), Children = { b, t } });
+            b.Click += (_, _) => TrocarPartida(() => ponte.ContinuarPartida(jogo.Nome, p.Pasta));
+            ListaPartidas.Children.Add(b);
         }
+        AbrirNova.Visibility = Ver(!criando);
+        FormNova.Visibility = Ver(criando);
+        AbrirNova.IsEnabled = !vazia && !espera;
+        AbrirNova.ToolTip = vazia ? "A partida atual já está em branco" : null;
+        ExplicaNova.Text = $"Começa em branco: sem respostas, plantas nem tarefas. {NomePartida.Text} fica guardada aqui. O que a IA sabe sobre o jogo e os seus mods continua valendo.";
     }
 
-    void AoNovaPartida(object s, RoutedEventArgs e)
+    StackPanel Descrever(PartidaGuardada p, bool vazia)
     {
-        var antiga = ponte.PartidaAtual(jogo.Nome).Nome;
-        TrocarPartida(() => ponte.NovaPartida(jogo.Nome), $"Partida nova. {antiga} ficou guardada, e você pode voltar a ela aqui.");
+        TextBlock T(string s, double tamanho, string cor) => new() { Text = s, FontSize = tamanho, Foreground = Cor(cor), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
+        var l = new StackPanel { Children = { T(p.Nome, 14, "Texto"), T(vazia ? "Em branco" : p.Perguntas == 0 ? Ajustes.Quando(p.Ultima) : $"{p.Perguntas} {(p.Perguntas == 1 ? "pergunta" : "perguntas")}, {Ajustes.Quando(p.Ultima)}" + (p.UltimaPergunta == "" ? "" : $". Última: {p.UltimaPergunta.ReplaceLineEndings(" ")}"), 12.5, "Texto2") } };
+        ((TextBlock)l.Children[0]).FontWeight = FontWeights.SemiBold;
+        ((TextBlock)l.Children[1]).Margin = new Thickness(0, 2, 0, 0);
+        return l;
     }
 
-    void TrocarPartida(Action troca, string pronto)
+    Border LinhaAtual(PartidaGuardada p, bool vazia)
+    {
+        var d = new DockPanel();
+        var marca = new TextBlock { Text = "\uE73E", FontFamily = (FontFamily)FindResource("Icones"), FontSize = 13, Foreground = Cor("Acento"), Width = 26, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Partida atual" };
+        d.Children.Add(marca);
+        if (renomeando)
+        {
+            var campo = new TextBox { Text = p.Nome, MaxLength = 40, ToolTip = "Enter salva, Esc cancela" };
+            System.Windows.Automation.AutomationProperties.SetName(campo, "Nome da partida atual");
+            void Fechar(bool salvar)
+            {
+                if (!renomeando) return;
+                renomeando = false;
+                var erro = "";
+                if (salvar && campo.Text.Trim() is { Length: > 0 } novo && novo != p.Nome)
+                    try { ponte.NomearPartida(jogo.Nome, novo); }
+                    catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException) { erro = "Não consegui salvar o nome. Tente de novo."; }
+                MostrarPartidas(erro);
+            }
+            campo.PreviewKeyDown += (_, e) => { if (e.Key is not (Key.Enter or Key.Escape)) return; e.Handled = true; Fechar(e.Key == Key.Enter); };
+            campo.LostKeyboardFocus += (_, _) => Fechar(true);
+            campo.Loaded += (_, _) => { campo.Focus(); campo.SelectAll(); };
+            d.Children.Add(campo);
+        }
+        else
+        {
+            var lapis = Icone("\uE70F", "Mudar o nome desta partida", true, () => { renomeando = true; MostrarPartidas(""); });
+            DockPanel.SetDock(lapis, Dock.Right);
+            d.Children.Add(lapis);
+            d.Children.Add(Descrever(p, vazia));
+        }
+        return new Border { Background = Cor("CampoLinha"), CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 7, 4, 7), Margin = new Thickness(0, 0, 0, 2), Child = d };
+    }
+
+    void AoAbrirNova(object s, RoutedEventArgs e) { criando = true; MostrarPartidas(""); FocarNova(); }
+    void AoDesistirNova(object s, RoutedEventArgs e) { criando = false; MostrarPartidas(""); }
+    void AoNovaPartida(object s, RoutedEventArgs e) { var nome = CampoNova.Text; TrocarPartida(() => ponte.NovaPartida(jogo.Nome, nome)); }
+
+    void AoTeclarNova(object s, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Escape)) return;
+        e.Handled = true;
+        if (e.Key == Key.Enter) AoNovaPartida(s, e); else AoDesistirNova(s, e);
+    }
+
+    void TrocarPartida(Action troca)
     {
         if (pendente != null) return;
-        SalvarNomeDaPartida();
         VaiTrocarPartida?.Invoke(jogo.Nome);
         try { troca(); }
         catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException)
@@ -317,44 +377,92 @@ public partial class Overlay : Window
         MostrarGuardados();
         vista = null;
         Carregar(jogo.Nome);
-        MostrarPartidas(pronto);
+        AbrirPartidas(false, "");
         Campo.Focus();
     }
 
-    void SalvarNomeDaPartida()
+    /// Menu fecha ao clicar fora, como qualquer outro.
+    void AoClicarFora(object s, MouseButtonEventArgs e)
     {
-        var novo = CampoPartida.Text.Trim();
-        if (!PainelPartidas.IsVisible || novo == "" || novo == NomePartida.Text || jogo.Nome == "") return;
-        try { ponte.NomearPartida(jogo.Nome, novo); NomePartida.Text = ponte.PartidaAtual(jogo.Nome).Nome; }
-        catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException) { CampoPartida.Text = NomePartida.Text; }
+        if (PainelPartidas.IsVisible && !PainelPartidas.IsMouseOver && !BotaoPartida.IsMouseOver) AbrirPartidas(false, "");
     }
-
-    void AoTeclarPartida(object s, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape) { e.Handled = true; CampoPartida.Text = NomePartida.Text; Campo.Focus(); }
-        if (e.Key != Key.Enter) return;
-        e.Handled = true;
-        SalvarNomeDaPartida();
-        Campo.Focus();
-    }
-
-    void AoSairDaPartida(object s, KeyboardFocusChangedEventArgs e) => SalvarNomeDaPartida();
 
     // --- Modo Participativo ---
 
+    List<Conversa> comentarios = [];
+    int novos;
+    DateTime ultimo;
+    public Func<string, string>? SituacaoParticipa;
+    /// null = pedido feito; senão, o motivo.
+    public Func<Jogo, string?>? PedirComentario;
+
+    /// Quem fala nos comentários.
+    public string NomeDoComentarista => cfg.NomeEscudeiro == "" ? "Participativo" : cfg.NomeEscudeiro;
+    string SuaIA => cfg.NomeEscudeiro == "" ? "Sua IA" : cfg.NomeEscudeiro;
+    public bool VendoComentarios => modo != Modo.Oculto && !NaAjuda && AbaComentarios.IsChecked == true;
+
     void AoParticipa(object s, RoutedEventArgs e)
     {
+        bool ja = VendoComentarios;
         if (NaAjuda) MostrarAjuda(false);
-        PainelParticipa.Visibility = Ver(!PainelParticipa.IsVisible);
-        PainelPartidas.Visibility = Visibility.Collapsed;
-        MostrarParticipa();
+        AbrirPartidas(false, "");
+        (ja ? AbaResposta : AbaComentarios).IsChecked = true;
     }
 
     void AoLigarParticipa(object s, RoutedEventArgs e)
     {
         if (!cfg.ParticipaEm.Remove(jogo.Nome)) cfg.ParticipaEm.Add(jogo.Nome);
         cfg.Salvar();
+        Mostrar();
+    }
+
+    void AoComentarAgora(object s, RoutedEventArgs e)
+    {
+        var motivo = PedirComentario?.Invoke(jogo);
+        if (motivo == null) MostrarSituacao();
+        else { TextoParticipa.Text = motivo; recado = DateTime.Now; }
+    }
+
+    /// O motivo de uma recusa fica na tela tempo bastante para ser lido.
+    DateTime recado;
+
+    void MostrarSituacao()
+    {
+        bool sim = cfg.ParticipaEm.Contains(jogo.Nome);
+        if (!PainelParticipa.IsVisible || Participativo.Navegador(cfg, jogo.Nome) || (DateTime.Now - recado).TotalSeconds < 8) return;
+        var agora = sim ? SituacaoParticipa?.Invoke(jogo.Nome) ?? "" : "De tempos em tempos, sua IA vê o jogo e comenta sozinha.";
+        if (TextoParticipa.Text != agora) TextoParticipa.Text = agora;
+    }
+
+    /// A aba existe com o modo ligado ou com algo já dito.
+    void ContarComentarios()
+    {
+        AbaComentarios.Content = novos == 0 ? NomeDoComentarista : $"{NomeDoComentarista} ({novos})";
+        AbaComentarios.Visibility = Ver(comentarios.Count > 0 || cfg.ParticipaEm.Contains(jogo.Nome) || AbaComentarios.IsChecked == true);
+        if (modo != Modo.Fixado) Abas.Visibility = Ver(historico.Count > 0 || AbaTarefas.Visibility == Visibility.Visible || AbaComentarios.Visibility == Visibility.Visible);
+    }
+
+    void MostrarComentarios()
+    {
+        if (modo != Modo.Oculto) novos = 0;
+        ContarComentarios();
         MostrarParticipa();
+        if (comentarios.Count == 0)
+        {
+            if (cfg.ParticipaEm.Contains(jogo.Nome)) Vazio("Os comentários desta partida aparecem aqui.");
+            return;
+        }
+        foreach (var c in Enumerable.Reverse(comentarios)) // o mais novo primeiro
+        {
+            var t = new TextBlock { FontSize = 13, Margin = new Thickness(0, 0, 0, 3) };
+            t.Inlines.Add(new Run(NomeDoComentarista) { FontWeight = FontWeights.SemiBold, Foreground = Cor("Acento") });
+            var estilo = Participativo.Estilos.FirstOrDefault(e => e.Id == c.Estilo).Nome;
+            var hora = DateTime.TryParseExact(c.Id.Length >= 15 ? c.Id[..15] : "", "yyyyMMdd-HHmmss", null, System.Globalization.DateTimeStyles.None, out var q) ? (q.Date == DateTime.Today ? $"{q:HH:mm}" : $"{q:dd/MM HH:mm}") : null;
+            t.Inlines.Add(new Run("  " + string.Join(", ", new[] { estilo, hora }.Where(x => x != null))) { Foreground = Cor("Texto2") });
+            Conteudo.Children.Add(t);
+            Rico(c.Resposta.Texto, 0);
+            ((FrameworkElement)Conteudo.Children[^1]).Margin = new Thickness(0, 0, 0, 16);
+        }
     }
 
     void MostrarParticipa()
@@ -362,11 +470,13 @@ public partial class Overlay : Window
         bool sim = cfg.ParticipaEm.Contains(jogo.Nome), navegador = Participativo.Navegador(cfg, jogo.Nome);
         BotaoParticipa.Foreground = Cor(sim ? "Acento" : "Texto");
         if (PainelParticipa.Visibility != Visibility.Visible) return;
-        LigarParticipa.Visibility = OpcoesParticipa.Visibility = CustoParticipa.Visibility = Ver(!navegador);
+        BotoesParticipa.Visibility = OpcoesParticipa.Visibility = CustoParticipa.Visibility = Ver(!navegador);
+        ComentarAgora.Visibility = Ver(sim);
         if (navegador) { TextoParticipa.Text = "O modo Participativo não funciona em navegadores, porque mandaria para a IA qualquer página aberta."; return; }
         LigarParticipa.Content = sim ? "Desligar" : "Ligar neste jogo";
         LigarParticipa.Style = (Style)FindResource(sim ? "Botao" : "Principal");
-        TextoParticipa.Text = sim ? $"Participativo ligado em {jogo.Nome}." : "De tempos em tempos, sua IA vê o jogo e comenta sozinha.";
+        recado = default;
+        MostrarSituacao();
         int min = cfg.ParticipaMinutos, i = Math.Max(0, Array.FindLastIndex(Participativo.Minutos, m => m <= min));
         void Trocar(int n) { cfg.ParticipaMinutos = Participativo.Minutos[n]; cfg.Salvar(); MostrarParticipa(); }
         OpcoesParticipa.Children.Clear();
@@ -402,10 +512,10 @@ public partial class Overlay : Window
     public void Comentario(string nome, string id, Resposta r)
     {
         if (nome != jogo.Nome) return;
-        historico.Add(new Conversa(id, ponte.TextoDaPergunta(nome, id), r));
-        if (AbaResposta.IsChecked != true) return;
-        // Lendo uma resposta com a telinha aberta: ela continua ali, e o comentário fica na versão seguinte.
-        if (modo == Modo.Oculto) { recuo = 0; Mostrar(); } else { recuo++; Mostrar(); }
+        comentarios.Add(new Conversa(id, "", r, ponte.EstiloDaPergunta(nome, id)));
+        novos++;
+        ultimo = DateTime.Now;
+        if (VendoComentarios) Mostrar(); else ContarComentarios();
     }
 
     public bool Aberta => modo == Modo.Aberto;
@@ -501,13 +611,18 @@ public partial class Overlay : Window
         ComPrint.IsChecked = novo.Print != null;
         MostrarPrint();
         if (mudou) Carregar(novo.Nome);
+        // Acabou de aparecer um comentário por cima do jogo: quem abre agora quer lê-lo.
+        if (novos > 0 && (DateTime.Now - ultimo).TotalSeconds < 20) AbaComentarios.IsChecked = true;
         MudarModo(Modo.Aberto);
         Verificar();
     }
 
     void Carregar(string nome)
     {
-        historico = ponte.Historico(nome);
+        var tudo = ponte.Historico(nome);
+        historico = tudo.FindAll(c => !c.Comentario);
+        comentarios = tudo.FindAll(c => c.Comentario && !string.IsNullOrWhiteSpace(c.Resposta.Texto));
+        novos = 0;
         recuo = andar = 0;
         MontarSugestoes();
         AbaResposta.IsChecked = true;
@@ -521,7 +636,7 @@ public partial class Overlay : Window
         if (m != Modo.Aberto) Descobrir();
         var fixo = m == Modo.Fixado;
         var ver = fixo ? Visibility.Collapsed : Visibility.Visible;
-        if (fixo) PainelPartidas.Visibility = PainelParticipa.Visibility = Visibility.Collapsed;
+        if (fixo) PainelPartidas.Visibility = Visibility.Collapsed;
         BotaoPartida.Visibility = ver;
         Botoes.Visibility = Entrada.Visibility = Rodape.Visibility = Abas.Visibility = PontoEstado.Visibility = ver;
         if (fixo) TextoEstado.Text = $"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer";
@@ -675,7 +790,7 @@ public partial class Overlay : Window
         {
             var atual = ComPrint.IsChecked == true ? jogo.Print : null;
             var juntos = DoJogo(jogo.Nome);
-            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)]);
+            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)], seuNome: cfg.NomeEscudeiro);
             pendente = (jogo.Nome, id, DateTime.Now);
             usado = true;
             enviados = [.. juntos];
@@ -715,7 +830,7 @@ public partial class Overlay : Window
             ponte.Mesclar(p.Jogo, r);
             if (p.Jogo == jogo.Nome)
             {
-                if (r.PareceNovaPartida) AbrirPartidas(true, "Parece que você recomeçou o jogo. Quer guardar a partida anterior e começar outra em branco?");
+                if (r.PareceNovaPartida) AbrirPartidas(true, "Parece que você recomeçou o jogo. Quer guardar a partida anterior e começar outra?", nova: true);
                 else MostrarPartidas("");
                 historico.Add(new Conversa(p.Id, ponte.TextoDaPergunta(p.Jogo, p.Id), r));
                 recuo = andar = 0;
@@ -729,12 +844,14 @@ public partial class Overlay : Window
         relogio.IsEnabled = modo != Modo.Oculto || pendente != null;
         if (modo != Modo.Aberto) return;
 
+        ContarComentarios();
+        MostrarSituacao();
         var estado = ponte.Estado(pendente?.Id);
         PontoEstado.Fill = (Brush)FindResource(estado == EstadoIA.Desconectada ? "Alerta" : "Acento");
         TextoEstado.Text = estado switch
         {
-            EstadoIA.Lendo => "Sua IA está respondendo",
-            EstadoIA.Ouvindo => "Sua IA está ouvindo",
+            EstadoIA.Lendo => $"{SuaIA} está respondendo",
+            EstadoIA.Ouvindo => $"{SuaIA} está ouvindo",
             _ => "Nenhuma IA ouvindo a pasta"
         };
         Sugestoes.IsEnabled = Enviar.IsEnabled = pendente == null;
@@ -787,7 +904,9 @@ public partial class Overlay : Window
         AbaPlanta.Visibility = Ver(Versoes(AbaPlanta).Count > 0);
         AbaMapa.Visibility = Ver(Versoes(AbaMapa).Count > 0);
         AbaTarefas.Visibility = Ver(tarefas.Count > 0);
-        if (modo != Modo.Fixado) Abas.Visibility = Ver(historico.Count > 0 || tarefas.Count > 0);
+        PainelParticipa.Visibility = Ver(AbaComentarios.IsChecked == true && modo != Modo.Fixado);
+        ContarComentarios();
+        if (AbaComentarios.IsChecked == true) { MostrarComentarios(); return; }
 
         if (AbaTarefas.IsChecked == true) { foreach (var t in tarefas) Conteudo.Children.Add(LinhaTarefa(t, tarefas)); return; }
         var aba = AbaPassos.IsChecked == true ? AbaPassos : AbaPlanta.IsChecked == true ? AbaPlanta : AbaMapa.IsChecked == true ? AbaMapa : AbaResposta;
@@ -1161,9 +1280,9 @@ public partial class Overlay : Window
 
     public void PrepararZoom(int vezes) { for (int i = 0; i < vezes; i++) desenhoAtual?.Aproximar(true); }
 
-    public void PrepararParticipa(bool sim) { PainelParticipa.Visibility = Ver(sim); MostrarParticipa(); }
+    public void PrepararParticipa(bool sim) => (sim ? AbaComentarios : AbaResposta).IsChecked = true;
 
-    public void PrepararPartidas(bool sim) => AbrirPartidas(sim, "");
+    public void PrepararPartidas(bool sim, bool nova = false) => AbrirPartidas(sim, "", nova);
 
     public void PrepararFim() => Rolagem.ScrollToEnd();
 

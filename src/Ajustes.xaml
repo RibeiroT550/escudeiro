@@ -58,6 +58,12 @@
         <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20" TextWrapping="Wrap"
                    Text="Sem mouse: Ctrl+1 a 5 escolhe uma sugestão, as setas trocam de aba e Esc volta ao jogo. Em jogo online, confira antes se as regras permitem ajuda externa."/>
         <TextBlock x:Name="DicaPrint" Margin="0,8,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"/>
+
+        <TextBlock Text="4. Dê um nome ao seu escudeiro" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,8"/>
+        <DockPanel>
+          <TextBox x:Name="CampoEscudeiro" Width="170" MaxLength="20" AutomationProperties.Name="Nome do seu escudeiro" TextChanged="AoNomear"/>
+          <TextBlock Margin="12,0,0,0" FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource Texto2}" Text="Opcional. É o nome da aba e dos comentários do modo Participativo."/>
+        </DockPanel>
         <DockPanel Margin="0,24,0,0">
           <Button DockPanel.Dock="Right" Content="Fechar" Padding="20,8" Margin="16,0,0,0" VerticalAlignment="Center" Click="AoFechar"/>
           <StackPanel>

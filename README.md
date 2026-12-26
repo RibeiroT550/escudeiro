@@ -25,11 +25,11 @@ Para mostrar vários momentos numa pergunta só, aperte o mesmo atalho com Shift
 
 ### Partidas
 
-Começou o jogo de novo? Clique no nome da partida, abaixo do nome do jogo, e em **Nova partida**. Respostas, plantas, tarefas e a memória da partida anterior ficam guardadas, e você continua de onde parou quando quiser. As regras do jogo e os seus mods valem para todas.
+Começou o jogo de novo? Clique no nome da partida, abaixo do nome do jogo, escolha **Nova partida** e dê um nome a ela. Respostas, plantas, tarefas e a memória da partida anterior ficam guardadas, e você continua de onde parou quando quiser. As regras do jogo e os seus mods valem para todas.
 
 ### Modo Participativo
 
-No botão de balão da telinha, você pode ligar comentários automáticos naquele jogo: a cada 2 a 60 minutos de partida, a IA vê um print e solta uma análise, uma dica ou uma piada. Marque os estilos que quiser, e eles se revezam. Vem desligado, vale por jogo, não funciona em navegadores e só tira print com o jogo na frente. O print é apagado depois do comentário. Cada comentário gasta da sua IA.
+No botão de balão da telinha fica a aba do Participativo. Nela você pode ligar comentários automáticos naquele jogo: a cada 2 a 60 minutos de partida, a IA vê um print e solta uma análise, uma dica ou uma piada. Marque os estilos que quiser, e eles se revezam. Os comentários aparecem sobre o jogo e ficam guardados na aba, com o nome que você der ao seu escudeiro nas configurações. A aba mostra quanto falta para o próximo, e **Comentar agora** pede um na hora. Vem desligado, vale por jogo, não funciona em navegadores e só tira print com o jogo na frente. O print é apagado depois do comentário. Cada comentário gasta da sua IA.
 
 Para o funcionamento ideal, configure seu jogo em tela cheia sem bordas ou janela.
 

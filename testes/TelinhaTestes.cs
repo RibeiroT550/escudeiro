@@ -250,17 +250,31 @@ public class TelinhaTestes
             Clicar("Partidas");
             Chega(id, """{"texto":"resposta antiga","parece_nova_partida":true}""");
             Assert.Contains("recomeçou", ((TextBlock)o.FindName("AvisoPartidas")).Text); // a IA percebeu e o painel abriu
+            Assert.Equal("Partida 2", ((TextBox)o.FindName("CampoNova")).Text); // já com o nome sugerido
+            Clicar("Voltar");
             Clicar("Nova partida");
+            ((TextBox)o.FindName("CampoNova")).Text = "Colônia no gelo";
+            Clicar("Começar");
+            Assert.False(((UIElement)o.FindName("PainelPartidas")).IsVisible); // o menu fecha
             Assert.DoesNotContain("resposta antiga", Texto());
-            Assert.Equal("Partida 2", ((TextBlock)o.FindName("NomePartida")).Text);
+            Assert.Equal("Colônia no gelo", ((TextBlock)o.FindName("NomePartida")).Text);
+            Clicar("Partidas");
             Assert.False(B("Nova partida")!.IsEnabled); // já está em branco
+            Clicar("Partidas");
             Chega(Perguntar("segunda"), """{"texto":"resposta nova"}""");
             Assert.Contains("resposta nova", Texto());
-            ((TextBox)o.FindName("CampoPartida")).Text = "Colônia no gelo";
-            Clicar("Continuar Partida 1"); // guarda também o nome digitado
+            Clicar("Partidas");
+            Clicar("Mudar o nome desta partida");
+            var campo = Todos<TextBox>((DependencyObject)o.FindName("ListaPartidas")).Single();
+            campo.Text = "Base no gelo";
+            campo.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(o)!, 0, System.Windows.Input.Key.Enter) { RoutedEvent = UIElement.PreviewKeyDownEvent });
+            Pronto();
+            Assert.Equal("Base no gelo", ((TextBlock)o.FindName("NomePartida")).Text);
+            Clicar("Continuar Partida 1");
             Assert.Contains("resposta antiga", Texto());
             Assert.DoesNotContain("resposta nova", Texto());
-            Assert.NotNull(B("Continuar Colônia no gelo"));
+            Clicar("Partidas");
+            Assert.NotNull(B("Continuar Base no gelo"));
             Assert.Equal(["Jogo P", "Jogo P"], avisos);
             o.Close();
         }
@@ -332,12 +346,28 @@ public class TelinhaTestes
             Marcar("Humor"); // o último não sai
             Assert.Equal(["humor"], Config.Abrir(dir).ParticipaEstilos);
 
-            // Lendo a resposta quando o comentário chega: ela não some.
-            o.Comentario("Jogo Z", "x-c", new Resposta { Texto = "um comentário" });
+            // Lendo a resposta quando o comentário chega: ela não some, e a aba avisa.
+            var aba = (RadioButton)o.FindName("AbaComentarios");
+            cfg.NomeEscudeiro = "Sancho";
+            ((RadioButton)o.FindName("AbaResposta")).IsChecked = true;
+            Pronto();
+            var c1 = ponte.Perguntar("Jogo Z", "", "participativo", null, estilo: "humor");
+            o.Comentario("Jogo Z", c1, new Resposta { Texto = "um comentário" });
             Pronto();
             Assert.Contains("minha resposta", Texto());
-            Clicar("Versão seguinte");
+            Assert.Equal("Sancho (1)", aba.Content);
+            aba.IsChecked = true;
+            Pronto();
+            Assert.True(o.VendoComentarios);
+            Assert.Equal("Sancho", aba.Content);
+            Assert.Contains("Sancho  Humor", Texto());
             Assert.Contains("um comentário", Texto());
+            Assert.DoesNotContain("minha resposta", Texto());
+
+            // "Comentar agora" mostra o motivo quando não dá.
+            o.PedirComentario = _ => "Sua IA não está ouvindo agora.";
+            Clicar("Comentar agora");
+            Assert.Contains("não está ouvindo", ((TextBlock)o.FindName("TextoParticipa")).Text);
 
             Clicar("Desligar");
             Assert.Empty(Config.Abrir(dir).ParticipaEm);

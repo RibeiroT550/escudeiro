@@ -63,12 +63,12 @@ public partial class App : Application
         participativo.Comentou += (jogo, id, r, noJogo) =>
         {
             overlay?.Comentario(jogo, id, r);
-            if (!noJogo || overlay?.Aberta != false) return;
+            if (!noJogo || overlay?.VendoComentarios != false) return; // já apareceu na aba
             aviso?.Close();
-            Mostrar(CriarAviso(jogo, r.Texto, Nativo.NomeAtalho(cfg.Atalho), comentario: true), 14);
+            Mostrar(CriarAviso(jogo, r.Texto, Nativo.NomeAtalho(cfg.Atalho), overlay.NomeDoComentarista, overlay.Aberta), 14);
         };
         var ritmo = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        ritmo.Tick += (_, _) => participativo.Passo(5, overlay?.Aberta == true, overlay?.Esperando == true);
+        ritmo.Tick += (_, _) => participativo.Passo(5, overlay?.Esperando == true);
         ritmo.Start();
         if (Arg("--mudar-para") is { } novaPasta && cfg.Pasta != null && MudarPasta(cfg.Pasta) && LevarPara(novaPasta) is { } motivo) MessageBox.Show(motivo, "Escudeiro");
         bool pastaOk = cfg.Pasta != null && MudarPasta(cfg.Pasta);
@@ -150,6 +150,8 @@ public partial class App : Application
         overlay.PedirConfiguracao += AbrirAjustes;
         overlay.RespostaEscondida += Avisar;
         overlay.PedirRenomear = Renomear;
+        overlay.SituacaoParticipa = j => participativo?.Situacao(j) ?? "";
+        overlay.PedirComentario = j => participativo?.Comentar(j);
         overlay.VaiTrocarPartida += j => participativo?.Esquecer(j);
         return true;
     }
@@ -244,22 +246,26 @@ public partial class App : Application
         Nativo.ForaDaCaptura(h, true); // não pode sair no próximo print
         w.Show();
         var (t, escala) = Nativo.Monitor(Nativo.GetForegroundWindow());
-        Nativo.SetWindowPos(h, Nativo.NoTopo, t.R - (int)(424 * escala), t.T + (int)(24 * escala), 0, 0, 0x0011);
+        int l = (int)(400 * escala), m = (int)(24 * escala), x = t.R - l - m;
+        // Com a telinha à vista, o aviso fica ao lado dela, não por cima.
+        if (overlay?.IsVisible == true && Nativo.GetWindowRect(new WindowInteropHelper(overlay).Handle, out var o) && x < o.R && x + l > o.L && o.T < t.T + 8 * m)
+            x = o.L - l - m >= t.L ? o.L - l - m : o.R + l + m <= t.R ? o.R + m : t.L + m;
+        Nativo.SetWindowPos(h, Nativo.NoTopo, x, t.T + (int)(24 * escala), 0, 0, 0x0011);
         var fim = new DispatcherTimer { Interval = TimeSpan.FromSeconds(segundos) };
         fim.Tick += (_, _) => { fim.Stop(); w.Close(); };
         w.Closed += (_, _) => { fim.Stop(); if (aviso == w) aviso = null; };
         fim.Start();
     }
 
-    public static Window CriarAviso(string jogo, string texto, string atalho, bool comentario = false)
+    public static Window CriarAviso(string jogo, string texto, string atalho, string? comentarista = null, bool aberta = false)
     {
         Brush C(string n) => (Brush)Current.FindResource(n);
         texto = texto.Replace("**", "").Replace("\n", " ");
         if (texto.Length > 220) texto = texto[..220].TrimEnd() + "...";
         var p = new StackPanel();
-        p.Children.Add(new TextBlock { Text = comentario ? $"Participativo em {jogo}" : $"Resposta sobre {jogo}", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
+        p.Children.Add(new TextBlock { Text = comentarista != null ? $"{comentarista} em {jogo}" : $"Resposta sobre {jogo}", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
         p.Children.Add(new TextBlock { Text = texto, FontSize = 14, LineHeight = 20, Foreground = C("Texto"), Margin = new Thickness(0, 5, 0, 8) });
-        p.Children.Add(new TextBlock { Text = comentario ? $"{atalho} para responder ou desligar" : $"{atalho} para ver tudo", FontSize = 12.5, Foreground = C("Texto2") });
+        p.Children.Add(new TextBlock { Text = aberta ? $"Fica guardado na aba {comentarista}" : comentarista != null ? $"{atalho} para ver na aba e responder" : $"{atalho} para ver tudo", FontSize = 12.5, Foreground = C("Texto2") });
         return Cartao(p);
     }
 
@@ -306,11 +312,19 @@ static class Amostras
         o.PrepararGuardados(5);
         Foto(o.Raiz, Path.Combine(saida, "guardados.png"));
         cfg.ParticipaEm.Add(nome);
+        cfg.NomeEscudeiro = "Sancho";
+        var teste = new Participativo(cfg, () => ponte);
+        o.SituacaoParticipa = teste.Situacao;
         o.PrepararParticipa(true);
+        Foto(o.Raiz, Path.Combine(saida, "participativo-vazio.png"));
+        foreach (var (estilo, dito) in new[] { ("analise", "A horta cobre o verão, mas o depósito enche em dois dias. O inverno é o seu maior risco."), ("humor", "Três canteiros plantados e nenhuma cerca. Os coelhos do vale agradecem o banquete.") })
+            o.Comentario(nome, ponte.Perguntar(nome, "", "participativo", null, estilo: estilo), new Resposta { Texto = dito });
         Foto(o.Raiz, Path.Combine(saida, "participativo.png"));
         o.PrepararParticipa(false);
         o.PrepararPartidas(true);
         Foto(o.Raiz, Path.Combine(saida, "partidas.png"));
+        o.PrepararPartidas(true, nova: true);
+        Foto(o.Raiz, Path.Combine(saida, "partidas-nova.png"));
         o.PrepararPartidas(false);
         o.PrepararAjuda(true);
         Foto(o.Raiz, Path.Combine(saida, "ajuda.png"));
@@ -331,7 +345,7 @@ static class Amostras
         v.Left = -9000;
         v.Show();
         Foto((FrameworkElement)v.Content, Path.Combine(saida, "aviso.png"));
-        v = App.CriarAviso(nome, "Três canteiros plantados e nenhuma cerca. Os coelhos do vale agradecem o banquete.", cfg.Atalho, comentario: true);
+        v = App.CriarAviso(nome, "Três canteiros plantados e nenhuma cerca. Os coelhos do vale agradecem o banquete.", cfg.Atalho, "Sancho");
         v.Left = -9000;
         v.Show();
         Foto((FrameworkElement)v.Content, Path.Combine(saida, "aviso-participativo.png"));
