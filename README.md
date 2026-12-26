@@ -4,13 +4,21 @@ Um assistente de IA sobre qualquer jogo do Windows, a um atalho de distância. V
 
 O Escudeiro não tem IA própria. Ele grava a pergunta e o print numa pasta, e a IA que você já usa, aberta nessa pasta, responde ali mesmo.
 
-| Planta com medidas e zoom | Mapa com os lugares |
+![RimWorld: a planta de uma base para 10 colonos na telinha e, ao lado, a ala dos quartos já construída no jogo](docs/rimworld-planta.jpg)
+
+| The Witcher 3: "tem algum item secreto perto de mim?" | 7 Billion Humans: "não consigo passar desta tela" |
 |---|---|
-| ![Planta de uma casa, com as medidas da sala](docs/planta.png) | ![Mapa com fontes de água numeradas](docs/mapa.png) |
+| ![Resposta sobre o mapa de The Witcher 3, indicando onde achar dois diagramas de espadas](docs/witcher-3.jpg) | ![Passo a passo com o programa corrigido em 7 Billion Humans](docs/7-billion-humans.jpg) |
+| **Project Hospital: planta do primeiro ambulatório** | **Iron Nest: "acabei de começar, o que eu faço?"** |
+| ![Planta de um ambulatório com consultórios, recepção e sala de espera](docs/project-hospital.jpg) | ![Explicação dos primeiros passos em Iron Nest Heavy Turret Simulator](docs/iron-nest.jpg) |
 
-A planta segue a regra de construção de cada jogo (parede que ocupa um bloco ou que fica na linha), mostra a distância até rios, montanhas e estradas, e tem vistas superior, frontal e lateral para jogos em 3D:
+A IA também pode comentar a partida sozinha, se você ligar. Aqui ela ganhou o nome de Eva:
 
-![Projeto 3D de uma nave, em vista lateral](docs/vistas.png)
+![Comentário da Eva sobre a colônia de RimWorld: falta defesa e pouca gente na ativa](docs/rimworld-comentario.jpg)
+
+<sub>Perguntas e respostas reais, dadas por IA durante o desenvolvimento, que podem conter erros. As imagens juntam a telinha do Escudeiro a prints das partidas. Os jogos e suas marcas pertencem aos respectivos donos, sem ligação com este projeto.</sub>
+
+A planta segue a regra de construção de cada jogo (parede que ocupa um bloco ou que fica na linha), mostra a distância até rios, montanhas e estradas, e tem vistas superior, frontal e lateral para jogos em 3D. Quando você pergunta onde fica algo, a resposta pode vir com um mapa marcado.
 
 Também mostra passo a passo, lista de tarefas, tabelas e código.
 
