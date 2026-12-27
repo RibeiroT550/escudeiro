@@ -70,6 +70,10 @@ public partial class App : Application
         var ritmo = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         ritmo.Tick += (_, _) => participativo.Passo(5, overlay?.Esperando == true);
         ritmo.Start();
+        // A IA espera esta resposta com o jogador esperando a dela: por isso o passo curto.
+        var conferir = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        conferir.Tick += (_, _) => ponte?.AtenderPedido();
+        conferir.Start();
         if (Arg("--mudar-para") is { } novaPasta && cfg.Pasta != null && MudarPasta(cfg.Pasta) && LevarPara(novaPasta) is { } motivo) MessageBox.Show(motivo, "Escudeiro");
         bool pastaOk = cfg.Pasta != null && MudarPasta(cfg.Pasta);
         bool atalhoOk = Registrar(cfg.Atalho);

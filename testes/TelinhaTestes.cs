@@ -122,6 +122,14 @@ public class TelinhaTestes
             Responder(id, """{"texto":"","veredito":{"trocar":true,"resumo":"Melhor","contra":["Pesa"]}}""");
             Assert.True(((RadioButton)N("AbaResposta")).IsChecked);
             Assert.Contains("Troque|Melhor", Texto());
+
+            id = Perguntar("onde fico?");
+            Assert.Contains("\"desenho_atual\": null", Pergunta(id));
+            Responder(id, """{"texto":"ok","passos":["a"],"desenho":{"titulo":"Arena","formas":[{"tipo":"circulo","texto":"Chefe","x":40,"y":20,"largura":20,"altura":20},{"tipo":"seta","pontos":[[5,5],[5,5]]},{"tipo":"poligono","pontos":[[1,1],[9,1],[5,9]]}]}}""");
+            Assert.True(((RadioButton)N("AbaDesenho")).IsChecked);
+            Assert.Contains("Arena", Texto());
+            Assert.True(Todos<DesenhoLivre>(N("Conteudo")).Single().ActualHeight > 100);
+            Assert.Contains($"respostas/{id}.json", Pergunta(Perguntar("mude")).Split("desenho_atual")[1]);
             o.Close();
 
             // Fechou o app: continua de onde parou.

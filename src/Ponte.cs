@@ -11,7 +11,7 @@ public record Pergunta(string Id, string Jogo, [property: JsonPropertyName("perg
     string? Print, string ResponderEm, string Tarefas, string Memoria, string? PlantaAtual = null, string? MapaAtual = null,
     List<PrintEnviado>? PrintsGuardados = null, string? Instrucoes = null,
     string? Estilo = null, List<string>? ComentariosAnteriores = null, PartidaDaPergunta? Partida = null, string? MemoriaDoJogo = null,
-    string? BuildAtual = null, List<string>? Andamento = null);
+    string? BuildAtual = null, List<string>? Andamento = null, string? DesenhoAtual = null);
 
 public record PrintEnviado(string Arquivo, string Hora);
 /// Fica só na memória até a pergunta sair.
@@ -139,6 +139,7 @@ public class Resposta
     public Mapa? Mapa { get; set; }
     public Codigo? Codigo { get; set; }
     public Build? Build { get; set; }
+    public Desenho? Desenho { get; set; }
     public Veredito? Veredito { get; set; }
     /// O que o aviso sobre o jogo diz: num "vale trocar?", a decisão vem antes de tudo.
     [JsonIgnore] public string Aviso => Veredito is { } v ? $"{v.Palavra}. {v.Resumo}".Trim() : Texto;
@@ -170,6 +171,7 @@ public class Resposta
         }
         if (Tabela is { } t) { t.Colunas = L(t.Colunas, 6); t.Linhas = L(t.Linhas, 200); }
         Build?.Arrumar();
+        Desenho?.Arrumar();
         if (Veredito is { } x) (x.Resumo, x.AFavor, x.Contra) = (x.Resumo ?? "", L(x.AFavor, 5), L(x.Contra, 5));
         if (Codigo is { } c) c.Linhas = L(c.Linhas, 1000);
         if (Mapa is { } m) m.Pontos = L(m.Pontos?.Where(k => k != null && k.Nome != null && Math.Abs(k.X ?? 0) < 1e9 && Math.Abs(k.Y ?? 0) < 1e9).ToList(), 200);
@@ -210,10 +212,11 @@ public partial class Ponte
         Raiz = raiz;
         Directory.CreateDirectory(Path.Combine(raiz, ".escudeiro"));
         Gravar(Path.Combine(raiz, ".escudeiro", "esperar.ps1"), Recurso("esperar.ps1"));
+        Gravar(Path.Combine(raiz, ".escudeiro", "entregar.ps1"), Recurso("entregar.ps1"));
         Gravar(Path.Combine(raiz, "PROMPT.md"), Prompt);
         // Permissões mínimas para o Claude Code. Se já houver um arquivo ali, é do usuário: não mexe.
         // Se for o nosso de uma versão anterior, sem mudanças, atualiza.
-        if (!File.Exists(Permissoes) || Marca(File.ReadAllText(Permissoes)) is "e8d7fadd31584a36" or "f0241258ecbcdd7b") Gravar(Permissoes, Recurso("claude-settings.json"));
+        if (!File.Exists(Permissoes) || Marca(File.ReadAllText(Permissoes)) is "e8d7fadd31584a36" or "f0241258ecbcdd7b" or "4ab65a422ac22ba4") Gravar(Permissoes, Recurso("claude-settings.json"));
     }
 
     string Permissoes => Path.Combine(Raiz, ".claude", "settings.json");
@@ -382,7 +385,7 @@ public partial class Ponte
 
     string Do(string jogo, params string[] resto) => Path.Combine([Raiz, NomeDePasta(jogo), .. resto]);
 
-    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? idDaBuild = null, List<string>? andamento = null)
+    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? idDaBuild = null, List<string>? andamento = null, string? idDoDesenho = null)
     {
         var id = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + (tipo == "participativo" ? Comentario : "");
         var g = NomeDePasta(jogo);
@@ -398,7 +401,7 @@ public partial class Ponte
             $"{g}/tarefas.json", $"{g}/memoria.md", idDaPlanta == null ? null : $"{g}/respostas/{idDaPlanta}.json",
             idDoMapa == null ? null : $"{g}/respostas/{idDoMapa}.json",
             guardados.Count == 0 ? null : [.. guardados.Select((x, i) => new PrintEnviado($"{g}/prints/{id}-{i + 1}.jpg", x.Quando.ToString("HH:mm:ss")))], Versao, estilo, comentarios, new PartidaDaPergunta(partida.Id, partida.Nome, nova), $"{g}/jogo.md",
-            idDaBuild == null ? null : $"{g}/respostas/{idDaBuild}.json", andamento is { Count: > 0 } ? andamento : null), Json));
+            idDaBuild == null ? null : $"{g}/respostas/{idDaBuild}.json", andamento is { Count: > 0 } ? andamento : null, idDoDesenho == null ? null : $"{g}/respostas/{idDoDesenho}.json"), Json));
         return id;
     }
 

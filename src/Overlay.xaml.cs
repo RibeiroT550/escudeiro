@@ -796,7 +796,7 @@ public partial class Overlay : Window
         {
             var atual = ComPrint.IsChecked == true ? jogo.Print : null;
             var juntos = DoJogo(jogo.Nome);
-            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)], idDaBuild: Atual(AbaBuild)?.Id, andamento: Andou());
+            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)], idDaBuild: Atual(AbaBuild)?.Id, andamento: Andou(), idDoDesenho: Atual(AbaDesenho)?.Id);
             pendente = (jogo.Nome, id, DateTime.Now);
             usado = true;
             enviados = [.. juntos];
@@ -843,7 +843,7 @@ public partial class Overlay : Window
                 esboco = null;
                 montando = true;
                 MontarSugestoes();
-                (r.Veredito != null ? AbaResposta : r.Planta is { Valida: true } ? AbaPlanta : r.Build is { Valida: true } ? AbaBuild : r.Mapa is { Valido: true } ? AbaMapa : r.Passos is { Count: > 0 } ? AbaPassos : r.Tarefas is { Count: > 0 } ? AbaTarefas : AbaResposta).IsChecked = true;
+                (r.Veredito != null ? AbaResposta : r.Planta is { Valida: true } ? AbaPlanta : r.Build is { Valida: true } ? AbaBuild : r.Mapa is { Valido: true } ? AbaMapa : r.Desenho is { Valido: true } ? AbaDesenho : r.Passos is { Count: > 0 } ? AbaPassos : r.Tarefas is { Count: > 0 } ? AbaTarefas : AbaResposta).IsChecked = true;
                 Mostrar();
             }
             if (modo == Modo.Oculto) RespostaEscondida?.Invoke(p.Jogo, r.Aviso);
@@ -890,6 +890,7 @@ public partial class Overlay : Window
         aba == AbaPassos ? historico.FindAll(c => c.Resposta.Passos is { Count: > 0 }) :
         aba == AbaBuild ? historico.FindAll(c => c.Resposta.Build is { Valida: true }) :
         aba == AbaPlanta ? historico.FindAll(c => c.Resposta.Planta is { Valida: true }) :
+        aba == AbaDesenho ? historico.FindAll(c => c.Resposta.Desenho is { Valido: true }) :
         aba == AbaMapa ? historico.FindAll(c => c.Resposta.Mapa is { Valido: true }) : historico;
 
     Conversa? Atual(RadioButton aba)
@@ -912,16 +913,18 @@ public partial class Overlay : Window
         AbaBuild.Visibility = Ver(Versoes(AbaBuild).Count > 0);
         AbaPlanta.Visibility = Ver(Versoes(AbaPlanta).Count > 0);
         AbaMapa.Visibility = Ver(Versoes(AbaMapa).Count > 0);
+        AbaDesenho.Visibility = Ver(Versoes(AbaDesenho).Count > 0);
         AbaTarefas.Visibility = Ver(tarefas.Count > 0);
         PainelParticipa.Visibility = Ver(AbaComentarios.IsChecked == true && modo != Modo.Fixado);
         ContarComentarios();
         if (AbaComentarios.IsChecked == true) { MostrarComentarios(); return; }
 
         if (AbaTarefas.IsChecked == true) { foreach (var t in tarefas) Conteudo.Children.Add(LinhaTarefa(t, tarefas)); return; }
-        var aba = AbaPassos.IsChecked == true ? AbaPassos : AbaBuild.IsChecked == true ? AbaBuild : AbaPlanta.IsChecked == true ? AbaPlanta : AbaMapa.IsChecked == true ? AbaMapa : AbaResposta;
+        var aba = AbaPassos.IsChecked == true ? AbaPassos : AbaBuild.IsChecked == true ? AbaBuild : AbaPlanta.IsChecked == true ? AbaPlanta : AbaMapa.IsChecked == true ? AbaMapa : AbaDesenho.IsChecked == true ? AbaDesenho : AbaResposta;
         if (Atual(aba) is not { } c) { Vazio("Escreva sua dúvida ou toque em uma sugestão. Sua IA vê a tela do jogo e responde aqui."); return; }
 
         if (aba == AbaMapa) { MostrarMapa(c); return; }
+        if (aba == AbaDesenho) { MostrarDesenho(c.Resposta.Desenho!); return; }
         if (aba == AbaPlanta) { MostrarPlanta(c.Resposta.Planta!, c.Id); return; }
         if (aba == AbaBuild) { MostrarBuild(c); return; }
         Topo(new TextBlock { Text = c.Pergunta, FontSize = 13, Foreground = Cor("Texto2"), MaxHeight = 56, TextTrimming = TextTrimming.WordEllipsis, ToolTip = c.Pergunta.Length > 150 ? new TextBlock { Text = c.Pergunta, MaxWidth = 420 } : null }, aba);
@@ -1103,6 +1106,14 @@ public partial class Overlay : Window
             return b;
         }
         catch (Exception e) when (e is System.IO.IOException or NotSupportedException or System.IO.FileFormatException) { return null; }
+    }
+
+    void MostrarDesenho(Desenho d)
+    {
+        Topo(new TextBlock { Text = d.Titulo ?? "Desenho", FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto") }, AbaDesenho,
+            Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? "Ampliar" : "Voltar ao tamanho normal", true, Ampliar));
+        Conteudo.Children.Add(new DesenhoLivre(d));
+        if (!string.IsNullOrWhiteSpace(d.Notas)) Rico(d.Notas, 10);
     }
 
     void MostrarMapa(Conversa c)
@@ -1308,7 +1319,7 @@ public partial class Overlay : Window
 
     public void Preparar(string aba, bool fixo, int? area = null)
     {
-        (aba switch { "passos" => AbaPassos, "tarefas" => AbaTarefas, "planta" => AbaPlanta, "build" => AbaBuild, "mapa" => AbaMapa, _ => AbaResposta }).IsChecked = true;
+        (aba switch { "passos" => AbaPassos, "tarefas" => AbaTarefas, "planta" => AbaPlanta, "build" => AbaBuild, "mapa" => AbaMapa, "desenho" => AbaDesenho, _ => AbaResposta }).IsChecked = true;
         MudarModo(fixo ? Modo.Fixado : Modo.Aberto);
         Verificar();
         if (area != null && desenhoAtual != null) { desenhoAtual.Marcada = area; desenhoAtual.Apontada = area; }

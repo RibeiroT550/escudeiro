@@ -7,7 +7,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.15.0</Version>
+    <Version>0.16.0</Version>
     <Authors>Thiago Augusto Ribeiro</Authors>
     <Product>Escudeiro</Product>
     <Copyright>Copyright (C) 2026 Thiago Augusto Ribeiro</Copyright>
@@ -24,5 +24,6 @@
     <EmbeddedResource Include="Pasta\CONVITE.md" LogicalName="CONVITE.md" />
     <EmbeddedResource Include="Pasta\claude-settings.json" LogicalName="claude-settings.json" />
     <EmbeddedResource Include="Pasta\esperar.ps1" LogicalName="esperar.ps1" />
+    <EmbeddedResource Include="Pasta\entregar.ps1" LogicalName="entregar.ps1" />
   </ItemGroup>
 </Project>

@@ -129,3 +129,11 @@ fixar na tela, escolha da pasta, prompt testado com o Claude Code.
 - **Vale trocar?** O veredito vem primeiro, os motivos depois, com sinal além da cor.
 - O ponto em que o jogador parou fica nas configurações do app e segue junto na próxima pergunta (`andamento`).
 - **HTML feito pela IA:** avaliado e deixado de fora. Rodaria código da resposta no PC do jogador, com aparência diferente a cada vez, e o controle do Windows para isso não convive bem com janela transparente.
+
+## Versão 0.16 (2026-12-26): ferramentas para a IA
+
+- **Quadro livre (`desenho`):** caixa, círculo, linha, seta, polígono e texto numa grade, com cores por sentido. A IA escolhe as formas; letra, traço, contraste e o lugar dos nomes são do app. Substitui a ideia do HTML sem rodar nada que venha da resposta.
+- **Conferidor:** a IA grava `ID.rascunho` e roda `entregar.ps1`, que pede ao app aberto para medir. Certo, o rascunho vira `ID.json` e aparece. Errado, volta a lista do que corrigir. A conta é a mesma que desenha a tela, então não há duas regras para manter.
+- **O jogador nunca fica preso:** na terceira tentativa entrega com avisos, e sem o app aberto entrega sem conferir. Resposta só de texto vai direto, sem esse passo.
+- **Só incomoda por erro que o jogador notaria.** Sugestão comprida ou cor faltando vão na lista apenas quando já há algo a corrigir. Nas 24 respostas reais guardadas até aqui, só apontou plantas feitas antes de existir o campo `parede`.
+- O pedido aceita só um rascunho dentro de `respostas`: não serve para ler outro arquivo.

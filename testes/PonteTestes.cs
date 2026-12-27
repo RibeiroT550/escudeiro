@@ -236,6 +236,140 @@ public class PonteTestes : IDisposable
         Assert.False(new Build { Etapas = [] }.Valida);
     }
 
+    static List<string> Conferir(string json, double? q = null) => Conferidor.Conferir(json, _ => q);
+
+    [Fact]
+    public void Conferidor_aponta_o_que_o_jogador_nao_veria()
+    {
+        Assert.Contains("quebrado", Assert.Single(Conferir("{\"texto\": ")));
+        Assert.Contains("quebrado", Assert.Single(Conferir("""{"texto":"a","texto":"b"}""")));
+        Assert.Single(Conferir("[1]"));
+        Assert.Empty(Conferir("""{"texto":"só texto, sem sugestões"}"""));
+        void Tem(string json, string parte) => Assert.Contains(Conferir(json), s => s.Contains(parte));
+        Tem("""{"texto":"a","veredito":{"trocar":true,"aFavor":["x"]}}""", "\"aFavor\" não existe");
+        Tem("""{"texto":"a","tabela":{"colunas":["A","B"],"linhas":[["1"]]}}""", "células");
+        Tem("""{"texto":"a","planta":{"titulo":"x"}}""", "não vai aparecer");
+        Tem("""{"texto":"a","build":{"etapas":[{"nivel":1,"faca":"x"},{"nivel":2}]}}""", "1 de etapas");
+        Tem("""{"texto":"a","build":{"etapas":[{"nivel":1,"faca":"x"},{"faca":"y"}]}}""", "em nenhuma");
+        Tem("""{"texto":"a","mapa":{"pontos":[{"nome":"Baú","print_x":120,"print_y":5}]}}""", "Baú está sem posição");
+        // Detalhe só vai junto quando já há o que corrigir.
+        Assert.Contains(Conferir("""{"texto":"a","planta":{}}"""), s => s.StartsWith("sugestoes"));
+    }
+
+    [Fact]
+    public void Conferidor_mede_plantas()
+    {
+        string P(string portas, string itens) => $$$"""{"texto":"a","planta":{"parede":1,"largura":10,"altura":8,"areas":[{"nome":"Sala","largura":10,"altura":8}],"portas":[{{{portas}}}],"itens":[{{{itens}}}]}}""";
+        const string porta = """{"x":5,"y":7}""", mesa = """{"nome":"Mesa","x":2,"y":2,"largura":2,"altura":1}""";
+        Assert.Empty(Conferir(P(porta, mesa)));
+        Assert.Contains("planta: Sala está sem porta", Conferir(P("", mesa)));
+        Assert.Contains(Conferir(P(porta + "," + """{"x":5,"y":4}""", mesa)), s => s.Contains("(5, 4) não está em nenhuma parede"));
+        Assert.Contains(Conferir(P(porta, """{"nome":"Cama","x":8,"y":2,"largura":2,"altura":1}""")), s => s.Contains("atravessa a parede de Sala"));
+        Assert.Contains(Conferir(P(porta, """{"nome":"Cama","x":9,"y":2,"largura":2,"altura":1}""")), s => s.Contains("passa do limite"));
+        // Em 3D, cada problema uma vez só, e não uma por vista.
+        var l = Conferir("""{"texto":"a","planta":{"volumes":[{"nome":"Base"},{"nome":"Topo","z":3}]}}""");
+        Assert.Single(l, s => s.Contains("Topo não encosta em nada"));
+        Assert.Contains(l, s => s.Contains("sem cor"));
+    }
+
+    [Fact]
+    public void Conferidor_mede_o_alinhamento_do_mapa()
+    {
+        string M(double erro) => FormattableString.Invariant($$$$"""{"texto":"a","mapa":{"pontos":[{"nome":"A","x":0,"y":0,"print_x":10,"print_y":20},{"nome":"B","x":80,"y":0,"print_x":90,"print_y":20},{"nome":"C","x":0,"y":30,"print_x":{{{{10 + erro}}}},"print_y":80}]}}""");
+        Assert.Empty(Conferir(M(0), 0.5));
+        Assert.Contains("não batem", Conferir(M(20), 0.5)[0]);
+        Assert.Empty(Conferir(M(20))); // sem o print não há o que medir
+    }
+
+    static string D(string formas) => $$$"""{"texto":"a","desenho":{"formas":[{{{formas}}}]}}""";
+
+    [Fact]
+    public void Desenho_e_medido_com_a_letra_de_verdade()
+    {
+        const string a = """{"tipo":"caixa","texto":"Bomba","x":5,"y":20,"largura":25,"altura":15}""", b = """{"tipo":"Círculo","texto":"Tanque","x":65,"y":17,"largura":25,"altura":20,"cor":"azul"}""";
+        Assert.Empty(Conferir(D(a + "," + b + "," + """{"tipo":"seta","texto":"água","pontos":[[30,27],[65,27]]}""")));
+        void Tem(string formas, string parte) => Assert.Contains(Conferir(D(formas)), s => s.Contains(parte));
+        Tem(a + "," + """{"tipo":"seta","pontos":[[60,27],[10,27]]}""", "por cima do texto \"Bomba\"");
+        Tem("""{"tipo":"caixa","texto":"Um nome comprido demais","x":5,"y":5,"largura":8,"altura":5}""", "não cabe");
+        Tem("""{"tipo":"texto","texto":"Entrada","x":50,"y":30},{"tipo":"texto","texto":"Saída","x":51,"y":31}""", "um sobre o outro");
+        Tem("""{"tipo":"caixa","x":90,"y":5,"largura":20,"altura":5}""", "passa do quadro");
+        Tem(a + "," + """{"tipo":"estrela","x":1}""", "1 de formas");
+        Tem("""{"tipo":"caixa","cor":"furta-cor","x":1,"y":5,"largura":20,"altura":5}""", "furta-cor");
+        // Nome de uma área com coisas dentro sobe, para não ficar em cima delas.
+        Assert.Empty(Conferir(D("""{"tipo":"caixa","texto":"Sala","x":5,"y":5,"largura":80,"altura":50},{"tipo":"caixa","texto":"Chefe","x":35,"y":20,"largura":20,"altura":20}""")));
+    }
+
+    string Entregar(bool comApp = true)
+    {
+        var i = new ProcessStartInfo("powershell") { RedirectStandardOutput = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
+        foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(dir, ".escudeiro", "entregar.ps1") }) i.ArgumentList.Add(a);
+        using var x = Process.Start(i)!;
+        var s = x.StandardOutput.ReadToEndAsync();
+        while (!x.WaitForExit(50)) if (comApp) p.AtenderPedido();
+        return s.Result;
+    }
+
+    [Fact]
+    public void Rascunho_volta_para_corrigir_e_depois_chega_ao_jogador()
+    {
+        var id = p.Perguntar("Jogo X", "planta?", "planta", null);
+        string r = Path.Combine(dir, "Jogo X", "respostas", id);
+        Assert.StartsWith("SEM_RASCUNHO", Entregar());
+        void Rascunho(string s) => File.WriteAllText(r + ".rascunho", s);
+        Rascunho("""{"texto":"ção","tabela":{"colunas":["A","B"],"linhas":[["1"]]}}""");
+        var s = Entregar();
+        Assert.StartsWith("CORRIJA", s);
+        Assert.Contains("células", s); // acentos inteiros na ida e na volta
+        Assert.Null(p.LerResposta("Jogo X", id)); // o jogador ainda não vê nada
+        Rascunho("""{"texto":"ção","tabela":{"colunas":["A"],"linhas":[["1"]]}}""");
+        Assert.Equal("ENTREGUE", Entregar().Trim());
+        Assert.Equal("ção", p.LerResposta("Jogo X", id)!.Texto);
+        Assert.False(File.Exists(r + ".rascunho"));
+
+        // Teimosia não deixa o jogador esperando para sempre.
+        id = p.Perguntar("Jogo X", "outra", "geral", null);
+        r = Path.Combine(dir, "Jogo X", "respostas", id);
+        Rascunho("""{"texto":"x","planta":{}}""");
+        Assert.StartsWith("CORRIJA", Entregar());
+        Assert.StartsWith("CORRIJA", Entregar());
+        Assert.StartsWith("ENTREGUE COM AVISOS", Entregar());
+        Assert.NotNull(p.LerResposta("Jogo X", id));
+    }
+
+    [Fact]
+    public void Rascunho_sem_o_app_ou_sem_a_pergunta()
+    {
+        var id = p.Perguntar("Jogo X", "a", "geral", null);
+        var r = Path.Combine(dir, "Jogo X", "respostas", id);
+        File.WriteAllText(r + ".rascunho", """{"texto":"x","planta":{}}""");
+        Assert.StartsWith("ENTREGUE SEM CONFERIR", Entregar(false));
+        Assert.True(File.Exists(r + ".json"));
+        id = p.Perguntar("Jogo X", "b", "geral", null);
+        File.WriteAllText(Path.Combine(dir, "Jogo X", "respostas", id + ".rascunho"), "{}");
+        p.Cancelar("Jogo X", id);
+        Assert.StartsWith("CANCELADA", Entregar());
+        Assert.Empty(Directory.GetFiles(Path.Combine(dir, "Jogo X", "respostas"), "*.rascunho"));
+        // Pedido que aponta para fora não é atendido.
+        File.WriteAllText(Path.Combine(dir, "segredo.rascunho"), "{}");
+        foreach (var alvo in new[] { "../respostas/a.rascunho", "Jogo X/respostas/../../segredo.rascunho", "Jogo X/perguntas/a.rascunho", "segredo.rascunho" })
+        {
+            File.Delete(Path.Combine(dir, ".escudeiro", "conferido.txt"));
+            File.WriteAllText(Path.Combine(dir, ".escudeiro", "conferir.txt"), "1\n" + alvo);
+            p.AtenderPedido();
+            Assert.False(File.Exists(Path.Combine(dir, ".escudeiro", "conferido.txt")));
+        }
+    }
+
+    [Fact]
+    public void Exemplo_das_instrucoes_passa_no_conferidor()
+    {
+        // A IA copia o exemplo: ele não pode ensinar um erro.
+        var json = p.Prompt.Split("```json")[1].Split("```")[0];
+        Assert.Empty(Conferir(json).Where(s => !s.StartsWith("mapa") && !s.StartsWith("planta") && !s.StartsWith("sugestoes")));
+        Assert.Contains(p.Prompt.Split('\n'), l => l.Contains("entregar.ps1"));
+        Assert.Contains(".escudeiro/entregar.ps1)", File.ReadAllText(Path.Combine(dir, ".claude", "settings.json")));
+    }
+
     [Fact]
     public void Texto_colado_na_IA_e_curto_e_aponta_para_as_instrucoes()
     {
@@ -476,7 +610,11 @@ public class PonteTestes : IDisposable
         var f = Path.Combine(dir, ".claude", "settings.json");
         var novo = File.ReadAllText(f);
         Assert.Contains("partidas/**", novo);
-        var v11 = System.Text.RegularExpressions.Regex.Replace(novo.Replace("\r", ""), @",\n      ""WebFetch[^\n,]*", "");
+        var v15 = System.Text.RegularExpressions.Regex.Replace(novo.Replace("\r", ""), @"\n[^\n]*entregar\.ps1[^\n]*", "");
+        File.WriteAllText(f, v15);
+        _ = new Ponte(dir);
+        Assert.Equal(novo, File.ReadAllText(f));
+        var v11 = System.Text.RegularExpressions.Regex.Replace(v15, @",\n      ""WebFetch[^\n,]*", "");
         File.WriteAllText(f, v11);
         _ = new Ponte(dir);
         Assert.Equal(novo, File.ReadAllText(f));

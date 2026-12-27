@@ -24,6 +24,10 @@ Construções em 3D também têm o modo **Montar**: uma peça por vez, na ordem 
 
 Em jogos com nível, habilidades e equipamento, a aba **Build** mostra só o que fazer no seu nível e o que vem depois. Fixada, vira uma faixa pequena sobre o jogo. Com o item na tela, pergunte **Vale trocar este item?** e a resposta começa por "Troque" ou "Fique com o seu".
 
+Quando ver explica melhor que ler (onde ficar numa luta, um circuito, uma linha de produção), a IA monta um **desenho** com caixas, setas e textos, sempre no visual do Escudeiro.
+
+Antes de uma planta, mapa, build, tabela ou desenho aparecer, o Escudeiro mede o resultado e devolve à IA o que está errado: peça solta, item atravessando parede, texto que não cabe. Ele confere medidas e formato, não se a informação está certa.
+
 Também mostra passo a passo, lista de tarefas, tabelas e código.
 
 ## Como usar
@@ -82,7 +86,7 @@ gh attestation verify .\Escudeiro.exe --repo RibeiroT550/escudeiro
 ## Segurança
 
 - **Não use a IA no modo que aprova tudo sozinho.** Um texto no chat do jogo ou num site pode tentar dar ordens a ela. O prompt manda ignorar, mas a proteção de verdade é a sua IA pedir permissão.
-- Para o Claude Code, o Escudeiro cria `.claude/settings.json` na pasta. Ele libera só o comando que espera perguntas, a gravação de respostas e memória, a pesquisa na internet e a leitura de alguns sites conhecidos de jogos (Steam, Fandom, Nexus Mods e outros, listados no arquivo). O resto continua pedindo sua permissão. Se já existir um arquivo seu, ou se você mudar o dele, o Escudeiro não mexe.
+- Para o Claude Code, o Escudeiro cria `.claude/settings.json` na pasta. Ele libera só os dois comandos do Escudeiro (esperar perguntas e conferir a resposta), a gravação de respostas e memória, a pesquisa na internet e a leitura de alguns sites conhecidos de jogos (Steam, Fandom, Nexus Mods e outros, listados no arquivo). O resto continua pedindo sua permissão. Se já existir um arquivo seu, ou se você mudar o dele, o Escudeiro não mexe.
 - Use uma pasta só deste PC. Se ela estiver na nuvem ou na rede, quem grava nela pode mudar o que a sua IA executa.
 - Achou uma falha? Veja [SECURITY.md](SECURITY.md).
 

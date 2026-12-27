@@ -87,6 +87,7 @@
           <RadioButton x:Name="AbaTarefas" Style="{StaticResource Aba}" GroupName="a" Content="Tarefas" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaPlanta" Style="{StaticResource Aba}" GroupName="a" Content="Planta" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaMapa" Style="{StaticResource Aba}" GroupName="a" Content="Mapa" Checked="AoTrocarAba"/>
+          <RadioButton x:Name="AbaDesenho" Style="{StaticResource Aba}" GroupName="a" Content="Desenho" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaComentarios" Style="{StaticResource Aba}" GroupName="a" Content="Participativo" Checked="AoTrocarAba"/>
         </WrapPanel>
 
