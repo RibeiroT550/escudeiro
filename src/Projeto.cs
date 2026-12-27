@@ -9,6 +9,10 @@ public class Volume
     public string Nome { get; set; } = "";
     public string? Tipo { get; set; }
     public string? Detalhe { get; set; }
+    /// #RRGGBB, a cor que a peça deve ter no jogo.
+    public string? Cor { get; set; }
+    /// "Blindagem branca", "Pedra lisa": o que separar antes de montar.
+    public string? Material { get; set; }
     /// Casco ou sala: aparece só o contorno, sem esconder o que está dentro.
     public bool Oco { get; set; }
     public double X { get; set; }
@@ -50,7 +54,7 @@ public partial class Planta
     [JsonIgnore] public string Un => string.IsNullOrWhiteSpace(Unidade) ? "quadrados" : Unidade.Trim();
 
     [JsonIgnore] bool TemPiso => Largura is >= 1 and <= 500 && Altura is >= 1 and <= 500 && (Areas is { Count: > 0 } || Andares is { Count: > 0 } || Volumes is not { Count: > 0 });
-    [JsonIgnore] (double X, double Y, double Z, double L, double P, double A) Caixa
+    [JsonIgnore] public (double X, double Y, double Z, double L, double P, double A) Caixa
     {
         get
         {
@@ -116,6 +120,7 @@ public partial class Planta
             for (int j = i + 1; j < s.Count; j++)
                 if (Comum(s[i].X, s[i].Largura, s[j].X, s[j].Largura) > 0.01 && Comum(s[i].Y, s[i].Profundidade, s[j].Y, s[j].Profundidade) > 0.01 && Comum(s[i].Z, s[i].Altura, s[j].Z, s[j].Altura) > 0.01)
                     p.Add($"{s[i].Nome} e {s[j].Nome} ocupam o mesmo lugar");
+        p.AddRange(Soltas());
         return p;
     }
 

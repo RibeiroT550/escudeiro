@@ -69,6 +69,74 @@ public class TelinhaTestes
     }
 
     [Fact]
+    public void Build_e_montagem_na_telinha() => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var p = new Ponte(Path.Combine(dir, "pasta"));
+            var cfg = Config.Abrir(Path.Combine(dir, "cfg"));
+            var o = new Overlay(cfg, p) { Left = -9000, Top = 0, ShowActivated = false };
+            FrameworkElement N(string n) => (FrameworkElement)o.FindName(n);
+            string Texto() { o.UpdateLayout(); return string.Join("|", Todos<TextBlock>(N("Conteudo")).Select(t => new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text)); }
+            void Tocar(string nome) { o.UpdateLayout(); Todos<ButtonBase>(N("Raiz")).First(b => AutomationProperties.GetName(b).StartsWith(nome)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); }
+            string Perguntar(string s) { ((TextBox)N("Campo")).Text = s; ((Button)N("Enviar")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); return Path.GetFileNameWithoutExtension(Directory.GetFiles(Path.Combine(dir, "pasta", "Jogo", "perguntas")).Order().Last()); }
+            void Responder(string id, string json) { File.WriteAllText(Path.Combine(dir, "pasta", "Jogo", "respostas", id + ".json"), json); o.Verificar(); }
+            string Pergunta(string id) => File.ReadAllText(Path.Combine(dir, "pasta", "Jogo", "perguntas", id + ".json"));
+
+            o.Abrir(new Jogo("Jogo", IntPtr.Zero, [1]));
+            Assert.NotEqual(Visibility.Visible, N("AbaBuild").Visibility);
+            var id = Perguntar("build?");
+            Assert.DoesNotContain("andamento\": [", Pergunta(id));
+            Responder(id, """{"texto":"ok","build":{"titulo":"Gelo","nivel":3,"etapas":[{"nivel":3,"faca":"Pegue Fireball"},{"nivel":5,"faca":"Pegue Hydra"}],"equipamento":[{"espaco":"Arma","procure":"gelo"},{"espaco":"Anel"}]}}""");
+            Assert.True(((RadioButton)N("AbaBuild")).IsChecked);
+            Assert.Contains("Pegue Fireball", Texto());
+            Tocar("Aumentar nível"); Tocar("Aumentar nível");
+            Assert.Contains("Agora: nível 5|Pegue Hydra", Texto());
+            var arma = Todos<CheckBox>(N("Conteudo")).First();
+            arma.IsChecked = true;
+            arma.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.Contains("1 de 2 prontos", Texto());
+            Assert.Contains(Todos<Button>(N("Sugestoes")), b => AutomationProperties.GetName(b) == "Vale trocar este item?");
+
+            // Fixada: só a faixa, sem cabeçalho.
+            o.Preparar("build", true);
+            Assert.Equal(Visibility.Collapsed, N("Cabecalho").Visibility);
+            Assert.Contains("Nível 5", Texto());
+            Assert.Contains("Procure: Anel", Texto());
+            o.Preparar("build", false);
+            Assert.Equal(Visibility.Visible, N("Cabecalho").Visibility);
+
+            id = Perguntar("planta");
+            Assert.Contains("build: nível 5", Pergunta(id));
+            Assert.Contains("equipamento pronto: Arma", Pergunta(id));
+            Responder(id, """{"texto":"ok","planta":{"unidade":"cubos","volumes":[{"nome":"Base","largura":4,"profundidade":4},{"nome":"Torre","x":1,"y":1,"z":1,"largura":2,"profundidade":2,"altura":3}]}}""");
+            Assert.Contains("Separe 28 cubos", Texto());
+            Tocar("Começar a montar"); Tocar("Próxima etapa");
+            Assert.Contains("Etapa 2 de 2|Torre", Texto());
+            Assert.Contains("Em cima de Base, na altura 1", Texto());
+            Todos<RadioButton>(N("Conteudo")).First(b => (string)b.Content == "Frontal").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.Contains("Vista de frente.", Texto());
+            id = Perguntar("troca?");
+            Assert.Contains("montando a etapa 2 de 2 (Torre)", Pergunta(id));
+            Responder(id, """{"texto":"","veredito":{"trocar":true,"resumo":"Melhor","contra":["Pesa"]}}""");
+            Assert.True(((RadioButton)N("AbaResposta")).IsChecked);
+            Assert.Contains("Troque|Melhor", Texto());
+            o.Close();
+
+            // Fechou o app: continua de onde parou.
+            o = new Overlay(Config.Abrir(Path.Combine(dir, "cfg")), p) { Left = -9000, Top = 0, ShowActivated = false };
+            o.Abrir(new Jogo("Jogo", IntPtr.Zero, [1]));
+            o.Preparar("planta", false);
+            Assert.Contains("Etapa 2 de 2", Texto());
+            o.Preparar("build", false);
+            Assert.Contains("1 de 2 prontos", Texto());
+            o.Close();
+        }
+        finally { Directory.Delete(dir, true); }
+    });
+
+    [Fact]
     public void Ajuda_zoom_e_miniatura_na_telinha() => NaTela(() =>
     {
         var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);

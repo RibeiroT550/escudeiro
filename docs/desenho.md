@@ -119,3 +119,13 @@ fixar na tela, escolha da pasta, prompt testado com o Claude Code.
 
 - **Atalho de print próprio:** continua sendo o de abrir com Shift, agora visível nas configurações e trocável. Funciona com a telinha fechada e avisa na tela.
 - **Sempre os 5 últimos:** o sexto print entra e o mais antigo sai. Antes o atalho recusava, e no meio do jogo não dá para escolher qual tirar.
+
+## Versão 0.15 (2026-12-26): builds e montagem peça por peça
+
+- **Por que:** no Diablo IV a resposta era boa, mas misturava rota, habilidades e todas as classes. No Space Engineers 2 a planta estava certa (sem peça solta nem sobreposta) e a construção saiu diferente: era difícil de ler, não de calcular.
+- **O programa faz a conta, a IA dá o conteúdo.** Ordem de montagem, encaixe, soma de blocos, etapa do nível e o que mudou na barra saem do código, sempre iguais, sem gastar resposta da IA.
+- **Montar:** cada etapa é uma peça (iguais, juntas) que encosta no que já está pronto. Frente e lado, o resto apagado, e o encaixe em palavras. Peça que não encosta em nada vira aviso.
+- **Build:** uma aba própria, com o caminho inteiro numa resposta só. O jogador muda o nível e o app mostra a etapa; sem nível, anda por etapas com nome. Fixada, vira uma faixa.
+- **Vale trocar?** O veredito vem primeiro, os motivos depois, com sinal além da cor.
+- O ponto em que o jogador parou fica nas configurações do app e segue junto na próxima pergunta (`andamento`).
+- **HTML feito pela IA:** avaliado e deixado de fora. Rodaria código da resposta no PC do jogador, com aparência diferente a cada vez, e o controle do Windows para isso não convive bem com janela transparente.

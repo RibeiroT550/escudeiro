@@ -64,6 +64,8 @@ public class DesenhoPlanta : FrameworkElement
     static readonly Pen Grade = Caneta(Pincel(0xFF, 0xFF, 0xFF, 0x16), 1), Contorno = Caneta(Porta, 2.5),
         Limite = Tracejada(Pincel(0xFF, 0xFF, 0xFF, 0x90), 1.2), Quina = Caneta(Pincel(0x0B, 0x0D, 0x10, 0xB0), 1), Casco = Caneta(Parede, 1.6);
 
+    public static Color CorDoTipo(int n) => Cores[Math.Max(0, n) % Cores.Length];
+
     const double Passo = 1.25;
 
     readonly Planta p;
@@ -188,7 +190,7 @@ public class DesenhoPlanta : FrameworkElement
         var tipos = areas.Select(a => a.Tipo ?? a.Nome).Distinct().ToList();
         Rect E(double x, double y, double l, double a) => new((x - ox) * q, (y - oy) * q, Math.Max(0, l) * q, Math.Max(0, a) * q);
         Rect R(Area a) => E(a.X, a.Y, a.Largura, a.Altura);
-        SolidColorBrush Tinta(Area a, double opaco) => new(Cores[tipos.IndexOf(a.Tipo ?? a.Nome) % Cores.Length]) { Opacity = opaco };
+        SolidColorBrush Tinta(Area a, double opaco) => new(Planta.LerCor(a.Volume?.Cor) ?? CorDoTipo(tipos.IndexOf(a.Tipo ?? a.Nome))) { Opacity = opaco };
 
         var refs = (p.Referencias ?? []).Select(r => (r, p.NoQuadro(r))).ToList();
         foreach (var (r, (onde, longe)) in refs)

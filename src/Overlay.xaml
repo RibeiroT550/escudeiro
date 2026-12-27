@@ -11,7 +11,7 @@
 
         <DockPanel x:Name="Cabecalho" DockPanel.Dock="Top" Background="Transparent" MouseLeftButtonDown="Arrastar">
           <StackPanel x:Name="Botoes" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,-6,0" VerticalAlignment="Top">
-            <Button Style="{StaticResource BotaoIcone}" Content="&#xE718;" ToolTip="Fixar sobre o jogo: os cliques passam direto" AutomationProperties.Name="Fixar" Click="AoFixar"/>
+            <Button Style="{StaticResource BotaoIcone}" Content="&#xE718;" ToolTip="Fixar sobre o jogo: os cliques passam direto (Ctrl e F)" AutomationProperties.Name="Fixar" Click="AoFixar"/>
             <Button x:Name="BotaoParticipa" Style="{StaticResource BotaoIcone}" Content="&#xE8BD;" ToolTip="Modo Participativo: sua IA comenta o jogo sozinha" AutomationProperties.Name="Modo Participativo" Click="AoParticipa"/>
             <Button x:Name="BotaoAjuda" Style="{StaticResource BotaoIcone}" Content="&#xE897;" ToolTip="Ajuda, sugestões e apoio" AutomationProperties.Name="Ajuda" Click="AoAjuda"/>
             <Button Style="{StaticResource BotaoIcone}" Content="&#xE713;" ToolTip="Configurações" AutomationProperties.Name="Configurações" Click="AoConfigurar"/>
@@ -83,6 +83,7 @@
         <WrapPanel x:Name="Abas" DockPanel.Dock="Top" Margin="0,10,0,0">
           <RadioButton x:Name="AbaResposta" Style="{StaticResource Aba}" GroupName="a" Content="Resposta" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaPassos" Style="{StaticResource Aba}" GroupName="a" Content="Passo a passo" Checked="AoTrocarAba"/>
+          <RadioButton x:Name="AbaBuild" Style="{StaticResource Aba}" GroupName="a" Content="Build" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaTarefas" Style="{StaticResource Aba}" GroupName="a" Content="Tarefas" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaPlanta" Style="{StaticResource Aba}" GroupName="a" Content="Planta" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaMapa" Style="{StaticResource Aba}" GroupName="a" Content="Mapa" Checked="AoTrocarAba"/>

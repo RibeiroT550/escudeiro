@@ -23,6 +23,17 @@ public class Config
     /// Jogos em que o aviso de tela cheia exclusiva já foi dispensado.
     public List<string> SemAvisoTela { get; set; } = [];
 
+    /// Onde o jogador parou em cada build e em cada montagem, pelo id da resposta.
+    public Dictionary<string, int> Progresso { get; set; } = [];
+
+    public void Avancar(string id, int onde)
+    {
+        Progresso.Remove(id);
+        Progresso[id] = onde;
+        // O id começa pela data: saem os mais antigos.
+        foreach (var k in Progresso.Keys.Order().SkipLast(200).ToList()) Progresso.Remove(k);
+    }
+
     /// Nome detectado -> nome que o jogador corrigiu.
     public Dictionary<string, string> Nomes { get; set; } = [];
 

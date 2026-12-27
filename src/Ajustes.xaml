@@ -61,7 +61,7 @@
         </DockPanel>
         <TextBlock x:Name="DicaAtalho" Margin="0,8,0,0" FontSize="13" Foreground="{StaticResource Texto2}" Text="Para trocar, clique no campo e aperte as teclas." AutomationProperties.LiveSetting="Polite"/>
         <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20" TextWrapping="Wrap"
-                   Text="Sem mouse: Ctrl+1 a 5 escolhe uma sugestão, as setas trocam de aba e Esc volta ao jogo. Em jogo online, confira antes se as regras permitem ajuda externa."/>
+                   Text="Sem mouse: Ctrl+1 a 5 escolhe uma sugestão, as setas trocam de aba, Ctrl+F fixa e Esc volta ao jogo. Em jogo online, confira antes se as regras permitem ajuda externa."/>
 
         <TextBlock Text="4. Dê um nome ao seu escudeiro" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,8"/>
         <DockPanel>

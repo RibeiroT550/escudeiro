@@ -167,6 +167,75 @@ public class PonteTestes : IDisposable
         Assert.False(p.Valida);
     }
 
+    static Planta Pecas(params Volume[] v) => new() { Unidade = "cubos", Volumes = [.. v] };
+
+    [Fact]
+    public void Montagem_sobe_encostando_e_junta_as_gemeas()
+    {
+        var p = Pecas(
+            new() { Nome = "Cabeça", X = 4, Y = 1, Z = 11, Largura = 2, Profundidade = 2, Altura = 2 },
+            new() { Nome = "Tronco", X = 1, Y = 0, Z = 5, Largura = 8, Profundidade = 4, Altura = 6 },
+            new() { Nome = "Perna direita", X = 6, Y = 1, Z = 1, Largura = 2, Profundidade = 2, Altura = 4 },
+            new() { Nome = "Perna esquerda", X = 2, Y = 1, Z = 1, Largura = 2, Profundidade = 2, Altura = 4 },
+            new() { Nome = "Base", Largura = 10, Profundidade = 4, Altura = 1 },
+            // Começa mais baixo que o tronco, mas só encosta nele: espera a vez.
+            new() { Nome = "Capa", X = 1, Y = -1, Z = 3, Largura = 8, Profundidade = 1, Altura = 8 });
+        Assert.True(p.Montavel);
+        Assert.Equal(["Base", "Perna direita+Perna esquerda", "Tronco", "Capa", "Cabeça"], p.Etapas().Select(e => string.Join("+", e.Select(i => p.Volumes![i].Nome))));
+        Assert.Empty(p.Niveis()[0].Planta.Problemas());
+        Assert.Equal(["Comece por aqui, na base"], p.Encaixe(0, 4));
+        Assert.Equal(["Em cima de Base, na altura 1", "2 para dentro da borda direita", "No meio: sobram 1 na frente e atrás"], p.Encaixe(1, 2));
+        Assert.Equal(["Em cima de Tronco, na altura 11", "No meio: sobram 3 de cada lado", "No meio: sobram 1 na frente e atrás"], p.Encaixe(4, 0));
+        Assert.Equal(["Atrás de Tronco, na altura 3", "Mesma largura"], p.Encaixe(3, 5));
+        Assert.Equal(16 * 2, p.Blocos(p.Etapas()[1]));
+    }
+
+    [Fact]
+    public void Montagem_avisa_peca_solta_e_nao_trava()
+    {
+        var p = Pecas(new() { Nome = "Base" }, new() { Nome = "Quina", X = 1, Y = 1 , Z = 1 }, new() { Nome = "Topo", X = 1, Y = 1, Z = 2 });
+        Assert.Equal(3, p.Etapas().Count);
+        Assert.Equal(["Quina não encosta em nada", "Topo não encosta em nada"], p.Niveis()[0].Planta.Problemas());
+        // Dentro de um casco oco, a peça está presa a ele, e o casco conta só a casca.
+        p = Pecas(new() { Nome = "Casco", Oco = true, Largura = 5, Profundidade = 5, Altura = 5, Cor = "#E9ECEE", Material = "blindagem" }, new() { Nome = "Reator", X = 2, Y = 2, Z = 2, Cor = "vermelho" });
+        Assert.Empty(p.Niveis()[0].Planta.Problemas());
+        Assert.Equal([("Blindagem", 98.0), ("Reator", 1.0)], p.Materiais().Select(m => (m.Nome, m.Quantos)));
+        Assert.Equal(System.Windows.Media.Color.FromRgb(0xE9, 0xEC, 0xEE), p.CorDe(p.Volumes![0]));
+        Assert.Null(Planta.LerCor("vermelho"));
+        Assert.StartsWith("Dentro de Casco", p.Encaixe(1, 1)[0]);
+        p = Pecas([.. Enumerable.Range(0, 300).Select(i => new Volume { Nome = $"P{i}", Z = i })]);
+        Assert.Equal(300, p.Etapas().Count);
+    }
+
+    [Fact]
+    public void Build_anda_com_o_nivel()
+    {
+        var r = JsonSerializer.Deserialize<Resposta>("""
+        {"texto":"ok","build":{"titulo":"Blizzard","nivel":"8","etapas":[
+          {"nivel":13,"curto":"Blizzard","faca":"Troque","barra":[{"nome":"Blizzard"},{"nome":"Hydra"}]},
+          {"nivel":3,"faca":"Pegue Fireball","barra":[{"tecla":"1","nome":"Fireball"},null,{"nome":" "}]},
+          {"nivel":5,"faca":"Suba"}, {"nivel":9,"faca":""}, null],
+          "equipamento":[{"espaco":"Arma","tem":true},{"espaco":""},null]},
+         "veredito":{"trocar":false,"resumo":"O seu é melhor","a_favor":["a",null]}}
+        """, Ponte.Json)!.Limitar();
+        var b = r.Build!;
+        Assert.True(b.Valida && b.PorNivel);
+        Assert.Equal([3, 5, 13], b.Etapas!.Select(e => (int)e.Nivel!));
+        Assert.Equal((8, 1, -1, 2), (b.Inicio, b.EtapaEm(8), b.EtapaEm(2), b.EtapaEm(60)));
+        Assert.Equal("Fireball", Assert.Single(b.BarraEm(1).Barra).Nome); // sem barra própria, vale a anterior
+        Assert.Empty(b.BarraEm(1).Novas);
+        Assert.Equal(["Blizzard", "Hydra"], b.BarraEm(2).Novas.Order());
+        Assert.Single(b.Equipamento!);
+        Assert.Equal("Fique com o seu. O seu é melhor", r.Aviso);
+        Assert.Single(r.Veredito!.AFavor!);
+
+        // Jogo sem nível: anda por etapa.
+        b = new Build { Etapas = [new() { Nome = "Antes de Margit", Faca = "a" }, new() { Faca = "b" }] };
+        Assert.Equal((1, 0, 1, 2), (b.Inicio, b.EtapaEm(1), b.EtapaEm(99), b.OndeFica(1)));
+        Assert.Equal(("Antes de Margit", "etapa 2"), (b.NomeDa(0), b.NomeDa(1)));
+        Assert.False(new Build { Etapas = [] }.Valida);
+    }
+
     [Fact]
     public void Texto_colado_na_IA_e_curto_e_aponta_para_as_instrucoes()
     {

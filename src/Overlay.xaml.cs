@@ -59,6 +59,8 @@ public partial class Overlay : Window
         ("Lista de tarefas", "Monte uma lista de tarefas para esta fase do jogo.", "tarefas"),
         ("Me ajude a planejar...", "Me ajude a planejar...", "geral"),
     ];
+    /// Aparece quando há uma build com equipamento.
+    static readonly (string Rotulo, string Texto, string Tipo) Trocar = ("Vale trocar este item?", "Vale trocar o que uso agora pelo item que aparece no print?", "troca");
 
     public Overlay(Config cfg, Ponte ponte)
     {
@@ -88,7 +90,7 @@ public partial class Overlay : Window
         Sugestoes.Children.Clear();
         var daIA = historico.LastOrDefault(c => c.Resposta.Sugestoes is { Count: > 0 })?.Resposta.Sugestoes!
             .Where(x => !string.IsNullOrWhiteSpace(x)).Take(3).Select(x => (x.Trim(), x.Trim(), "geral"));
-        foreach (var (rotulo, texto, tipoDela) in daIA == null ? Fixas.Concat(Iniciais) : Fixas.Take(1).Concat(daIA))
+        foreach (var (rotulo, texto, tipoDela) in (daIA == null ? Fixas : Fixas.Take(1)).Concat(historico.LastOrDefault(c => c.Resposta.Build != null)?.Resposta.Build!.Equipamento is { Count: > 0 } ? [Trocar] : []).Concat(daIA ?? Iniciais))
         {
             var nome = new TextBlock { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 245 };
             nome.Inlines.Add(new Run($"{Sugestoes.Children.Count + 1}  ") { Foreground = Cor("Texto2"), FontSize = 11.5 });
@@ -172,7 +174,8 @@ public partial class Overlay : Window
     void AoTeclarJanela(object s, KeyEventArgs e)
     {
         if (modo != Modo.Aberto || NaAjuda) return;
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && TeclaDeZoom(e.Key)) { e.Handled = true; return; }
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && (TeclaDeEtapa(e.Key) || TeclaDeZoom(e.Key))) { e.Handled = true; return; }
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F) { e.Handled = true; AoFixar(this, e); return; }
         int n = e.Key is >= Key.D1 and <= Key.D9 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? e.Key - Key.NumPad1 : -1;
         if (Keyboard.Modifiers == ModifierKeys.Control && n >= 0)
         {
@@ -193,7 +196,7 @@ public partial class Overlay : Window
     /// Ctrl e +, - ou 0; com a planta aproximada e o campo vazio, Ctrl e setas andam por ela.
     bool TeclaDeZoom(Key k)
     {
-        if (AbaPlanta.IsChecked != true || desenhoAtual is not { } d) return false;
+        if (AbaPlanta.IsChecked != true || desenhoAtual is not { } d) return false; // montando, não há o que aproximar
         switch (k)
         {
             case Key.OemPlus or Key.Add: d.Aproximar(true); return true;
@@ -640,6 +643,8 @@ public partial class Overlay : Window
         if (fixo) PainelPartidas.Visibility = Visibility.Collapsed;
         BotaoPartida.Visibility = ver;
         Botoes.Visibility = Entrada.Visibility = Rodape.Visibility = Abas.Visibility = PontoEstado.Visibility = ver;
+        // A faixa da build já diz como voltar, e precisa ocupar pouco.
+        Cabecalho.Visibility = Ver(!(fixo && AbaBuild.IsChecked == true));
         if (fixo) TextoEstado.Text = $"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer";
         if (fixo) Andamento.Visibility = Visibility.Collapsed;
         Mostrar();
@@ -791,7 +796,7 @@ public partial class Overlay : Window
         {
             var atual = ComPrint.IsChecked == true ? jogo.Print : null;
             var juntos = DoJogo(jogo.Nome);
-            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)]);
+            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)], idDaBuild: Atual(AbaBuild)?.Id, andamento: Andou());
             pendente = (jogo.Nome, id, DateTime.Now);
             usado = true;
             enviados = [.. juntos];
@@ -836,11 +841,12 @@ public partial class Overlay : Window
                 historico.Add(new Conversa(p.Id, ponte.TextoDaPergunta(p.Jogo, p.Id), r));
                 recuo = andar = 0;
                 esboco = null;
+                montando = true;
                 MontarSugestoes();
-                (r.Planta is { Valida: true } ? AbaPlanta : r.Mapa is { Valido: true } ? AbaMapa : r.Passos is { Count: > 0 } ? AbaPassos : r.Tarefas is { Count: > 0 } ? AbaTarefas : AbaResposta).IsChecked = true;
+                (r.Veredito != null ? AbaResposta : r.Planta is { Valida: true } ? AbaPlanta : r.Build is { Valida: true } ? AbaBuild : r.Mapa is { Valido: true } ? AbaMapa : r.Passos is { Count: > 0 } ? AbaPassos : r.Tarefas is { Count: > 0 } ? AbaTarefas : AbaResposta).IsChecked = true;
                 Mostrar();
             }
-            if (modo == Modo.Oculto) RespostaEscondida?.Invoke(p.Jogo, r.Texto);
+            if (modo == Modo.Oculto) RespostaEscondida?.Invoke(p.Jogo, r.Aviso);
         }
         relogio.IsEnabled = modo != Modo.Oculto || pendente != null;
         if (modo != Modo.Aberto) return;
@@ -882,6 +888,7 @@ public partial class Overlay : Window
 
     List<Conversa> Versoes(RadioButton aba) =>
         aba == AbaPassos ? historico.FindAll(c => c.Resposta.Passos is { Count: > 0 }) :
+        aba == AbaBuild ? historico.FindAll(c => c.Resposta.Build is { Valida: true }) :
         aba == AbaPlanta ? historico.FindAll(c => c.Resposta.Planta is { Valida: true }) :
         aba == AbaMapa ? historico.FindAll(c => c.Resposta.Mapa is { Valido: true }) : historico;
 
@@ -902,6 +909,7 @@ public partial class Overlay : Window
         ContarTarefas(tarefas);
         // Só aparece a aba que tem algo: jogo de luta não precisa ver "Planta".
         AbaPassos.Visibility = Ver(Versoes(AbaPassos).Count > 0);
+        AbaBuild.Visibility = Ver(Versoes(AbaBuild).Count > 0);
         AbaPlanta.Visibility = Ver(Versoes(AbaPlanta).Count > 0);
         AbaMapa.Visibility = Ver(Versoes(AbaMapa).Count > 0);
         AbaTarefas.Visibility = Ver(tarefas.Count > 0);
@@ -910,13 +918,14 @@ public partial class Overlay : Window
         if (AbaComentarios.IsChecked == true) { MostrarComentarios(); return; }
 
         if (AbaTarefas.IsChecked == true) { foreach (var t in tarefas) Conteudo.Children.Add(LinhaTarefa(t, tarefas)); return; }
-        var aba = AbaPassos.IsChecked == true ? AbaPassos : AbaPlanta.IsChecked == true ? AbaPlanta : AbaMapa.IsChecked == true ? AbaMapa : AbaResposta;
+        var aba = AbaPassos.IsChecked == true ? AbaPassos : AbaBuild.IsChecked == true ? AbaBuild : AbaPlanta.IsChecked == true ? AbaPlanta : AbaMapa.IsChecked == true ? AbaMapa : AbaResposta;
         if (Atual(aba) is not { } c) { Vazio("Escreva sua dúvida ou toque em uma sugestão. Sua IA vê a tela do jogo e responde aqui."); return; }
 
         if (aba == AbaMapa) { MostrarMapa(c); return; }
-        if (aba == AbaPlanta) { MostrarPlanta(c.Resposta.Planta!); return; }
+        if (aba == AbaPlanta) { MostrarPlanta(c.Resposta.Planta!, c.Id); return; }
+        if (aba == AbaBuild) { MostrarBuild(c); return; }
         Topo(new TextBlock { Text = c.Pergunta, FontSize = 13, Foreground = Cor("Texto2"), MaxHeight = 56, TextTrimming = TextTrimming.WordEllipsis, ToolTip = c.Pergunta.Length > 150 ? new TextBlock { Text = c.Pergunta, MaxWidth = 420 } : null }, aba);
-        if (aba == AbaResposta) { Rico(c.Resposta.Texto, 0); if (c.Resposta.Codigo is { Linhas.Count: > 0 } cod) MostrarCodigo(cod); if (c.Resposta.Tabela is { } tab) MostrarTabela(tab); return; }
+        if (aba == AbaResposta) { if (c.Resposta.Veredito is { } ver) MostrarVeredito(ver); Rico(c.Resposta.Texto, 0); if (c.Resposta.Codigo is { Linhas.Count: > 0 } cod) MostrarCodigo(cod); if (c.Resposta.Tabela is { } tab) MostrarTabela(tab); return; }
         var passos = c.Resposta.Passos!;
         for (int i = 0; i < passos.Count; i++)
         {
@@ -964,7 +973,7 @@ public partial class Overlay : Window
         return b;
     }
 
-    void MostrarPlanta(Planta inteira)
+    void MostrarPlanta(Planta inteira, string id)
     {
         var titulo = new TextBlock { FontSize = 15, Foreground = Cor("Texto") };
         titulo.Inlines.Add(new Run(inteira.Titulo ?? "Planta") { FontWeight = FontWeights.SemiBold });
@@ -972,20 +981,22 @@ public partial class Overlay : Window
         Topo(titulo, AbaPlanta, Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? "Ampliar" : "Voltar ao tamanho normal", true, Ampliar));
 
         var niveis = inteira.Niveis();
-        if (niveis.Count > 1)
+        bool montar = inteira.Montavel && montando;
+        if (niveis.Count > 1 && !(montar && modo == Modo.Fixado))
         {
             var linha = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
-            for (int i = 0; i < niveis.Count; i++)
+            for (int i = inteira.Montavel ? -1 : 0; i < niveis.Count; i++)
             {
                 int n = i;
-                var b = new RadioButton { Style = (Style)FindResource("Aba"), Content = niveis[i].Nome, IsChecked = i == andar, GroupName = "andar" };
-                b.Click += (_, _) => { andar = n; Mostrar(); };
+                var b = new RadioButton { Style = (Style)FindResource("Aba"), Content = i < 0 ? "Montar" : niveis[i].Nome, IsChecked = i == (montar ? -1 : andar), GroupName = "andar" };
+                b.Click += (_, _) => { montando = n < 0; andar = Math.Max(0, n); Mostrar(); };
                 linha.Children.Add(b);
             }
             Conteudo.Children.Add(linha);
         }
         int nivel = Math.Min(andar, niveis.Count - 1);
         var planta = niveis[nivel].Planta;
+        if (montar) { desenhoAtual = null; MostrarMontagem(inteira, id); if (modo == Modo.Fixado) return; Avisos(inteira, planta); return; }
         var areas = planta.Areas ?? [];
         if (vista is not { } v || v.De != inteira || v.Andar != nivel) vista = v = (inteira, nivel, new Lente(planta.Quadro.Width, planta.Quadro.Height));
         var desenho = new DesenhoPlanta(planta, v.Lente);
@@ -1049,6 +1060,12 @@ public partial class Overlay : Window
                 Conteudo.Children.Add(new TextBlock { Text = $"{(char)('A' + i)}. {refs[i].Nome}: {planta.Distancia(refs[i])}", FontSize = 13, Foreground = Cor("Texto2"), Margin = new Thickness(0, 1, 0, 1) });
         }
 
+        Avisos(inteira, planta);
+    }
+
+    void Avisos(Planta inteira, Planta planta)
+    {
+        var areas = planta.Areas ?? [];
         var erros = planta.Problemas();
         if (erros.Count > 0)
             Conteudo.Children.Add(new TextBlock { Text = "Confira antes de construir: " + string.Join("; ", erros.Take(5)) + (erros.Count > 5 ? $"; e mais {erros.Count - 5}" : "") + ".", FontSize = 13, Foreground = Cor("Alerta"), Margin = new Thickness(0, 8, 0, 0) });
@@ -1287,11 +1304,11 @@ public partial class Overlay : Window
 
     public void PrepararFim() => Rolagem.ScrollToEnd();
 
-    public void PrepararNivel(int n) { andar = n; vista = null; Mostrar(); }
+    public void PrepararNivel(int n) { montando = false; andar = n; vista = null; Mostrar(); }
 
     public void Preparar(string aba, bool fixo, int? area = null)
     {
-        (aba switch { "passos" => AbaPassos, "tarefas" => AbaTarefas, "planta" => AbaPlanta, "mapa" => AbaMapa, _ => AbaResposta }).IsChecked = true;
+        (aba switch { "passos" => AbaPassos, "tarefas" => AbaTarefas, "planta" => AbaPlanta, "build" => AbaBuild, "mapa" => AbaMapa, _ => AbaResposta }).IsChecked = true;
         MudarModo(fixo ? Modo.Fixado : Modo.Aberto);
         Verificar();
         if (area != null && desenhoAtual != null) { desenhoAtual.Marcada = area; desenhoAtual.Apontada = area; }

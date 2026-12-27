@@ -10,7 +10,8 @@ namespace Escudeiro;
 public record Pergunta(string Id, string Jogo, [property: JsonPropertyName("pergunta")] string Texto, string Tipo,
     string? Print, string ResponderEm, string Tarefas, string Memoria, string? PlantaAtual = null, string? MapaAtual = null,
     List<PrintEnviado>? PrintsGuardados = null, string? Instrucoes = null,
-    string? Estilo = null, List<string>? ComentariosAnteriores = null, PartidaDaPergunta? Partida = null, string? MemoriaDoJogo = null);
+    string? Estilo = null, List<string>? ComentariosAnteriores = null, PartidaDaPergunta? Partida = null, string? MemoriaDoJogo = null,
+    string? BuildAtual = null, List<string>? Andamento = null);
 
 public record PrintEnviado(string Arquivo, string Hora);
 /// Fica só na memória até a pergunta sair.
@@ -137,6 +138,10 @@ public class Resposta
     public Tabela? Tabela { get; set; }
     public Mapa? Mapa { get; set; }
     public Codigo? Codigo { get; set; }
+    public Build? Build { get; set; }
+    public Veredito? Veredito { get; set; }
+    /// O que o aviso sobre o jogo diz: num "vale trocar?", a decisão vem antes de tudo.
+    [JsonIgnore] public string Aviso => Veredito is { } v ? $"{v.Palavra}. {v.Resumo}".Trim() : Texto;
     /// A IA notou no print que o jogador recomeçou.
     public bool PareceNovaPartida { get; set; }
     /// Próximas perguntas que fazem sentido neste jogo; viram os botões da telinha.
@@ -164,6 +169,8 @@ public class Resposta
             foreach (var a in p.Andares ?? []) (a.Areas, a.Itens, a.Portas) = (A(a.Areas, 300), A(a.Itens, 1000), P(a.Portas));
         }
         if (Tabela is { } t) { t.Colunas = L(t.Colunas, 6); t.Linhas = L(t.Linhas, 200); }
+        Build?.Arrumar();
+        if (Veredito is { } x) (x.Resumo, x.AFavor, x.Contra) = (x.Resumo ?? "", L(x.AFavor, 5), L(x.Contra, 5));
         if (Codigo is { } c) c.Linhas = L(c.Linhas, 1000);
         if (Mapa is { } m) m.Pontos = L(m.Pontos?.Where(k => k != null && k.Nome != null && Math.Abs(k.X ?? 0) < 1e9 && Math.Abs(k.Y ?? 0) < 1e9).ToList(), 200);
         return this;
@@ -375,7 +382,7 @@ public partial class Ponte
 
     string Do(string jogo, params string[] resto) => Path.Combine([Raiz, NomeDePasta(jogo), .. resto]);
 
-    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null)
+    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? idDaBuild = null, List<string>? andamento = null)
     {
         var id = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + (tipo == "participativo" ? Comentario : "");
         var g = NomeDePasta(jogo);
@@ -390,7 +397,8 @@ public partial class Ponte
             jpg == null ? null : $"{g}/prints/{id}.jpg", $"{g}/respostas/{id}.json",
             $"{g}/tarefas.json", $"{g}/memoria.md", idDaPlanta == null ? null : $"{g}/respostas/{idDaPlanta}.json",
             idDoMapa == null ? null : $"{g}/respostas/{idDoMapa}.json",
-            guardados.Count == 0 ? null : [.. guardados.Select((x, i) => new PrintEnviado($"{g}/prints/{id}-{i + 1}.jpg", x.Quando.ToString("HH:mm:ss")))], Versao, estilo, comentarios, new PartidaDaPergunta(partida.Id, partida.Nome, nova), $"{g}/jogo.md"), Json));
+            guardados.Count == 0 ? null : [.. guardados.Select((x, i) => new PrintEnviado($"{g}/prints/{id}-{i + 1}.jpg", x.Quando.ToString("HH:mm:ss")))], Versao, estilo, comentarios, new PartidaDaPergunta(partida.Id, partida.Nome, nova), $"{g}/jogo.md",
+            idDaBuild == null ? null : $"{g}/respostas/{idDaBuild}.json", andamento is { Count: > 0 } ? andamento : null), Json));
         return id;
     }
 

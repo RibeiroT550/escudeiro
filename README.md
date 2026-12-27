@@ -20,6 +20,10 @@ A IA também pode comentar a partida sozinha, se você ligar. Aqui ela ganhou o 
 
 A planta segue a regra de construção de cada jogo (parede que ocupa um bloco ou que fica na linha), mostra a distância até rios, montanhas e estradas, e tem vistas superior, frontal e lateral para jogos em 3D. Quando você pergunta onde fica algo, a resposta pode vir com um mapa marcado.
 
+Construções em 3D também têm o modo **Montar**: uma peça por vez, na ordem em que ela encosta no que já está pronto, com medidas, lugar do encaixe e a soma dos blocos a separar.
+
+Em jogos com nível, habilidades e equipamento, a aba **Build** mostra só o que fazer no seu nível e o que vem depois. Fixada, vira uma faixa pequena sobre o jogo. Com o item na tela, pergunte **Vale trocar este item?** e a resposta começa por "Troque" ou "Fique com o seu".
+
 Também mostra passo a passo, lista de tarefas, tabelas e código.
 
 ## Como usar
