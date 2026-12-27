@@ -84,7 +84,8 @@
       <ScrollViewer MaxHeight="400" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,14,-10,0">
         <StackPanel x:Name="ListaJogos" Margin="0,0,12,0"/>
       </ScrollViewer>
-      <CheckBox x:Name="ApagarAntigos" Margin="0,14,0,0" Click="AoApagarAntigos" Content="Mandar para a Lixeira os prints com mais de 30 dias"/>
+      <CheckBox x:Name="Limpeza" Margin="0,14,0,0" HorizontalAlignment="Left" Click="AoLimpeza" Content="Limpeza automática dos prints"/>
+      <TextBlock x:Name="TextoLimpeza" Margin="0,6,0,0" FontSize="13" Foreground="{StaticResource Texto2}" TextWrapping="Wrap"/>
       <TextBlock x:Name="AvisoJogos" FontSize="13" Foreground="{StaticResource Texto2}" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
     </StackPanel>
   </StackPanel></ScrollViewer></Border>

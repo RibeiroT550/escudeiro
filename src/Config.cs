@@ -9,8 +9,9 @@ public class Config
     public string? Pasta { get; set; }
     public string Atalho { get; set; } = "Ctrl+Alt+G";
     public double Transparencia { get; set; } = 0.55;
-    /// Manda para a Lixeira os prints com mais de 30 dias, ao abrir o app.
-    public bool ApagarPrintsAntigos { get; set; }
+    /// Manda para a Lixeira os prints antigos ou que passam do limite. Ligada de fábrica: quem não olha isso é quem mais precisa.
+    public bool LimpezaAutomatica { get; set; } = true;
+    public const int DiasDosPrints = 30, MegasDosPrints = 500;
     /// Modo Participativo: vazio = desligado. É por jogo, porque tira prints sozinho.
     public List<string> ParticipaEm { get; set; } = [];
     public int ParticipaMinutos { get; set; } = 10;

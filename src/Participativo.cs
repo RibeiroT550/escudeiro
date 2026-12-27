@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Escudeiro;
 
-/// De tempos em tempos manda um print e pede um comentário. Só no jogo em que foi ligado, e só com ele na frente.
+/// De tempos em tempos manda os últimos momentos da partida, numa imagem só, e pede um comentário. Só no jogo em que foi ligado, e só com ele na frente.
 public class Participativo(Config cfg, Func<Ponte?> ponte)
 {
     public static readonly int[] Minutos = [2, 3, 5, 10, 15, 20, 30, 45, 60];
@@ -35,6 +35,33 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     string atual = "";
     double jogado;
     byte[]? anterior;
+
+    /// Quantos segundos antes do comentário ele começa a olhar. Antes disso não captura nada: não pesa no jogo.
+    const int Olhar = 30;
+    /// Só na memória, e só os últimos 30 segundos.
+    readonly List<PrintGuardado> quadros = [];
+
+    void GuardarQuadro(Jogo j)
+    {
+        if (Fotografar(j.Janela) is not { } jpg) return;
+        quadros.Add(new(Tira.Reduzir(jpg), Agora()));
+        if (quadros.Count > 6) quadros.RemoveAt(0);
+    }
+
+    /// Só os recentes, e sem repetir cena parada: quadro igual não conta nada e gasta da IA.
+    List<PrintGuardado> UltimosQuadros(byte[] atual)
+    {
+        var l = new List<PrintGuardado>();
+        byte[]? marca = null;
+        foreach (var q in quadros.Where(q => (Agora() - q.Quando).TotalSeconds <= Olhar + 5))
+        {
+            var m = Nativo.Assinatura(q.Jpg);
+            if (marca == null || Nativo.Diferenca(marca, m) >= 1) l.Add(q);
+            marca = m;
+        }
+        if (marca != null && l.Count == 1 && Nativo.Diferenca(marca, atual) < 1) l.Clear();
+        return l;
+    }
     (string Jogo, string Id, DateTime Desde)? esperando;
     readonly Dictionary<string, List<string>> ditos = [];
 
@@ -62,10 +89,11 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         // Só vale o jogo em foco. A telinha pode estar aberta ao lado: muita gente joga assim.
         var j = NaFrente();
         if (!cfg.ParticipaEm.Contains(j.Nome) || Navegador(cfg, j.Nome)) return;
-        if (j.Nome != atual) (atual, jogado, anterior, nota) = (j.Nome, 0, null, "");
+        if (j.Nome != atual) { (atual, jogado, anterior, nota) = (j.Nome, 0, null, ""); quadros.Clear(); }
         // Conta tempo de jogo, não de relógio: sair para o navegador para a contagem.
         jogado += segundos;
-        if (jogado < Alvo || p.Estado(null) != EstadoIA.Ouvindo) return;
+        if (jogado < Alvo - Olhar || p.Estado(null) != EstadoIA.Ouvindo) return;
+        if (jogado < Alvo) { GuardarQuadro(j); return; }
         Pedir(p, j, false);
     }
 
@@ -75,7 +103,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         if (ponte() is not { } p || !cfg.ParticipaEm.Contains(j.Nome) || Navegador(cfg, j.Nome)) return "Ligue o Participativo neste jogo primeiro.";
         if (esperando != null) return "Já pedi um comentário. Ele está a caminho.";
         if (p.Estado(null) != EstadoIA.Ouvindo) return "Sua IA não está ouvindo agora. Confira se ela está aberta na pasta e se terminou a resposta anterior.";
-        if (j.Nome != atual) (atual, anterior) = (j.Nome, null);
+        if (j.Nome != atual) { (atual, anterior) = (j.Nome, null); quadros.Clear(); }
         return Pedir(p, j, true) ? null : nota.Trim();
     }
 
@@ -91,12 +119,15 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         jogado = 0;
         var marca = Nativo.Assinatura(jpg);
         // Pausado ou parado no menu: não há nada novo para comentar, e cada comentário gasta da IA do jogador.
-        if (!pedido && anterior != null && Nativo.Diferenca(anterior, marca) < 1) { nota = "A cena não mudou, então pulei uma vez. "; return false; }
+        if (!pedido && anterior != null && Nativo.Diferenca(anterior, marca) < 1) { nota = "A cena não mudou, então pulei uma vez. "; quadros.Clear(); return false; }
         anterior = marca;
+        var antes = UltimosQuadros(marca);
+        quadros.Clear();
+        if (antes.Count > 0) jpg = Tira.Montar(antes, jpg, Agora());
         try
         {
             var estilo = Proximo(cfg.ParticipaEstilos, ultimoEstilo);
-            var id = p.Perguntar(j.Nome, $"Comentário automático das {Agora():HH:mm}", "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome));
+            var id = p.Perguntar(j.Nome, $"Comentário automático das {Agora():HH:mm}", "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome), quadros: antes.Count);
             ultimoEstilo = estilo;
             esperando = (j.Nome, id, Agora());
             nota = "";
@@ -127,7 +158,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     {
         if (esperando is { } e && e.Jogo == jogo) { esperando = null; ponte()?.Cancelar(e.Jogo, e.Id); }
         ditos.Remove(jogo);
-        if (atual == jogo) (jogado, anterior, nota) = (0, null, "");
+        if (atual == jogo) { (jogado, anterior, nota) = (0, null, ""); quadros.Clear(); }
     }
 
     public void Renomeado(string de, string para)

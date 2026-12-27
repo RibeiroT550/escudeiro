@@ -80,7 +80,11 @@ public partial class App : Application
         // Primeira vez: se o padrão já tem dono, fica com o próximo livre em vez de pedir ao usuário.
         if (!atalhoOk && cfg.Atalho == new Config().Atalho)
             atalhoOk = new[] { "Ctrl+Alt+J", "Ctrl+Shift+G", "Ctrl+Alt+H", "F8" }.Any(MudarAtalho);
-        if (pastaOk && cfg.ApagarPrintsAntigos) { var p = ponte!; Task.Run(() => LimparPrints(p)); }
+        void Limpar() { if (ponte is { } p) Task.Run(() => { p.ApagarRestos(); if (cfg.LimpezaAutomatica) LimparPrints(p); }); }
+        Limpar();
+        var faxina = new DispatcherTimer { Interval = TimeSpan.FromHours(3) }; // há quem deixe o PC ligado por semanas
+        faxina.Tick += (_, _) => Limpar();
+        faxina.Start();
         cfg.AtalhoOcupado = !atalhoOk;
         if (quieto && pastaOk && atalhoOk) return;
         AbrirAjustes();
@@ -112,7 +116,7 @@ public partial class App : Application
         int n = 0;
         try
         {
-            foreach (var f in p.PrintsAntigos(30))
+            foreach (var f in p.PrintsDemais(Config.DiasDosPrints, Config.MegasDosPrints * 1048576L))
             {
                 Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(f, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
                 n++;

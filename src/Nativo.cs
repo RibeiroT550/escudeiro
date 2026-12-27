@@ -257,7 +257,7 @@ public static class Nativo
         return true;
     }
 
-    static byte[] Jpeg(Bitmap b)
+    internal static byte[] Jpeg(Bitmap b)
     {
         using var m = new MemoryStream();
         using var p = new EncoderParameters(1);

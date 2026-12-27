@@ -31,7 +31,7 @@ public partial class Ajustes : Window
         MostrarDicaPrint();
         using var k = Registry.CurrentUser.OpenSubKey(Chave);
         Iniciar.IsChecked = k?.GetValue("Escudeiro") != null;
-        ApagarAntigos.IsChecked = cfg.ApagarPrintsAntigos;
+        Limpeza.IsChecked = cfg.LimpezaAutomatica;
         Atualizar();
         var ritmo = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         ritmo.Tick += (_, _) => MostrarSituacao();
@@ -112,6 +112,7 @@ public partial class Ajustes : Window
         var jogos = ponte()?.Jogos() ?? [];
         if (jogos.Count == 0) AvisoJogos.Text = "Nenhum jogo ainda. Abra um jogo, aperte o atalho e faça a primeira pergunta.";
         foreach (var j in jogos) ListaJogos.Children.Add(Linha(j));
+        TextoLimpeza.Text = $"Vão para a Lixeira os prints com mais de {Config.DiasDosPrints} dias e, se passarem de {Config.MegasDosPrints} MB, os mais antigos. Respostas, plantas e tarefas ficam. Hoje os prints ocupam {jogos.Sum(j => j.BytesPrints) / 1048576.0:0.0} MB.";
     }
 
     internal static string Quando(DateTime d) => (DateTime.Today - d.Date).Days switch { <= 0 => "hoje", 1 => "ontem", < 30 and var n => $"há {n} dias", _ => d.ToString("dd/MM/yyyy") };
@@ -207,13 +208,13 @@ public partial class Ajustes : Window
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException) { } // só abriria a janela junto com o Windows
     }
 
-    void AoApagarAntigos(object s, RoutedEventArgs e)
+    void AoLimpeza(object s, RoutedEventArgs e)
     {
-        cfg.ApagarPrintsAntigos = ApagarAntigos.IsChecked == true;
+        cfg.LimpezaAutomatica = Limpeza.IsChecked == true;
         cfg.Salvar();
-        if (!cfg.ApagarPrintsAntigos || ponte() is not { } p) return;
+        if (!cfg.LimpezaAutomatica || ponte() is not { } p) return;
         int n = App.LimparPrints(p);
-        ListarJogos(n == 0 ? "Nenhum print com mais de 30 dias por enquanto." : $"{n} {(n == 1 ? "print foi" : "prints foram")} para a Lixeira.");
+        ListarJogos(n == 0 ? "Nada para limpar por enquanto." : $"{n} {(n == 1 ? "print foi" : "prints foram")} para a Lixeira.");
     }
 
     void AoNomear(object s, TextChangedEventArgs e)

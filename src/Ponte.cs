@@ -11,7 +11,7 @@ public record Pergunta(string Id, string Jogo, [property: JsonPropertyName("perg
     string? Print, string ResponderEm, string Tarefas, string Memoria, string? PlantaAtual = null, string? MapaAtual = null,
     List<PrintEnviado>? PrintsGuardados = null, string? Instrucoes = null,
     string? Estilo = null, List<string>? ComentariosAnteriores = null, PartidaDaPergunta? Partida = null, string? MemoriaDoJogo = null,
-    string? BuildAtual = null, List<string>? Andamento = null, string? DesenhoAtual = null);
+    string? BuildAtual = null, List<string>? Andamento = null, string? DesenhoAtual = null, int? QuadrosAntes = null);
 
 public record PrintEnviado(string Arquivo, string Hora);
 /// Fica só na memória até a pergunta sair.
@@ -380,12 +380,25 @@ public partial class Ponte
         return p.Split('\\').Any(d => new[] { "OneDrive", "Dropbox", "Google Drive", "Meu Drive", "My Drive", "iCloudDrive" }.Any(n => d.StartsWith(n, StringComparison.OrdinalIgnoreCase)));
     }
 
-    public List<string> PrintsAntigos(int dias) =>
-        [.. Jogos().SelectMany(j => PastasDePrints(j.Nome)).SelectMany(d => Directory.GetFiles(d, "*.jpg")).Where(f => File.GetLastWriteTime(f) < DateTime.Now.AddDays(-dias))];
+    IEnumerable<FileInfo> TodosOsPrints() => Jogos().SelectMany(j => PastasDePrints(j.Nome)).SelectMany(d => new DirectoryInfo(d).GetFiles("*.jpg"));
+
+    /// Os com mais de tantos dias e, se o resto ainda passar do limite, os mais antigos dele.
+    public List<string> PrintsDemais(int dias, long maximo)
+    {
+        long soma = 0;
+        return [.. TodosOsPrints().OrderByDescending(f => f.LastWriteTime).Where(f => (soma += f.Length) > maximo || f.LastWriteTime < DateTime.Now.AddDays(-dias)).Select(f => f.FullName)];
+    }
+
+    /// Imagem de comentário automático que sobrou porque o app fechou antes da resposta.
+    public void ApagarRestos()
+    {
+        foreach (var f in TodosOsPrints().Where(f => EhComentario(f.Name) && f.LastWriteTime < DateTime.Now.AddHours(-1)).ToList())
+            try { f.Delete(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 
     string Do(string jogo, params string[] resto) => Path.Combine([Raiz, NomeDePasta(jogo), .. resto]);
 
-    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? idDaBuild = null, List<string>? andamento = null, string? idDoDesenho = null)
+    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? idDaBuild = null, List<string>? andamento = null, string? idDoDesenho = null, int quadros = 0)
     {
         var id = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + (tipo == "participativo" ? Comentario : "");
         var g = NomeDePasta(jogo);
@@ -401,7 +414,7 @@ public partial class Ponte
             $"{g}/tarefas.json", $"{g}/memoria.md", idDaPlanta == null ? null : $"{g}/respostas/{idDaPlanta}.json",
             idDoMapa == null ? null : $"{g}/respostas/{idDoMapa}.json",
             guardados.Count == 0 ? null : [.. guardados.Select((x, i) => new PrintEnviado($"{g}/prints/{id}-{i + 1}.jpg", x.Quando.ToString("HH:mm:ss")))], Versao, estilo, comentarios, new PartidaDaPergunta(partida.Id, partida.Nome, nova), $"{g}/jogo.md",
-            idDaBuild == null ? null : $"{g}/respostas/{idDaBuild}.json", andamento is { Count: > 0 } ? andamento : null, idDoDesenho == null ? null : $"{g}/respostas/{idDoDesenho}.json"), Json));
+            idDaBuild == null ? null : $"{g}/respostas/{idDaBuild}.json", andamento is { Count: > 0 } ? andamento : null, idDoDesenho == null ? null : $"{g}/respostas/{idDoDesenho}.json", quadros == 0 ? null : quadros), Json));
         return id;
     }
 

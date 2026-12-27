@@ -137,3 +137,11 @@ fixar na tela, escolha da pasta, prompt testado com o Claude Code.
 - **O jogador nunca fica preso:** na terceira tentativa entrega com avisos, e sem o app aberto entrega sem conferir. Resposta só de texto vai direto, sem esse passo.
 - **Só incomoda por erro que o jogador notaria.** Sugestão comprida ou cor faltando vão na lista apenas quando já há algo a corrigir. Nas 24 respostas reais guardadas até aqui, só apontou plantas feitas antes de existir o campo `parede`.
 - O pedido aceita só um rascunho dentro de `respostas`: não serve para ler outro arquivo.
+
+## Versão 0.17 (2026-12-26): Participativo vê os últimos 30 segundos
+
+- **Tira de quadros:** nos 30 segundos antes do comentário, um quadro a cada 5 segundos, e depois a tela de agora, tudo numa imagem de até 1568 pontos. Funciona com qualquer IA que veja imagem, do mesmo jeito de antes: sem chave, sem vídeo e sem conversa à parte.
+- **Não grava a partida:** fora desses 30 segundos nada é capturado, para não pesar no jogo. Os quadros ficam na memória; a imagem sai do disco depois do comentário.
+- **Cena parada não se repete.** Se nada mudou, vai só um print, como antes.
+- **"Comentar agora"** usa os quadros que houver; em geral, vai só a tela do momento.
+- **Limpeza automática, ligada de fábrica:** 30 dias ou 500 MB, o que vier primeiro, para a Lixeira. Troca a opção antiga, que vinha desligada: quem a tinha recusado passa a ter a limpeza ligada e precisa desligar de novo. Imagens de comentário que sobraram de um fechamento são apagadas.

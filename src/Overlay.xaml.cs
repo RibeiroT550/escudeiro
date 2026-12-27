@@ -508,7 +508,7 @@ public partial class Overlay : Window
         }
         MostrarCusto();
         void MostrarCusto() => CustoParticipa.Text = (cfg.ParticipaEstilos.Count > 1 ? "Os estilos marcados se revezam. " : "")
-            + $"Até {60.0 / min:0.#} por hora de jogo. Cada um envia um print só de {jogo.Nome} e gasta um pouco da sua IA.";
+            + $"Até {60.0 / min:0.#} por hora de jogo. Cada um envia uma imagem com os últimos 30 segundos de {jogo.Nome} e gasta um pouco da sua IA.";
     }
 
     /// Entra no histórico sem tirar o jogador da aba em que ele estava.

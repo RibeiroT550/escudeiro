@@ -435,9 +435,10 @@ public class PonteTestes : IDisposable
         frente = "Jogo X"; // de volta ao jogo, com a telinha aberta ou não
         Jogar(1);
         Assert.Contains("já vem", m.Situacao("Jogo X"));
-        Assert.Equal((1, 1), (fotos, Perguntas().Length));
+        Assert.Equal((7, 1), (fotos, Perguntas().Length)); // seis quadros antes e o de agora
         var q = JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Perguntas()[0]), Ponte.Json)!;
         Assert.Equal(("participativo", "humor"), (q.Tipo, q.Estilo));
+        Assert.Null(q.QuadrosAntes); // nada mudou nos 30 segundos: vai só um print
         Assert.True(File.Exists(Path.Combine(dir, q.Print!)));
 
         Responder("Que muro torto!");
@@ -446,7 +447,7 @@ public class PonteTestes : IDisposable
         Assert.Equal(0, Assert.Single(ponte.Jogos()).Perguntas); // nem conta como pergunta do jogador
 
         Jogar(5);
-        Assert.Equal((2, 1), (fotos, Perguntas().Length)); // tela igual: jogo pausado
+        Assert.Equal((14, 1), (fotos, Perguntas().Length)); // tela igual: jogo pausado
         Assert.Contains("não mudou", m.Situacao("Jogo X"));
         tela = Cena(System.Drawing.Color.Red);
         Jogar(5, perguntou: true);
@@ -1024,6 +1025,72 @@ public class PonteTestes : IDisposable
         var alheio = Path.Combine(dir, "Fotos", "prints", "ferias.jpg");
         File.WriteAllText(alheio, "x");
         File.SetLastWriteTime(alheio, DateTime.Now.AddDays(-90));
-        Assert.Equal([f], p.PrintsAntigos(30));
+        Assert.Equal([f], p.PrintsDemais(30, 1000));
+        // Passou do limite: sai o mais antigo, fica o mais novo.
+        File.SetLastWriteTime(f, DateTime.Now.AddDays(-2));
+        Assert.Empty(p.PrintsDemais(30, 2));
+        Assert.Equal([f], p.PrintsDemais(30, 1));
+
+        var resto = p.PrintDe("Jogo X", p.Perguntar("Jogo X", "", "participativo", [1]))!;
+        p.ApagarRestos();
+        Assert.True(File.Exists(resto)); // pode ser o que a IA está vendo
+        File.SetLastWriteTime(resto, DateTime.Now.AddHours(-2));
+        File.SetLastWriteTime(f, DateTime.Now.AddHours(-2));
+        p.ApagarRestos();
+        Assert.Equal((false, true), (File.Exists(resto), File.Exists(f)));
+        Assert.True(new Config().LimpezaAutomatica);
+    }
+
+    static byte[] Liso(int l, int a, System.Drawing.Color c)
+    {
+        using var b = new System.Drawing.Bitmap(l, a);
+        using (var g = System.Drawing.Graphics.FromImage(b)) g.Clear(c);
+        using var m = new MemoryStream();
+        b.Save(m, System.Drawing.Imaging.ImageFormat.Jpeg);
+        return m.ToArray();
+    }
+
+    [Theory]
+    [InlineData(2560, 1071), InlineData(2560, 1440), InlineData(1280, 720), InlineData(1080, 1920), InlineData(1024, 768)]
+    public void Tira_cabe_na_IA_e_poe_agora_embaixo(int l, int a)
+    {
+        var h = DateTime.Now;
+        var q = Enumerable.Range(1, 5).Select(i => new PrintGuardado(Tira.Reduzir(Liso(l, a, System.Drawing.Color.Red)), h.AddSeconds(-30 + i * 5))).ToList();
+        using var m = new MemoryStream(Tira.Montar(q, Liso(l, a, System.Drawing.Color.Blue), h));
+        using var t = new System.Drawing.Bitmap(m);
+        Assert.InRange(Math.Max(t.Width, t.Height), 700, Tira.Lado);
+        var (cima, baixo) = (t.GetPixel(t.Width / 6, t.Height / 10), t.GetPixel(t.Width / 2, t.Height - 20));
+        Assert.True(cima.R > 200 && cima.B < 60 && baixo.B > 200 && baixo.R < 60);
+    }
+
+    [Fact]
+    public void Participativo_manda_o_que_mudou_nos_ultimos_30_segundos()
+    {
+        var cfg = new Config { ParticipaMinutos = 5, ParticipaEm = ["Jogo X"] };
+        var agora = DateTime.Now;
+        int fotos = 0, cena = 0;
+        string frente = "Jogo X";
+        var m = new Participativo(cfg, () => p) { NaFrente = () => new Jogo(frente, IntPtr.Zero, null), Agora = () => agora,
+            Fotografar = _ => { fotos++; return Liso(640, 360, System.Drawing.Color.FromArgb(cena * 30, 40, 40)); } };
+        void Passar(int seg) { for (int i = 0; i < seg; i += 5) { File.WriteAllText(Path.Combine(dir, ".escudeiro", "ia.txt"), "ouvindo"); agora = agora.AddSeconds(5); m.Passo(5, false); } }
+        Pergunta Ultima() => JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Directory.GetFiles(Path.Combine(dir, "Jogo X", "perguntas")).Max()!), Ponte.Json)!;
+        Passar(265);
+        Assert.Equal(0, fotos); // quatro minutos e meio sem tocar no jogo
+        for (int i = 0; i < 7; i++) { if (i is 2 or 4) cena++; Passar(5); }
+        var q = Ultima();
+        Assert.Equal(3, q.QuadrosAntes); // três cenas diferentes em seis quadros
+        Assert.Single(Directory.GetFiles(Path.Combine(dir, "Jogo X", "prints"))); // tudo numa imagem
+        File.WriteAllText(Path.Combine(dir, q.ResponderEm), """{"texto":"Boa!"}""");
+        Passar(5);
+        Assert.Empty(Directory.GetFiles(Path.Combine(dir, "Jogo X", "prints")));
+
+        // Quadro velho não entra: saiu do jogo no meio e voltou bem depois.
+        Passar(280);
+        frente = "Banco";
+        Passar(120);
+        frente = "Jogo X";
+        cena += 2;
+        Passar(20);
+        Assert.Null(Ultima().QuadrosAntes);
     }
 }
