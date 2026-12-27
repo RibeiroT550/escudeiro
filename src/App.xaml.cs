@@ -26,7 +26,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         string? Arg(string n) { int i = Array.IndexOf(e.Args, n); return i >= 0 && i + 1 < e.Args.Length ? e.Args[i + 1] : null; }
-        dados = Arg("--dados") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Escudeiro");
+        dados = Arg("--dados") ?? Ponte.Propria(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "config.json");
         DispatcherUnhandledException += (_, x) =>
         {
             try { File.AppendAllText(Path.Combine(dados, "erros.log"), $"{DateTime.Now:s} {x.Exception}\n\n"); } catch (IOException) { }
@@ -37,12 +37,13 @@ public partial class App : Application
 
         if (Arg("--amostras") is { } saida) { Amostras.Gerar(cfg.Pasta!, saida, dados); Shutdown(); return; }
 
+        // Nome antigo de propósito: impede que o HudMate e um Escudeiro (até a 0.21) usem a mesma pasta juntos.
         unico = new Mutex(true, @"Local\Escudeiro", out bool primeiro);
         bool quieto = e.Args.Contains(Quieto);
         if (!primeiro && Arg("--dados") == null)
         {
             // Quem abriu de novo quer ver a janela: pede ao que já está rodando.
-            if (!quieto && !Chamar(NomeDoChamado)) MessageBox.Show("O Escudeiro já está aberto. Procure o ícone perto do relógio.", "Escudeiro");
+            if (!quieto && !Chamar(NomeDoChamado)) MessageBox.Show("O HudMate já está aberto. Procure o ícone perto do relógio.", "HudMate");
             Shutdown();
             return;
         }
@@ -74,7 +75,7 @@ public partial class App : Application
         var conferir = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         conferir.Tick += (_, _) => ponte?.AtenderPedido();
         conferir.Start();
-        if (Arg("--mudar-para") is { } novaPasta && cfg.Pasta != null && MudarPasta(cfg.Pasta) && LevarPara(novaPasta) is { } motivo) MessageBox.Show(motivo, "Escudeiro");
+        if (Arg("--mudar-para") is { } novaPasta && cfg.Pasta != null && MudarPasta(cfg.Pasta) && LevarPara(novaPasta) is { } motivo) MessageBox.Show(motivo, "HudMate");
         bool pastaOk = cfg.Pasta != null && MudarPasta(cfg.Pasta);
         bool atalhoOk = Registrar(cfg.Atalho);
         // Primeira vez: se o padrão já tem dono, fica com o próximo livre em vez de pedir ao usuário.
@@ -221,7 +222,7 @@ public partial class App : Application
     {
         if (ajustes == null)
         {
-            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso("seu jogo", "Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado.", Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "Escudeiro" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); } };
+            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso("seu jogo", "Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado.", Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "HudMate" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); } };
             ajustes.Closed += (_, _) => ajustes = null;
             ajustes.Show();
         }
@@ -235,7 +236,7 @@ public partial class App : Application
         menu.Items.Add("Configurações", null, (_, _) => AbrirAjustes());
         menu.Items.Add("Abrir a pasta", null, (_, _) => { if (cfg.Pasta != null) Ajustes.AbrirNoExplorer(cfg.Pasta); });
         menu.Items.Add("Sair", null, (_, _) => { bandeja!.Visible = false; Shutdown(); });
-        bandeja = new WF.NotifyIcon { Text = $"Escudeiro {Apoio.Versao}", Icon = Icone(), ContextMenuStrip = menu, Visible = true };
+        bandeja = new WF.NotifyIcon { Text = $"HudMate {Apoio.Versao}", Icon = Icone(), ContextMenuStrip = menu, Visible = true };
         bandeja.DoubleClick += (_, _) => AbrirAjustes();
     }
 
@@ -320,7 +321,7 @@ public partial class App : Application
         if (opaco < 1) p.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 5, ShadowDepth = 0, Opacity = 1 };
         return new Window
         {
-            Title = "Escudeiro: aviso", WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true,
+            Title = "HudMate: aviso", WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true,
             ShowInTaskbar = false, ShowActivated = false, Width = largura, SizeToContent = SizeToContent.Height, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"),
             Content = new Border { Background = fundo, BorderBrush = C("Linha"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 13, 16, 13), Child = p }
         };

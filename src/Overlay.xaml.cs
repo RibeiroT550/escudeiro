@@ -76,7 +76,7 @@ public partial class Overlay : Window
         Recebedor.Inlines.Add(new Run("Antes de pagar, confira o nome no banco: "));
         Recebedor.Inlines.Add(new Run(Apoio.Recebedor) { FontWeight = FontWeights.SemiBold });
         Recebedor.Inlines.Add(new Run(". Se aparecer outro, não pague."));
-        Sobre.Text = $"Escudeiro {Apoio.Versao}. Código aberto, licença GPL-3.0.";
+        Sobre.Text = $"HudMate {Apoio.Versao}. Código aberto, licença GPL-3.0.";
         PreviewKeyDown += AoTeclarJanela;
         Deactivated += (_, _) => { if (!escolhendo) saiu = modo == Modo.Aberto; };
         Activated += (_, _) => { if (!escolhendo && saiu && modo == Modo.Aberto) RenovarPrint(); };
@@ -163,7 +163,7 @@ public partial class Overlay : Window
         if (veu != null) return;
         mouseAntes = (x, y);
         // Quase invisível, mas não totalmente: janela 100% transparente não recebe o mouse.
-        veu = new Window { Title = "Escudeiro: fundo", WindowStyle = WindowStyle.None, AllowsTransparency = true, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Cursor = Cursors.Arrow, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) };
+        veu = new Window { Title = "HudMate: fundo", WindowStyle = WindowStyle.None, AllowsTransparency = true, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Cursor = Cursors.Arrow, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) };
         veu.MouseLeftButtonUp += (_, _) => Ocultar();
         var h = new WindowInteropHelper(veu).EnsureHandle();
         Nativo.NuncaAtiva(h);
@@ -672,7 +672,7 @@ public partial class Overlay : Window
                 Title = "Abrir uma imagem", Filter = "Imagens JPG e PNG|*.jpg;*.jpeg;*.png|Todos os arquivos|*.*",
                 DefaultDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
             };
-            if (d.ShowDialog(this) == true && AbrirImagem(d.FileName) is { } erro) MessageBox.Show(this, erro, "Escudeiro");
+            if (d.ShowDialog(this) == true && AbrirImagem(d.FileName) is { } erro) MessageBox.Show(this, erro, "HudMate");
         }
         finally { escolhendo = false; }
         Campo.Focus();
@@ -875,7 +875,7 @@ public partial class Overlay : Window
         var erro = string.IsNullOrWhiteSpace(CampoNome.Text) ? null : PedirRenomear?.Invoke(jogo.Nome, CampoNome.Text);
         FecharNome();
         Campo.Focus();
-        if (erro != null) MessageBox.Show(this, erro, "Escudeiro");
+        if (erro != null) MessageBox.Show(this, erro, "HudMate");
     }
 
     void AoSairDoNome(object s, KeyboardFocusChangedEventArgs e) => FecharNome();

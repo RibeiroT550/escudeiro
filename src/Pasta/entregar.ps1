@@ -1,4 +1,4 @@
-# Confere com o Escudeiro o rascunho da resposta e, se estiver certo, entrega ao jogador.
+# Confere com o HudMate o rascunho da resposta e, se estiver certo, entrega ao jogador.
 # Procura sozinho respostas\ID.rascunho. Na terceira tentativa entrega mesmo com avisos, para o jogador nao ficar esperando.
 $utf8 = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = $utf8
@@ -55,4 +55,4 @@ if ($avisos.Count) {
     $avisos | ForEach-Object { [Console]::WriteLine($_) }
 }
 elseif ($conferido) { [Console]::WriteLine('ENTREGUE') }
-else { [Console]::WriteLine('ENTREGUE SEM CONFERIR: o Escudeiro nao respondeu.') }
+else { [Console]::WriteLine('ENTREGUE SEM CONFERIR: o HudMate nao respondeu.') }

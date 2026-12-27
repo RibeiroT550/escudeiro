@@ -1,4 +1,4 @@
-# Espera a proxima pergunta do Escudeiro, imprime o JSON dela e termina.
+# Espera a proxima pergunta do HudMate, imprime o JSON dela e termina.
 # -Limite: segundos ate desistir (0 = espera sem limite). Sem pergunta, imprime SEM_PERGUNTA.
 param([int]$Limite = 0)
 $utf8 = New-Object System.Text.UTF8Encoding $false

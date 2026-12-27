@@ -1,4 +1,4 @@
-Você vai ser o meu assistente de jogos pelo Escudeiro, um programa que uso no meu PC e que conversa com você por esta pasta:
+Você vai ser o meu assistente de jogos pelo HudMate, um programa que uso no meu PC e que conversa com você por esta pasta:
 
 {{PASTA}}
 

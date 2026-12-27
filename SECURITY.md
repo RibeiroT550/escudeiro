@@ -6,9 +6,9 @@ Só a versão mais recente recebe correções.
 
 Interessa em especial:
 
-- fazer o Escudeiro ler ou gravar fora da pasta escolhida;
+- fazer o HudMate ler ou gravar fora da pasta escolhida;
 - uma resposta da IA que trave o app ou execute algo;
 - troca da chave Pix, dos endereços ou do executável;
 - vazamento de prints ou de dados do jogador.
 
-Limite conhecido: a IA é um programa à parte, com as permissões que o usuário der. O Escudeiro reduz o risco de um texto no jogo dar ordens a ela, mas não tem como impedir.
+Limite conhecido: a IA é um programa à parte, com as permissões que o usuário der. O HudMate reduz o risco de um texto no jogo dar ordens a ela, mas não tem como impedir.

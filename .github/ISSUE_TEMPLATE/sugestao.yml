@@ -1,5 +1,5 @@
 name: Enviar sugestão
-description: Uma ideia ou dica para melhorar o Escudeiro
+description: Uma ideia ou dica para melhorar o HudMate
 labels: [enhancement]
 body:
   - type: markdown
@@ -15,4 +15,4 @@ body:
   - type: input
     id: versao
     attributes:
-      label: Versão do Escudeiro
+      label: Versão do HudMate

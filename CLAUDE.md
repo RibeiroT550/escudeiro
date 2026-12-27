@@ -1,4 +1,4 @@
-# Escudeiro
+# HudMate
 
 App de Windows (C#, WPF, .NET 10) que abre uma telinha sobre qualquer jogo. O jogador pergunta, o app grava a pergunta e o print numa pasta, e a IA que ele já usa responde gravando um arquivo na mesma pasta. O app não chama nenhuma IA nem acessa a internet por conta própria.
 
@@ -10,8 +10,8 @@ Código, telas, commits e documentos em português do Brasil. Simplicidade vem a
 dotnet build testes                 # compila o app e os testes
 dotnet test testes --no-build       # roda tudo
 dotnet test testes --no-build --filter "FullyQualifiedName~TelinhaTestes"
-./app-gerar.ps1                     # gera app/Escudeiro.exe (usa DOTNET_ROOT se o SDK não estiver no PATH)
-Escudeiro.exe --dados <pasta> --amostras <saída>   # salva uma imagem de cada tela, sem abrir o app
+./app-gerar.ps1                     # gera app/HudMate.exe (usa DOTNET_ROOT se o SDK não estiver no PATH)
+HudMate.exe --dados <pasta> --amostras <saída>   # salva uma imagem de cada tela, sem abrir o app
 ```
 
 - Se a compilação falhar, `--no-build` roda a versão antiga e diz "Aprovado". Confira os erros da compilação antes de acreditar no teste.
@@ -27,6 +27,10 @@ Escudeiro.exe --dados <pasta> --amostras <saída>   # salva uma imagem de cada t
 - `src/Desenho*.cs`, `Projeto.cs`, `Montagem.cs`, `Mapa.cs`, `Build.cs`: plantas, mapas e builds. `src/Conferidor.cs`: aponta erros de medida para a IA.
 - `src/Nativo.cs`: tudo que chama o Windows diretamente.
 - `docs/desenho.md`: decisões de cada versão e o porquê. `docs/proximas-mudancas.md`: o que está anotado, **não** autorizado.
+
+## Nome
+
+O app é o **HudMate**; até a 0.21 era Escudeiro. "Escudeiro", em minúscula, é o companheiro que o jogador batiza. `.escudeiro`, o namespace, o csproj, a trava e o valor no registro mantêm o nome antigo de propósito: veja a 0.22 em `docs/desenho.md` antes de trocar.
 
 ## Regras
 

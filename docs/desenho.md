@@ -186,3 +186,11 @@ Veio de uma revisão das 23 telas e de uma partida real de Space Haven.
 - **Só JPG e PNG, conferidos pelo conteúdo,** até 30 MB e 100 milhões de pontos. WebP fica de fora porque depende de um componente que nem todo Windows tem.
 - **Para a IA, só se marcar,** e vale para uma pergunta. Vai uma cópia redesenhada, sem os dados escondidos do arquivo, em `imagem_do_jogador`.
 - **Uma imagem por jogo, só na memória:** fechar o Escudeiro a esquece; o arquivo continua onde estava.
+
+## Versão 0.22 (2026-12-27): o app passa a se chamar HudMate
+
+- **Por quê:** "Escudeiro" não funciona fora do Brasil. HUD é a palavra que jogadores de qualquer país usam para o que aparece na tela, e *mate* é parceiro.
+- **"Escudeiro" continua sendo o companheiro** que o jogador batiza nas configurações. O app é o HudMate.
+- **Nada do jogador muda de lugar:** quem já tem `%APPDATA%\Escudeiro` ou a pasta `Escudeiro` continua nelas; só instalações novas criam `HudMate`.
+- **Continuam com o nome antigo, de propósito:** a pasta oculta `.escudeiro` (está nas permissões que as IAs já receberam), o registro de início do Windows e a trava de uma cópia só (assim a versão antiga e a nova não abrem juntas). O projeto, o namespace e o repositório também, até o autor decidir renomear o repositório.
+- **Início com o Windows:** se o exe registrado não existe mais, passa a apontar para o que está aberto.

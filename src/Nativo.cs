@@ -215,7 +215,7 @@ public static class Nativo
         return false;
     }
 
-    /// O que deixa de funcionar nos outros programas se o Escudeiro pegar essa combinação; null = nada conhecido.
+    /// O que deixa de funcionar nos outros programas se o HudMate pegar essa combinação; null = nada conhecido.
     public static string? UsoComum(string? s)
     {
         if (s == null) return null;

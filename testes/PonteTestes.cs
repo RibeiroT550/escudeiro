@@ -466,7 +466,7 @@ public class PonteTestes : IDisposable
         Jogar(4);
         Assert.Contains("1:00", m.Situacao("Jogo X"));
         int vistas = fotos;
-        frente = "Escudeiro"; // mexendo na telinha
+        frente = "HudMate"; // mexendo na telinha
         Jogar(10);
         Assert.Equal(vistas, fotos);
         frente = "Jogo X"; // de volta ao jogo, com a telinha aberta ou não
@@ -693,9 +693,18 @@ public class PonteTestes : IDisposable
     [Fact]
     public void Inicio_com_o_Windows_ganha_o_argumento_uma_vez_so()
     {
-        var novo = Ajustes.Comando("\"C:\\Meus jogos\\Escudeiro.exe\"");
-        Assert.Equal("\"C:\\Meus jogos\\Escudeiro.exe\" --quieto", novo);
+        var novo = Ajustes.Comando("\"C:\\Meus jogos\\HudMate.exe\"");
+        Assert.Equal("\"C:\\Meus jogos\\HudMate.exe\" --quieto", novo);
         Assert.Equal(novo, Ajustes.Comando(novo));
+    }
+
+    [Fact]
+    public void Inicio_com_o_Windows_acompanha_o_exe_de_nome_novo()
+    {
+        string velho = Path.Combine(dir, "Escudeiro.exe"), exe = Path.Combine(dir, "HudMate.exe");
+        Assert.Equal($"\"{exe}\" --quieto", Ajustes.Inicio($"\"{velho}\" --quieto", exe));
+        File.WriteAllText(velho, "");
+        Assert.Equal($"\"{velho}\" --quieto", Ajustes.Inicio($"\"{velho}\"", exe)); // ainda existe: foi escolha do jogador
     }
 
     [Fact]
@@ -754,7 +763,24 @@ public class PonteTestes : IDisposable
         var outra = Directory.CreateDirectory(Path.Combine(dir, "Documentos")).FullName;
         Assert.Equal(outra, Ponte.PastaDeTrabalho(outra));
         File.WriteAllText(Path.Combine(outra, "a.txt"), "");
-        Assert.Equal(Path.Combine(outra, "Escudeiro"), Ponte.PastaDeTrabalho(outra));
+        Assert.Equal(Path.Combine(outra, "HudMate"), Ponte.PastaDeTrabalho(outra));
+    }
+
+    [Fact]
+    public void Quem_usava_o_nome_antigo_continua_na_mesma_pasta()
+    {
+        string antiga = Path.Combine(dir, "Escudeiro"), nova = Path.Combine(dir, "HudMate");
+        Directory.CreateDirectory(antiga);
+        Assert.Equal(nova, Ponte.Propria(dir, "config.json")); // uma pasta qualquer com esse nome não é nossa
+        File.WriteAllText(Path.Combine(antiga, "config.json"), "{}");
+        Assert.Equal(antiga, Ponte.Propria(dir, "config.json"));
+        Directory.CreateDirectory(nova);
+        File.WriteAllText(Path.Combine(nova, "config.json"), "{}");
+        Assert.Equal(nova, Ponte.Propria(dir, "config.json"));
+
+        var docs = Path.Combine(dir, "Documentos");
+        new Ponte(Path.Combine(docs, "Escudeiro"));
+        Assert.Equal(Path.Combine(docs, "Escudeiro"), Ponte.PastaDeTrabalho(docs));
     }
 
     [Fact]
@@ -989,7 +1015,7 @@ public class PonteTestes : IDisposable
     {
         Assert.Equal("3a09424f-7d7c-437e-a66a-9ac87b8001da", Apoio.ChavePix);
         Assert.Equal("Thiago Augusto Ribeiro", Apoio.Recebedor);
-        using var s = System.Windows.Application.GetResourceStream(new Uri("/Escudeiro;component/Imagens/pix.png", UriKind.Relative)).Stream;
+        using var s = System.Windows.Application.GetResourceStream(new Uri("/HudMate;component/Imagens/pix.png", UriKind.Relative)).Stream;
         var img = new System.Windows.Media.Imaging.FormatConvertedBitmap(System.Windows.Media.Imaging.BitmapFrame.Create(s), System.Windows.Media.PixelFormats.Gray8, null, 0);
         var px = new byte[img.PixelWidth * img.PixelHeight];
         img.CopyPixels(px, img.PixelWidth, 0);
@@ -1052,7 +1078,7 @@ public class PonteTestes : IDisposable
     public void Nome_reservado_nao_vira_pasta(string nome, string pasta) => Assert.Equal(pasta, Ponte.NomeDePasta(nome));
 
     [Theory]
-    [InlineData(@"C:\Users\x\Escudeiro", false), InlineData(@"C:\Users\x\OneDrive - Casa\Escudeiro", true), InlineData(@"\\servidor\jogos", true), InlineData(@"G:\Meu Drive\Escudeiro", true)]
+    [InlineData(@"C:\Users\x\HudMate", false), InlineData(@"C:\Users\x\OneDrive - Casa\HudMate", true), InlineData(@"\\servidor\jogos", true), InlineData(@"G:\Meu Drive\HudMate", true)]
     public void Avisa_pasta_na_nuvem_ou_na_rede(string pasta, bool sim) => Assert.Equal(sim, Ponte.Compartilhada(pasta));
 
     [Fact]

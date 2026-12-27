@@ -1,7 +1,7 @@
 <Window x:Class="Escudeiro.Overlay"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Escudeiro" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        Title="HudMate" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         Topmost="True" ShowInTaskbar="False" Width="480" Height="720" MinWidth="380" MinHeight="320"
         FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Grid x:Name="Raiz">
@@ -144,7 +144,7 @@
 
             <TextBlock Text="Ajude a melhorar" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,20,0,4"/>
             <TextBlock FontSize="13.5" LineHeight="20" Foreground="{StaticResource Texto2}"
-                       Text="Abre o GitHub no navegador. É preciso ter uma conta, e o que você escrever fica público. Só a versão do Escudeiro e a do Windows vão preenchidas."/>
+                       Text="Abre o GitHub no navegador. É preciso ter uma conta, e o que você escrever fica público. Só a versão do HudMate e a do Windows vão preenchidas."/>
             <WrapPanel Margin="0,10,0,0">
               <Button Content="Enviar sugestão" Padding="14,7" Margin="0,0,8,6" Click="AoSugerir"/>
               <Button Content="Reportar problema" Padding="14,7" Margin="0,0,8,6" Click="AoReportar"/>
@@ -152,7 +152,7 @@
 
             <TextBlock Text="Apoie o projeto" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,20,0,4"/>
             <TextBlock FontSize="13.5" LineHeight="20" Foreground="{StaticResource Texto2}"
-                       Text="O Escudeiro é gratuito, com ou sem apoio. Se quiser contribuir, faça um Pix de qualquer valor pelo app do seu banco."/>
+                       Text="O HudMate é gratuito, com ou sem apoio. Se quiser contribuir, faça um Pix de qualquer valor pelo app do seu banco."/>
             <DockPanel Margin="0,12,0,0">
               <Border DockPanel.Dock="Left" Background="White" CornerRadius="6" Padding="4" VerticalAlignment="Top" Margin="0,0,14,0">
                 <Image Source="Imagens/pix.png" Width="160" Height="160" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="QR Code do Pix"/>

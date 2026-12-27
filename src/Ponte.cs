@@ -264,7 +264,14 @@ public partial class Ponte
     }
 
     /// Fora de Documentos de propósito: lá ficam saves de jogos e, em muitos PCs, tudo vai para a nuvem.
-    public static string PastaPadrao => PastaDeTrabalho(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Escudeiro"));
+    public static string PastaPadrao => PastaDeTrabalho(Propria(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".escudeiro"));
+
+    /// Até a 0.21 o app se chamava Escudeiro. Quem já tem a pasta com esse nome continua nela; "marca" é o que prova que ela é nossa.
+    public static string Propria(string onde, string marca)
+    {
+        string nova = Path.Combine(onde, "HudMate"), antiga = Path.Combine(onde, "Escudeiro");
+        return !Path.Exists(Path.Combine(nova, marca)) && Path.Exists(Path.Combine(antiga, marca)) ? antiga : nova;
+    }
 
     /// Pasta de jogo é a que tem "perguntas": as outras não são nossas e nunca são tocadas.
     public List<ResumoJogo> Jogos()
@@ -323,7 +330,7 @@ public partial class Ponte
             if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
     }
 
-    /// Leva os jogos para outra pasta e tira daqui só o que é do Escudeiro.
+    /// Leva os jogos para outra pasta e tira daqui só o que é do HudMate.
     public Ponte MudarPara(string nova)
     {
         var destino = new Ponte(nova);
@@ -372,7 +379,7 @@ public partial class Ponte
     /// Pasta com outras coisas ganha uma subpasta própria, para não misturar com saves e documentos.
     public static string PastaDeTrabalho(string escolhida) =>
         !Directory.Exists(escolhida) || Directory.Exists(Path.Combine(escolhida, ".escudeiro")) || !Directory.EnumerateFileSystemEntries(escolhida).Any()
-            ? escolhida : Path.Combine(escolhida, "Escudeiro");
+            ? escolhida : Propria(escolhida, ".escudeiro");
 
     /// Quem mais grava na pasta também manda nela: na nuvem ou na rede, os prints saem do PC e o script de espera pode ser trocado.
     public static bool Compartilhada(string pasta)

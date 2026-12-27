@@ -19,7 +19,7 @@ public class TelinhaTestes
         var t = new Thread(() =>
         {
             // Nunca "new App()": ele rodaria a inicialização de verdade, com a configuração de quem está testando.
-            _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown, Resources = new ResourceDictionary { Source = new Uri("/Escudeiro;component/Tema.xaml", UriKind.Relative) } };
+            _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown, Resources = new ResourceDictionary { Source = new Uri("/HudMate;component/Tema.xaml", UriKind.Relative) } };
             pronto.SetResult(System.Windows.Threading.Dispatcher.CurrentDispatcher);
             System.Windows.Threading.Dispatcher.Run();
         }) { IsBackground = true };
@@ -153,7 +153,7 @@ public class TelinhaTestes
             var ponte = new Ponte(Path.Combine(dir, "pasta"));
             var id = ponte.Perguntar("Jogo X", "a", "planta", null);
             File.WriteAllText(Path.Combine(ponte.Raiz, "Jogo X", "respostas", id + ".json"), System.Text.Json.JsonSerializer.Serialize(new Resposta { Texto = "ok", Planta = Casa() }, Ponte.Json));
-            using var s = Application.GetResourceStream(new Uri("/Escudeiro;component/Imagens/pix.png", UriKind.Relative)).Stream;
+            using var s = Application.GetResourceStream(new Uri("/HudMate;component/Imagens/pix.png", UriKind.Relative)).Stream;
             var m = new MemoryStream();
             s.CopyTo(m);
 

@@ -1,8 +1,8 @@
-# Escudeiro
+# HudMate
 
 Um assistente de IA sobre qualquer jogo do Windows, a um atalho de distância. Você aperta o atalho, pergunta, e a resposta aparece numa telinha transparente, sem sair do jogo.
 
-O Escudeiro não tem IA própria. Ele grava a pergunta e o print numa pasta, e a IA que você já usa, aberta nessa pasta, responde ali mesmo.
+O HudMate não tem IA própria. Ele grava a pergunta e o print numa pasta, e a IA que você já usa, aberta nessa pasta, responde ali mesmo.
 
 ![RimWorld: a planta de uma base para 10 colonos na telinha e, ao lado, a ala dos quartos já construída no jogo](docs/rimworld-planta.jpg)
 
@@ -16,7 +16,7 @@ A IA também pode comentar a partida sozinha, se você ligar. Aqui ela ganhou o 
 
 ![Comentário da Eva sobre a colônia de RimWorld: falta defesa e pouca gente na ativa](docs/rimworld-comentario.jpg)
 
-<sub>Perguntas e respostas reais, dadas por IA durante o desenvolvimento, que podem conter erros. As imagens juntam a telinha do Escudeiro a prints das partidas. Os jogos e suas marcas pertencem aos respectivos donos, sem ligação com este projeto.</sub>
+<sub>Perguntas e respostas reais, dadas por IA durante o desenvolvimento, que podem conter erros. As imagens juntam a telinha do HudMate a prints das partidas. Os jogos e suas marcas pertencem aos respectivos donos, sem ligação com este projeto.</sub>
 
 A planta segue a regra de construção de cada jogo (parede que ocupa um bloco ou que fica na linha), mostra a distância até rios, montanhas e estradas, e tem vistas superior, frontal e lateral para jogos em 3D. Quando você pergunta onde fica algo, a resposta pode vir com um mapa marcado.
 
@@ -24,20 +24,22 @@ Construções em 3D também têm o modo **Montar**: uma peça por vez, na ordem 
 
 Em jogos com nível, habilidades e equipamento, a aba **Build** mostra só o que fazer no seu nível e o que vem depois. Fixada, vira uma faixa pequena sobre o jogo. Com o item na tela, pergunte **Vale trocar este item?** e a resposta começa por "Troque" ou "Fique com o seu".
 
-Quando ver explica melhor que ler (onde ficar numa luta, um circuito, uma linha de produção), a IA monta um **desenho** com caixas, setas e textos, sempre no visual do Escudeiro.
+Quando ver explica melhor que ler (onde ficar numa luta, um circuito, uma linha de produção), a IA monta um **desenho** com caixas, setas e textos, sempre no visual do HudMate.
 
-Antes de uma planta, mapa, build, tabela ou desenho aparecer, o Escudeiro mede o resultado e devolve à IA o que está errado: peça solta, item atravessando parede, texto que não cabe. Ele confere medidas e formato, não se a informação está certa.
+Antes de uma planta, mapa, build, tabela ou desenho aparecer, o HudMate mede o resultado e devolve à IA o que está errado: peça solta, item atravessando parede, texto que não cabe. Ele confere medidas e formato, não se a informação está certa.
 
 Também mostra passo a passo, lista de tarefas, tabelas e código.
 
 Baixou um mapa ou guia? O botão de imagem, no rodapé da telinha, abre um arquivo JPG ou PNG do seu PC, com zoom, e ele pode ficar fixado sobre o jogo. Funciona sem IA. Ela só recebe a imagem se você marcar **Enviar junto com a próxima pergunta**.
 
+O HudMate se chamava **Escudeiro** até a versão 0.21. Quem já usava continua com a mesma pasta, as mesmas partidas e as mesmas configurações.
+
 ## Como usar
 
-1. Baixe `Escudeiro.exe` na [página de versões](https://github.com/RibeiroT550/escudeiro/releases). Não precisa instalar.
+1. Baixe `HudMate.exe` na [página de versões](https://github.com/RibeiroT550/escudeiro/releases). Não precisa instalar.
 2. Abra e confirme a pasta sugerida.
 3. Abra sua IA nessa pasta e cole o prompt (botão "Copiar prompt"). É um texto curto, que manda a IA ler as instruções completas em `PROMPT.md`, na mesma pasta.
-4. No jogo, aperte o atalho mostrado na janela. Ao fechá-la, o Escudeiro continua ligado, no ícone perto do relógio.
+4. No jogo, aperte o atalho mostrado na janela. Ao fechá-la, o HudMate continua ligado, no ícone perto do relógio.
 
 **Qual modelo usar?** Um rápido já basta, como o Claude Sonnet: responde antes e gasta menos do seu plano. No Claude Code, digite `/model sonnet`. Para gastar o mínimo, tente o Haiku nos comentários; deixe o Opus para plantas 3D e builds difíceis.
 
@@ -76,18 +78,18 @@ As instruções mandam a IA procurar nas fontes de quem joga: a wiki do jogo, gu
 O programa ainda não tem assinatura digital, então o SmartScreen pode avisar que o editor é desconhecido. Baixe **só pela página de versões deste repositório**: cópias enviadas em grupos podem ter sido alteradas. Para conferir o arquivo:
 
 ```powershell
-Get-FileHash .\Escudeiro.exe -Algorithm SHA256
+Get-FileHash .\HudMate.exe -Algorithm SHA256
 ```
 
-O resultado precisa ser igual ao do arquivo `Escudeiro.exe.sha256` da mesma versão. Com o [GitHub CLI](https://cli.github.com), você também confirma que o arquivo saiu deste código:
+O resultado precisa ser igual ao do arquivo `HudMate.exe.sha256` da mesma versão. Com o [GitHub CLI](https://cli.github.com), você também confirma que o arquivo saiu deste código:
 
 ```powershell
-gh attestation verify .\Escudeiro.exe --repo RibeiroT550/escudeiro
+gh attestation verify .\HudMate.exe --repo RibeiroT550/escudeiro
 ```
 
 ## Privacidade
 
-- O Escudeiro não envia nada para a internet, a menos que você peça: os botões da ajuda abrem o GitHub no navegador, só com a versão do app e a do Windows preenchidas.
+- O HudMate não envia nada para a internet, a menos que você peça: os botões da ajuda abrem o GitHub no navegador, só com a versão do app e a do Windows preenchidas.
 - Perguntas, prints e respostas ficam na pasta que você escolheu. **A IA que você usa recebe os prints que você enviar**, e vale a política de privacidade dela.
 - O atalho captura a janela que estiver na frente, e o print é renovado quando você volta para a telinha ou faz outra pergunta. Os guardados ficam só na memória até você perguntar. Confira a miniatura antes de perguntar e desmarque "Enviar print" se não quiser mandar.
 - A imagem que você abrir do PC fica só na memória. Se marcar para enviar, vai uma cópia sem os dados escondidos do arquivo, como o local de uma foto.
@@ -97,17 +99,17 @@ gh attestation verify .\Escudeiro.exe --repo RibeiroT550/escudeiro
 ## Segurança
 
 - **Não use a IA no modo que aprova tudo sozinho.** Um texto no chat do jogo ou num site pode tentar dar ordens a ela. O prompt manda ignorar, mas a proteção de verdade é a sua IA pedir permissão.
-- Para o Claude Code, o Escudeiro cria `.claude/settings.json` na pasta. Ele libera só os dois comandos do Escudeiro (esperar perguntas e conferir a resposta), a gravação de respostas e memória, a pesquisa na internet e a leitura de alguns sites conhecidos de jogos (Steam, Fandom, Nexus Mods e outros, listados no arquivo). O resto continua pedindo sua permissão. Se já existir um arquivo seu, ou se você mudar o dele, o Escudeiro não mexe.
+- Para o Claude Code, o HudMate cria `.claude/settings.json` na pasta. Ele libera só os dois comandos do HudMate (esperar perguntas e conferir a resposta), a gravação de respostas e memória, a pesquisa na internet e a leitura de alguns sites conhecidos de jogos (Steam, Fandom, Nexus Mods e outros, listados no arquivo). O resto continua pedindo sua permissão. Se já existir um arquivo seu, ou se você mudar o dele, o HudMate não mexe.
 - Use uma pasta só deste PC. Se ela estiver na nuvem ou na rede, quem grava nela pode mudar o que a sua IA executa.
 - Achou uma falha? Veja [SECURITY.md](SECURITY.md).
 
 ## Jogos online
 
-O Escudeiro é uma janela comum do Windows: não lê a memória do jogo e não injeta nada nele. Mesmo assim, não há garantia de que todo anti-cheat aceite, e alguns jogos proíbem ajuda externa. Confira as regras antes de usar em partidas competitivas.
+O HudMate é uma janela comum do Windows: não lê a memória do jogo e não injeta nada nele. Mesmo assim, não há garantia de que todo anti-cheat aceite, e alguns jogos proíbem ajuda externa. Confira as regras antes de usar em partidas competitivas.
 
 ## Apoie
 
-O Escudeiro é gratuito. Se quiser contribuir, a chave Pix (aleatória) é:
+O HudMate é gratuito. Se quiser contribuir, a chave Pix (aleatória) é:
 
 `3a09424f-7d7c-437e-a66a-9ac87b8001da`
 
@@ -115,7 +117,7 @@ Recebedor: **Thiago Augusto Ribeiro**. Se o seu banco mostrar outro nome, não p
 
 ## Desinstalar
 
-Desmarque "Abrir junto com o Windows" nas configurações, feche o app pelo ícone perto do relógio e apague `Escudeiro.exe`, a pasta escolhida e `%APPDATA%\Escudeiro`.
+Desmarque "Abrir junto com o Windows" nas configurações, feche o app pelo ícone perto do relógio e apague `HudMate.exe`, a pasta escolhida e `%APPDATA%\HudMate` (ou `%APPDATA%\Escudeiro`, se você usava uma versão até a 0.21).
 
 ## Para quem programa
 
@@ -123,7 +125,7 @@ Exige o SDK do .NET 10 no Windows.
 
 - Testes: `dotnet test testes`
 - Gerar o executável: `.\app-gerar.ps1`
-- Ver a interface sem abrir na tela: `Escudeiro.exe --dados <pasta com config.json> --amostras <saída>`
+- Ver a interface sem abrir na tela: `HudMate.exe --dados <pasta com config.json> --amostras <saída>`
 - Desenho e decisões: [docs/desenho.md](docs/desenho.md)
 
 ## Licença

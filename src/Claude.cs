@@ -3,7 +3,7 @@ using System.IO;
 
 namespace Escudeiro;
 
-/// Atalho opcional para quem tem o Claude Code: abre na pasta só com o que o Escudeiro usa.
+/// Atalho opcional para quem tem o Claude Code: abre na pasta só com o que o HudMate usa.
 /// O que a pessoa instalou para outros trabalhos entra em toda conversa e é relido a cada comentário.
 public static class Claude
 {
@@ -17,7 +17,7 @@ public static class Claude
     [
         "Abra o arquivo PROMPT.md desta pasta, leia até o fim e siga: são as minhas instruções. Comece o ciclo e continue ouvindo até eu pedir para parar.",
         "--model", "sonnet",
-        "--setting-sources", "project,local", // só as permissões que o Escudeiro deixou na pasta
+        "--setting-sources", "project,local", // só as permissões que o HudMate deixou na pasta
         "--strict-mcp-config",
         "--tools", "Bash,PowerShell,Read,Write,Edit,WebSearch,WebFetch",
     ];

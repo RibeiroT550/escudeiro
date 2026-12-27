@@ -90,7 +90,7 @@ public partial class Ajustes : Window
         Passo1.Margin = new Thickness(0, p == null ? 22 : 4, 0, 8);
         if (p == null) return;
         var atalho = Nativo.NomeAtalho(cfg.Atalho);
-        TextoSituacao.Text = cfg.AtalhoOcupado ? $"{atalho} já é usado por outro programa. Escolha outro no passo 3." : $"O Escudeiro está ligado. No jogo, aperte {atalho}.";
+        TextoSituacao.Text = cfg.AtalhoOcupado ? $"{atalho} já é usado por outro programa. Escolha outro no passo 3." : $"O HudMate está ligado. No jogo, aperte {atalho}.";
         TextoSituacao.Foreground = (Brush)FindResource(cfg.AtalhoOcupado ? "Alerta" : "Texto");
         bool ia = p.Estado(null) != EstadoIA.Desconectada;
         PontoIA.Fill = (Brush)FindResource(ia ? "Acento" : "Alerta");
@@ -107,7 +107,7 @@ public partial class Ajustes : Window
         // Um passo de cada vez: o resto só aparece depois que existe uma pasta.
         Depois.Visibility = Abrir.Visibility;
         if (Ponte.Compartilhada(CampoPasta.Text)) AvisarPasta("Esta pasta parece estar na nuvem ou na rede. Seus prints podem sair do PC, e quem grava nela pode mudar o que a sua IA executa. Prefira uma pasta só deste PC.", false);
-        else AvisarPasta(pronta ? "" : "Só o Escudeiro e a sua IA usam esta pasta. Ela será criada agora.", true);
+        else AvisarPasta(pronta ? "" : "Só o HudMate e a sua IA usam esta pasta. Ela será criada agora.", true);
     }
 
     void AvisarPasta(string s, bool ok)
@@ -133,7 +133,7 @@ public partial class Ajustes : Window
 
     void AoEscolher(object s, RoutedEventArgs e)
     {
-        var d = new OpenFolderDialog { Title = "Onde guardar a pasta do Escudeiro" };
+        var d = new OpenFolderDialog { Title = "Onde guardar a pasta do HudMate" };
         if (d.ShowDialog(this) == true) Escolhida(Ponte.PastaDeTrabalho(d.FolderName));
     }
 
@@ -188,7 +188,7 @@ public partial class Ajustes : Window
         B("Renomear", () => Editar(true));
         B("Apagar prints", () =>
         {
-            if (MessageBox.Show(this, $"Mandar {j.Prints} prints de {j.Nome} para a Lixeira? As perguntas, respostas e tarefas continuam.", "Escudeiro", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, $"Mandar {j.Prints} prints de {j.Nome} para a Lixeira? As perguntas, respostas e tarefas continuam.", "HudMate", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             try
             {
                 foreach (var pasta in ponte()!.PastasDePrints(j.Nome)) Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(pasta,
@@ -204,7 +204,7 @@ public partial class Ajustes : Window
             e.Handled = true;
             if (string.IsNullOrWhiteSpace(campo.Text)) return;
             var erro = renomear(j.Nome, campo.Text);
-            ListarJogos(erro ?? "Nome salvo. O Escudeiro vai lembrar dele.");
+            ListarJogos(erro ?? "Nome salvo. O HudMate vai lembrar dele.");
         };
         return new Border { BorderBrush = (Brush)FindResource("CampoLinha"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 12, 0, 14),
             Child = new StackPanel { Children = { nome, campo, dados, botoes } } };
@@ -226,7 +226,7 @@ public partial class Ajustes : Window
     {
         var l = new[] { cfg.Atalho, cfg.AtalhoPrint }.Where(a => Nativo.UsoComum(a) != null).Select(a => $"{Nativo.NomeAtalho(a!)} ({Nativo.UsoComum(a)})").ToList();
         if (l.Count == 0) return false;
-        Dica($"Com o Escudeiro aberto, {string.Join(" e ", l)} {(l.Count == 1 ? "para" : "param")} de funcionar nos outros programas. Prefira algo como Ctrl+Alt+G.", false);
+        Dica($"Com o HudMate aberto, {string.Join(" e ", l)} {(l.Count == 1 ? "para" : "param")} de funcionar nos outros programas. Prefira algo como Ctrl+Alt+G.", false);
         return true;
     }
 
@@ -248,8 +248,8 @@ public partial class Ajustes : Window
         if (m == ModifierKeys.None && k is < Key.F1 or > Key.F24) { Dica("Use Ctrl, Alt ou Shift junto, ou uma tecla F.", false); return; }
         var texto = (m.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") + (m.HasFlag(ModifierKeys.Alt) ? "Alt+" : "") + (m.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + k;
         bool doPrint = s == CampoAtalhoPrint;
-        // Apertar a combinação que o próprio Escudeiro já usa no outro campo não é "outro programa".
-        if (texto == (doPrint ? cfg.Atalho : cfg.AtalhoPrint)) { Dica("Esse já é o outro atalho do Escudeiro.", false); return; }
+        // Apertar a combinação que o próprio HudMate já usa no outro campo não é "outro programa".
+        if (texto == (doPrint ? cfg.Atalho : cfg.AtalhoPrint)) { Dica("Esse já é o outro atalho do HudMate.", false); return; }
         if ((doPrint ? mudarAtalhoPrint : mudarAtalho)(texto)) { CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho); MostrarDicaPrint(); MostrarSituacao(); if (!AvisarUsoComum()) Dica("Atalho trocado.", true); }
         else Dica($"{Nativo.NomeAtalho(texto)} já é usado por outro programa.", false);
     }
@@ -268,12 +268,17 @@ public partial class Ajustes : Window
     /// O comando de início, sem abrir a janela. Até a 0.10 ele não tinha o argumento.
     public static string Comando(string atual) => atual.EndsWith(" " + App.Quieto) ? atual : atual + " " + App.Quieto;
 
+    /// Quem trocou o exe por outro com nome novo não pode ficar com o início apontando para um arquivo que sumiu.
+    public static string Inicio(string atual, string exe) =>
+        Comando(atual.Split('"') is [_, var alvo, ..] && !System.IO.File.Exists(alvo) ? $"\"{exe}\"" : atual);
+
+    // O valor no Windows continua "Escudeiro": assim quem veio de antes não abre dois.
     public static void AtualizarInicio()
     {
         try
         {
             using var k = Registry.CurrentUser.OpenSubKey(Chave, true);
-            if (k?.GetValue("Escudeiro") is string s && Comando(s) != s) k.SetValue("Escudeiro", Comando(s));
+            if (k?.GetValue("Escudeiro") is string s && Inicio(s, Environment.ProcessPath!) is var novo && novo != s) k.SetValue("Escudeiro", novo);
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException) { } // só abriria a janela junto com o Windows
     }
