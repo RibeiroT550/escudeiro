@@ -481,6 +481,122 @@ public class TelinhaTestes
         finally { Directory.Delete(dir, true); }
     });
 
+    static string Desenhar(string arquivo, int l, int a, System.Windows.Media.Imaging.BitmapEncoder e, System.Windows.Media.Imaging.BitmapMetadata? dados = null)
+    {
+        var b = System.Windows.Media.Imaging.BitmapSource.Create(l, a, 96, 96, PixelFormats.Bgr24, null, new byte[l * 3 * a], l * 3);
+        e.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(b, null, dados, null));
+        using var f = File.Create(arquivo);
+        e.Save(f);
+        return arquivo;
+    }
+
+    [Fact]
+    public void Imagem_do_jogador_abre_e_so_vai_para_a_IA_se_ele_marcar() => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var ponte = new Ponte(Path.Combine(dir, "pasta"));
+            var o = new Overlay(Config.Abrir(dir), ponte) { Left = -9000, Top = 0, ShowActivated = false };
+            void Pronto() => o.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            FrameworkElement N(string n) => (FrameworkElement)o.FindName(n);
+            void Clicar(string nome) { Todos<ButtonBase>(o).First(b => b.IsVisible && ((b.Content as string) == nome || AutomationProperties.GetName(b).StartsWith(nome))).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pronto(); }
+            CheckBox Enviar() => Todos<CheckBox>(N("Conteudo")).Single();
+            string prints = Path.Combine(ponte.Raiz, "Jogo X", "prints");
+            string Perguntar(string s) { ((TextBox)N("Campo")).Text = s; Clicar("Perguntar"); return File.ReadAllText(Directory.GetFiles(Path.Combine(ponte.Raiz, "Jogo X", "perguntas")).Order().Last()); }
+
+            foreach (var n in new[] { "a", "b" }) File.WriteAllText(Path.Combine(ponte.Raiz, "Jogo X", "respostas", ponte.Perguntar("Jogo X", n, "geral", null) + ".json"), """{"texto":"ok"}""");
+            o.Abrir(new Jogo("Jogo X", IntPtr.Zero, null));
+            Pronto();
+            Assert.False(N("AbaImagem").IsVisible);
+
+            var dados = new System.Windows.Media.Imaging.BitmapMetadata("jpg");
+            dados.SetQuery("/app1/ifd/{ushort=271}", "CAMERA-SECRETA");
+            var foto = Desenhar(Path.Combine(dir, "mapa.jpg"), 300, 200, new System.Windows.Media.Imaging.JpegBitmapEncoder(), dados);
+            Assert.Contains("CAMERA-SECRETA", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(foto)));
+            Assert.Null(o.AbrirImagem(foto));
+            File.Move(foto, foto = Path.Combine(dir, "movida.jpg")); // aberta, não prende o arquivo do jogador
+            Pronto();
+            Assert.True(((RadioButton)N("AbaImagem")).IsChecked);
+            Assert.False(Enviar().IsChecked);
+            Assert.DoesNotContain("2 de 2", Todos<TextBlock>(N("Conteudo")).Select(t => t.Text)); // versões são das respostas
+
+            // Sem marcar, nada vai.
+            Assert.Contains("\"imagem_do_jogador\": null", Perguntar("um"));
+            Assert.False(Directory.Exists(prints));
+            Clicar("Cancelar");
+
+            // Marcada, vai uma cópia sem os dados escondidos, e só naquela pergunta.
+            Enviar().IsChecked = true;
+            Enviar().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.True(N("Guardados").IsVisible);
+            Assert.Matches("\"imagem_do_jogador\": \"Jogo X/prints/.+-imagem.jpg\"", Perguntar("dois"));
+            Assert.DoesNotContain("CAMERA-SECRETA", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Directory.GetFiles(prints).Single())));
+            Assert.False(Enviar().IsChecked);
+            Clicar("Cancelar"); // desistiu: a cópia some e a marca volta
+            Assert.Empty(Directory.GetFiles(prints));
+            Assert.True(Enviar().IsChecked);
+
+            // Arquivo ruim não derruba a telinha nem tira a imagem que estava aberta.
+            File.WriteAllText(Path.Combine(dir, "falso.png"), "MZ isto é um programa");
+            Assert.Contains("JPG e PNG", o.AbrirImagem(Path.Combine(dir, "falso.png")));
+            Assert.Contains("JPG e PNG", o.AbrirImagem(Desenhar(Path.Combine(dir, "gif.jpg"), 10, 10, new System.Windows.Media.Imaging.GifBitmapEncoder())));
+            Assert.Contains("Não consegui", o.AbrirImagem(Path.Combine(dir, "sumiu.png")));
+            var cortado = Path.Combine(dir, "cortado.png");
+            File.WriteAllBytes(cortado, File.ReadAllBytes(Desenhar(Path.Combine(dir, "bom.png"), 400, 400, new System.Windows.Media.Imaging.PngBitmapEncoder()))[..60]);
+            Assert.NotNull(o.AbrirImagem(cortado));
+            using (var f = File.Create(Path.Combine(dir, "pesado.png"))) f.SetLength(31L * 1024 * 1024);
+            Assert.Contains("30 MB", o.AbrirImagem(Path.Combine(dir, "pesado.png")));
+            Assert.Contains("mapa.jpg", Todos<TextBlock>(N("Conteudo")).Select(t => t.Text));
+
+            // Guia comprido não passa da janela, aberto nem fixado.
+            Assert.Null(o.AbrirImagem(Desenhar(Path.Combine(dir, "guia.png"), 200, 3000, new System.Windows.Media.Imaging.PngBitmapEncoder())));
+            Pronto();
+            Assert.InRange(Todos<VisaoImagem>(N("Conteudo")).Single().ActualHeight, 100, N("Rolagem").ActualHeight);
+            o.Preparar("imagem", true);
+            Pronto();
+            Assert.InRange(N("Painel").ActualHeight, 200, o.ActualHeight);
+            Assert.Empty(Todos<CheckBox>(N("Conteudo")));
+            o.Preparar("imagem", false);
+            Pronto();
+
+            // Cada jogo tem a sua.
+            o.Abrir(new Jogo("Outro", IntPtr.Zero, null));
+            Pronto();
+            Assert.False(N("AbaImagem").IsVisible);
+            o.Abrir(new Jogo("Jogo X", IntPtr.Zero, null));
+            o.Preparar("imagem", false);
+            Pronto();
+            Clicar("Tirar a imagem");
+            Assert.False(N("AbaImagem").IsVisible);
+            o.Close();
+        }
+        finally { Directory.Delete(dir, true); }
+    });
+
+    [Fact]
+    public void Gestos_na_imagem() => NaTela(() =>
+    {
+        var i = new ImagemDoJogador { Nome = "a", Img = System.Windows.Media.Imaging.BitmapSource.Create(1000, 1000, 96, 96, PixelFormats.Bgr24, null, new byte[3000 * 1000], 3000) };
+        var v = new VisaoImagem(i) { AlturaMaxima = 200 };
+        v.Measure(new Size(400, double.PositiveInfinity));
+        v.Arrange(new Rect(0, 0, 400, 200));
+        v.UpdateLayout();
+        Assert.Equal((1, 0, 0), (i.Z, i.X, i.Y)); // largura inteira, começando do alto
+        v.Arrastar(new(0, 40));
+        Assert.Equal(100, i.Y, 3); // 40 px = 100 pontos
+        v.Arrastar(new(0, 9999));
+        Assert.Equal(500, i.Y, 3); // para na borda
+        v.Arrastar(new(0, -9999));
+        Assert.True(v.Rodar(new(100, 100), 120));
+        Assert.Equal((1.25, 50, 50), (Math.Round(i.Z, 3), Math.Round(i.X, 3), Math.Round(i.Y, 3))); // o ponto sob o mouse ficou parado
+        v.VerTudo();
+        Assert.Equal((0.5, -500), (i.Z, i.X)); // inteira, no meio
+        Assert.False(v.Rodar(new(100, 100), -120)); // a roda volta a rolar a telinha
+        for (int n = 0; n < 50; n++) v.Aproximar(true);
+        Assert.True(v.NoMaximo);
+    });
+
     [Theory]
     [InlineData("Ctrl+Alt+G", "Ctrl+Alt+Shift+G")]
     [InlineData("Ctrl+Shift+G", "Ctrl+Shift+Alt+G")]

@@ -30,6 +30,8 @@ Antes de uma planta, mapa, build, tabela ou desenho aparecer, o Escudeiro mede o
 
 Também mostra passo a passo, lista de tarefas, tabelas e código.
 
+Baixou um mapa ou guia? O botão de imagem, no rodapé da telinha, abre um arquivo JPG ou PNG do seu PC, com zoom, e ele pode ficar fixado sobre o jogo. Funciona sem IA. Ela só recebe a imagem se você marcar **Enviar junto com a próxima pergunta**.
+
 ## Como usar
 
 1. Baixe `Escudeiro.exe` na [página de versões](https://github.com/RibeiroT550/escudeiro/releases). Não precisa instalar.
@@ -88,6 +90,7 @@ gh attestation verify .\Escudeiro.exe --repo RibeiroT550/escudeiro
 - O Escudeiro não envia nada para a internet, a menos que você peça: os botões da ajuda abrem o GitHub no navegador, só com a versão do app e a do Windows preenchidas.
 - Perguntas, prints e respostas ficam na pasta que você escolheu. **A IA que você usa recebe os prints que você enviar**, e vale a política de privacidade dela.
 - O atalho captura a janela que estiver na frente, e o print é renovado quando você volta para a telinha ou faz outra pergunta. Os guardados ficam só na memória até você perguntar. Confira a miniatura antes de perguntar e desmarque "Enviar print" se não quiser mandar.
+- A imagem que você abrir do PC fica só na memória. Se marcar para enviar, vai uma cópia sem os dados escondidos do arquivo, como o local de uma foto.
 - O modo Participativo, se você ligar, olha a tela daquele jogo de tempos em tempos (a cada 5 a 30 segundos) e envia para a sua IA uma imagem com alguns desses momentos. Os quadros ficam só na memória, e a imagem é apagada depois do comentário. Evite em jogos com chat aberto ou dados pessoais na tela.
 - **Limpeza automática:** vão para a Lixeira os prints com mais de 30 dias e, se passarem de 500 MB no total, os mais antigos. Já vem ligada, e dá para desligar em "Meus jogos". Respostas, plantas e tarefas ficam.
 

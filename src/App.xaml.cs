@@ -372,6 +372,13 @@ static class Amostras
         o.PrepararAjuda(true);
         Foto(o.Raiz, Path.Combine(saida, "ajuda.png"));
         o.PrepararAjuda(false);
+        if (Directory.GetFiles(pasta, "*.png", SearchOption.AllDirectories).FirstOrDefault() is { } guia && o.AbrirImagem(guia) == null)
+        {
+            Foto(o.Raiz, Path.Combine(saida, "imagem.png"));
+            o.Preparar("imagem", true);
+            Foto(o.Raiz, Path.Combine(saida, "imagem-fixada.png"));
+            o.Preparar("imagem", false);
+        }
         o.Preparar("tarefas", true);
         Foto(o.Raiz, Path.Combine(saida, "fixado.png"));
         o.Hide();

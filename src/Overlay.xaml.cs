@@ -78,10 +78,11 @@ public partial class Overlay : Window
         Recebedor.Inlines.Add(new Run(". Se aparecer outro, não pague."));
         Sobre.Text = $"Escudeiro {Apoio.Versao}. Código aberto, licença GPL-3.0.";
         PreviewKeyDown += AoTeclarJanela;
-        Deactivated += (_, _) => saiu = modo == Modo.Aberto;
-        Activated += (_, _) => { if (saiu && modo == Modo.Aberto) RenovarPrint(); };
+        Deactivated += (_, _) => { if (!escolhendo) saiu = modo == Modo.Aberto; };
+        Activated += (_, _) => { if (!escolhendo && saiu && modo == Modo.Aberto) RenovarPrint(); };
         guarda.Tick += (_, _) => GuardarMouse();
         relogio.Tick += (_, _) => Verificar();
+        Rolagem.SizeChanged += (_, _) => AjustarImagem();
         AbaResposta.IsChecked = true;
     }
 
@@ -142,6 +143,7 @@ public partial class Overlay : Window
 
     public void Atalho()
     {
+        if (escolhendo) return;
         if (modo == Modo.Aberto) { Ocultar(); return; }
         var (escondido, mx, my) = Nativo.Mouse(); // tudo isto antes de aparecer, enquanto o jogo ainda está na frente
         bool exclusiva = Nativo.TelaCheiaExclusiva();
@@ -224,6 +226,18 @@ public partial class Overlay : Window
     /// Ctrl e +, - ou 0; com a planta aproximada e o campo vazio, Ctrl e setas andam por ela.
     bool TeclaDeZoom(Key k)
     {
+        if (AbaImagem.IsChecked == true && imagemAtual is { } v)
+        {
+            switch (k)
+            {
+                case Key.OemPlus or Key.Add: v.Aproximar(true); return true;
+                case Key.OemMinus or Key.Subtract: v.Aproximar(false); return true;
+                case Key.D0 or Key.NumPad0: v.VerTudo(); return true;
+            }
+            if (v.Inteira || Campo.Text != "" || k is not (Key.Left or Key.Right or Key.Up or Key.Down)) return false;
+            v.Mover(k == Key.Left ? -1 : k == Key.Right ? 1 : 0, k == Key.Up ? -1 : k == Key.Down ? 1 : 0);
+            return true;
+        }
         if (AbaPlanta.IsChecked != true || desenhoAtual is not { } d) return false; // montando, não há o que aproximar
         switch (k)
         {
@@ -609,18 +623,25 @@ public partial class Overlay : Window
     void MostrarGuardados()
     {
         var l = DoJogo(jogo.Nome);
+        var minha = ImagemDaqui is { Enviar: true } m ? m : null;
         Guardados.Children.Clear();
-        Guardados.Visibility = Ver(l.Count > 0);
+        Guardados.Visibility = Ver(l.Count > 0 || minha != null);
         Guardar.IsEnabled = jogo.Print != null;
         Guardar.ToolTip = (l.Count >= MaxGuardados ? $"Guardar este print. Já são {MaxGuardados}: o mais antigo sai"
             : $"Guardar este print para enviar junto com outros, até {MaxGuardados}") + (cfg.AtalhoPrint is { } a ? $". No jogo: {Nativo.NomeAtalho(a)}" : "");
-        if (l.Count == 0) return;
-        Guardados.Children.Add(new TextBlock { Text = l.Count == 1 ? "Vai junto:" : "Vão juntos:", FontSize = 12.5, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        if (l.Count == 0 && minha == null) return;
+        Guardados.Children.Add(new TextBlock { Text = l.Count + (minha == null ? 0 : 1) == 1 ? "Vai junto:" : "Vão juntos:", FontSize = 12.5, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         for (int i = 0; i < l.Count; i++)
         {
             var g = l[i];
             var img = Previa(g.Jpg, out var dica, $"Guardado às {g.Quando:HH:mm:ss}. Vai com a próxima pergunta.");
-            var tirar = Icone("\uE711", $"Tirar o print {i + 1}", true, () => { l.Remove(g); MostrarGuardados(); Campo.Focus(); });
+            Junto(img, dica, $"Tirar o print {i + 1}", () => { l.Remove(g); MostrarGuardados(); Campo.Focus(); });
+        }
+        if (minha != null) Junto(minha.Img, $"{minha.Nome}. Vai com a próxima pergunta.", "Não enviar a imagem", () => { minha.Enviar = false; MostrarGuardados(); if (AbaImagem.IsChecked == true) Mostrar(); Campo.Focus(); });
+
+        void Junto(ImageSource? img, object? dica, string nome, Action acao)
+        {
+            var tirar = Icone("\uE711", nome, true, acao);
             tirar.FontSize = 10;
             tirar.Padding = new Thickness(5);
             var caixa = new Border { BorderBrush = Cor("Linha"), BorderThickness = new Thickness(1), Background = Cor("Fundo"), Width = 50, Height = 30, ToolTip = dica, Child = new Image { Source = img } };
@@ -628,6 +649,73 @@ public partial class Overlay : Window
             ToolTipService.SetShowDuration(caixa, 60000);
             Guardados.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 2, 0), Children = { caixa, tirar } });
         }
+    }
+
+    // --- Imagem do jogador ---
+
+    /// Uma por jogo, só na memória.
+    readonly Dictionary<string, ImagemDoJogador> imagens = [];
+    ImagemDoJogador? ImagemDaqui => imagens.GetValueOrDefault(jogo.Nome);
+    ImagemDoJogador? imagemEnviada;
+    VisaoImagem? imagemAtual;
+    /// Com a janela de escolher arquivo aberta, a telinha perde o foco sem o jogador ter voltado ao jogo.
+    bool escolhendo;
+
+    void AoAbrirImagem(object s, RoutedEventArgs e)
+    {
+        if (escolhendo) return;
+        escolhendo = true;
+        try
+        {
+            var d = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Abrir uma imagem", Filter = "Imagens JPG e PNG|*.jpg;*.jpeg;*.png|Todos os arquivos|*.*",
+                DefaultDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+            };
+            if (d.ShowDialog(this) == true && AbrirImagem(d.FileName) is { } erro) MessageBox.Show(this, erro, "Escudeiro");
+        }
+        finally { escolhendo = false; }
+        Campo.Focus();
+    }
+
+    /// null = abriu; senão, o que dizer ao jogador. A imagem que já estava aberta fica.
+    public string? AbrirImagem(string arquivo)
+    {
+        var (nova, erro) = ImagemDoJogador.Ler(arquivo);
+        if (nova == null) return erro;
+        imagens[jogo.Nome] = nova;
+        MostrarGuardados();
+        if (AbaImagem.IsChecked == true) Mostrar(); else AbaImagem.IsChecked = true;
+        return null;
+    }
+
+    void MostrarImagem(ImagemDoJogador i)
+    {
+        var visao = new VisaoImagem(i);
+        if (modo != Modo.Fixado)
+        {
+            Topo(new TextBlock { Text = i.Nome, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto"), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = i.Nome }, AbaImagem,
+                Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? "Ampliar" : "Voltar ao tamanho normal", true, Ampliar),
+                Icone("\uE711", "Tirar a imagem", true, () => { imagens.Remove(jogo.Nome); AbaResposta.IsChecked = true; MostrarGuardados(); Campo.Focus(); }));
+            var menos = Icone("\uE71F", "Afastar (Ctrl e -)", true, () => visao.Aproximar(false));
+            var mais = Icone("\uE8A3", "Aproximar (Ctrl e +, ou a roda do mouse)", true, () => visao.Aproximar(true));
+            var tudo = Icone("\uE9A6", "Ver tudo (Ctrl e 0)", true, visao.VerTudo);
+            var lupa = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, -6, 0), Children = { menos, mais, tudo } };
+            DockPanel.SetDock(lupa, Dock.Right);
+            var enviar = new CheckBox { Content = "Enviar junto com a próxima pergunta", FontSize = 12.5, IsChecked = i.Enviar, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Desmarcado, só você vê esta imagem" };
+            enviar.Click += (_, _) => { i.Enviar = enviar.IsChecked == true; MostrarGuardados(); };
+            Conteudo.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { lupa, enviar } });
+            visao.Mudou += () => { menos.IsEnabled = tudo.IsEnabled = !visao.Inteira; mais.IsEnabled = !visao.NoMaximo; };
+        }
+        imagemAtual = visao;
+        AjustarImagem();
+        Conteudo.Children.Add(visao);
+    }
+
+    /// Aberta, a imagem usa o espaço da aba; fixada, a telinha encolhe até ela, então o limite é a janela.
+    void AjustarImagem()
+    {
+        if (imagemAtual is { } v) v.AlturaMaxima = modo == Modo.Fixado ? ActualHeight - 90 : Rolagem.ActualHeight - 90;
     }
 
     void AoMarcarPrint(object s, RoutedEventArgs e) { if (CaixaPrint != null) CaixaPrint.Opacity = ComPrint.IsChecked == true ? 1 : 0.35; }
@@ -722,6 +810,7 @@ public partial class Overlay : Window
 
     public void Ocultar()
     {
+        if (escolhendo) return; // a janela de escolher arquivo depende da telinha
         GuardarPosicao();
         MudarModo(Modo.Oculto);
         Nativo.SetForegroundWindow(jogo.Janela);
@@ -794,6 +883,7 @@ public partial class Overlay : Window
     public void Renomeado(string de, string para)
     {
         if (de != para && guardados.Remove(de, out var g)) DoJogo(para).AddRange(g.TakeLast(MaxGuardados - DoJogo(para).Count));
+        if (de != para && imagens.Remove(de, out var i)) imagens[para] = i;
         if (jogo.Nome != de && jogo.Nome != para) return;
         jogo = jogo with { Nome = para };
         NomeJogo.Text = para;
@@ -827,11 +917,14 @@ public partial class Overlay : Window
         {
             var atual = ComPrint.IsChecked == true ? jogo.Print : null;
             var juntos = DoJogo(jogo.Nome);
-            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)], idDaBuild: Atual(AbaBuild)?.Id, andamento: Andou(), idDoDesenho: Atual(AbaDesenho)?.Id);
+            var id = ponte.Perguntar(jogo.Nome, texto.Trim(), tipo, atual, PlantaNaTela()?.Id, Atual(AbaMapa)?.Id, [.. juntos.Where(g => g.Jpg != atual)], idDaBuild: Atual(AbaBuild)?.Id, andamento: Andou(), idDoDesenho: Atual(AbaDesenho)?.Id, imagem: ImagemDaqui is { Enviar: true } i ? i.ParaIA() : null);
             pendente = (jogo.Nome, id, DateTime.Now);
             usado = true;
             enviados = [.. juntos];
             juntos.Clear();
+            // A IA já viu: mandar de novo a cada pergunta só gastaria mais.
+            imagemEnviada = ImagemDaqui is { Enviar: true } foi ? foi : null;
+            if (imagemEnviada != null) { imagemEnviada.Enviar = false; if (AbaImagem.IsChecked == true) Mostrar(); }
             MostrarGuardados();
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
@@ -855,6 +948,7 @@ public partial class Overlay : Window
         // Quem cancela quer perguntar de outro jeito: os prints voltam.
         var volta = DoJogo(p.Jogo);
         volta.InsertRange(0, enviados.TakeLast(MaxGuardados - volta.Count));
+        if (imagemEnviada != null) { imagemEnviada.Enviar = true; if (AbaImagem.IsChecked == true) Mostrar(); }
         MostrarGuardados();
         Verificar();
     }
@@ -920,6 +1014,7 @@ public partial class Overlay : Window
     void AoTrocarAba(object s, RoutedEventArgs e) { recuo = andar = 0; esboco = null; Mostrar(); }
 
     List<Conversa> Versoes(RadioButton aba) =>
+        aba == AbaImagem ? [] : // é do jogador, não de uma resposta
         aba == AbaPassos ? historico.FindAll(c => c.Resposta.Passos is { Count: > 0 }) :
         aba == AbaBuild ? historico.FindAll(c => c.Resposta.Build is { Valida: true }) :
         aba == AbaPlanta ? historico.FindAll(c => c.Resposta.Planta is { Valida: true }) :
@@ -948,10 +1043,13 @@ public partial class Overlay : Window
         AbaMapa.Visibility = Ver(Versoes(AbaMapa).Count > 0);
         AbaDesenho.Visibility = Ver(Versoes(AbaDesenho).Count > 0);
         AbaTarefas.Visibility = Ver(tarefas.Count > 0);
+        AbaImagem.Visibility = Ver(ImagemDaqui != null);
+        imagemAtual = null;
         PainelParticipa.Visibility = Ver(AbaComentarios.IsChecked == true && modo != Modo.Fixado);
         ContarComentarios();
         if (AbaComentarios.IsChecked == true) { MostrarComentarios(); return; }
 
+        if (AbaImagem.IsChecked == true && ImagemDaqui is { } minha) { MostrarImagem(minha); return; }
         if (AbaTarefas.IsChecked == true) { foreach (var t in tarefas) Conteudo.Children.Add(LinhaTarefa(t, tarefas)); return; }
         var aba = AbaPassos.IsChecked == true ? AbaPassos : AbaBuild.IsChecked == true ? AbaBuild : AbaPlanta.IsChecked == true ? AbaPlanta : AbaMapa.IsChecked == true ? AbaMapa : AbaDesenho.IsChecked == true ? AbaDesenho : AbaResposta;
         if (Atual(aba) is not { } c) { Vazio("Escreva sua dúvida ou toque em uma sugestão. Sua IA vê a tela do jogo e responde aqui."); return; }
@@ -1352,7 +1450,7 @@ public partial class Overlay : Window
 
     public void Preparar(string aba, bool fixo, int? area = null)
     {
-        (aba switch { "passos" => AbaPassos, "tarefas" => AbaTarefas, "planta" => AbaPlanta, "build" => AbaBuild, "mapa" => AbaMapa, "desenho" => AbaDesenho, _ => AbaResposta }).IsChecked = true;
+        (aba switch { "passos" => AbaPassos, "tarefas" => AbaTarefas, "planta" => AbaPlanta, "build" => AbaBuild, "mapa" => AbaMapa, "desenho" => AbaDesenho, "imagem" => AbaImagem, _ => AbaResposta }).IsChecked = true;
         MudarModo(fixo ? Modo.Fixado : Modo.Aberto);
         Verificar();
         if (area != null && desenhoAtual != null) { desenhoAtual.Marcada = area; desenhoAtual.Apontada = area; }

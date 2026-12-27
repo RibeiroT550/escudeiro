@@ -45,6 +45,7 @@
           </Thumb>
           <CheckBox x:Name="ComPrint" DockPanel.Dock="Right" Content="Enviar print" IsChecked="True" FontSize="12.5" VerticalAlignment="Center" Checked="AoMarcarPrint" Unchecked="AoMarcarPrint"/>
           <Button x:Name="Guardar" DockPanel.Dock="Right" Style="{StaticResource BotaoIcone}" Content="&#xE710;" Margin="-6,0,4,0" VerticalAlignment="Center" AutomationProperties.Name="Guardar este print" Click="AoGuardar" ToolTipService.ShowOnDisabled="True"/>
+          <Button x:Name="BotaoImagem" DockPanel.Dock="Left" Style="{StaticResource BotaoIcone}" Content="&#xE8B9;" Margin="-8,0,6,0" VerticalAlignment="Center" ToolTip="Abrir uma imagem do seu PC, como um mapa ou guia" AutomationProperties.Name="Abrir imagem" Click="AoAbrirImagem"/>
           <Border x:Name="CaixaPrint" DockPanel.Dock="Right" BorderBrush="{StaticResource Linha}" BorderThickness="1" Margin="8,0,10,0" VerticalAlignment="Center" Background="{StaticResource Fundo}"
                   ToolTipService.InitialShowDelay="150" ToolTipService.ShowDuration="60000">
             <Image x:Name="Miniatura" MaxWidth="84" MaxHeight="48" AutomationProperties.Name="Print que será enviado"/>
@@ -91,6 +92,7 @@
           <RadioButton x:Name="AbaPlanta" Style="{StaticResource Aba}" GroupName="a" Content="Planta" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaMapa" Style="{StaticResource Aba}" GroupName="a" Content="Mapa" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaDesenho" Style="{StaticResource Aba}" GroupName="a" Content="Desenho" Checked="AoTrocarAba"/>
+          <RadioButton x:Name="AbaImagem" Style="{StaticResource Aba}" GroupName="a" Content="Imagem" Checked="AoTrocarAba"/>
           <RadioButton x:Name="AbaComentarios" Style="{StaticResource Aba}" GroupName="a" Content="Participativo" Checked="AoTrocarAba"/>
         </WrapPanel>
 

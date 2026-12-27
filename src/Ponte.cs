@@ -11,7 +11,7 @@ public record Pergunta(string Id, string Jogo, [property: JsonPropertyName("perg
     string? Print, string ResponderEm, string Tarefas, string Memoria, string? PlantaAtual = null, string? MapaAtual = null,
     List<PrintEnviado>? PrintsGuardados = null, string? Instrucoes = null,
     string? Estilo = null, List<string>? ComentariosAnteriores = null, PartidaDaPergunta? Partida = null, string? MemoriaDoJogo = null,
-    string? BuildAtual = null, List<string>? Andamento = null, string? DesenhoAtual = null, int? QuadrosAntes = null);
+    string? BuildAtual = null, List<string>? Andamento = null, string? DesenhoAtual = null, int? QuadrosAntes = null, string? ImagemDoJogador = null);
 
 public record PrintEnviado(string Arquivo, string Hora);
 /// Fica só na memória até a pergunta sair.
@@ -401,7 +401,7 @@ public partial class Ponte
 
     string Do(string jogo, params string[] resto) => Path.Combine([Raiz, NomeDePasta(jogo), .. resto]);
 
-    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? idDaBuild = null, List<string>? andamento = null, string? idDoDesenho = null, int quadros = 0)
+    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? idDaBuild = null, List<string>? andamento = null, string? idDoDesenho = null, int quadros = 0, byte[]? imagem = null)
     {
         var id = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + (tipo == "participativo" ? Comentario : "");
         var g = NomeDePasta(jogo);
@@ -409,15 +409,16 @@ public partial class Ponte
         bool nova = PerguntasEm(Do(jogo)).Length == 0;
         Directory.CreateDirectory(Do(jogo, "respostas"));
         guardados ??= [];
-        if (jpg != null || guardados.Count > 0) Directory.CreateDirectory(Do(jogo, "prints"));
+        if (jpg != null || imagem != null || guardados.Count > 0) Directory.CreateDirectory(Do(jogo, "prints"));
         if (jpg != null) File.WriteAllBytes(Do(jogo, "prints", id + ".jpg"), jpg);
+        if (imagem != null) File.WriteAllBytes(Do(jogo, "prints", id + "-imagem.jpg"), imagem);
         for (int i = 0; i < guardados.Count; i++) File.WriteAllBytes(Do(jogo, "prints", $"{id}-{i + 1}.jpg"), guardados[i].Jpg);
         Gravar(Do(jogo, "perguntas", id + ".json"), JsonSerializer.Serialize(new Pergunta(id, jogo, texto, tipo,
             jpg == null ? null : $"{g}/prints/{id}.jpg", $"{g}/respostas/{id}.json",
             $"{g}/tarefas.json", $"{g}/memoria.md", idDaPlanta == null ? null : $"{g}/respostas/{idDaPlanta}.json",
             idDoMapa == null ? null : $"{g}/respostas/{idDoMapa}.json",
             guardados.Count == 0 ? null : [.. guardados.Select((x, i) => new PrintEnviado($"{g}/prints/{id}-{i + 1}.jpg", x.Quando.ToString("HH:mm:ss")))], Versao, estilo, comentarios, new PartidaDaPergunta(partida.Id, partida.Nome, nova), $"{g}/jogo.md",
-            idDaBuild == null ? null : $"{g}/respostas/{idDaBuild}.json", andamento is { Count: > 0 } ? andamento : null, idDoDesenho == null ? null : $"{g}/respostas/{idDoDesenho}.json", quadros == 0 ? null : quadros), Json));
+            idDaBuild == null ? null : $"{g}/respostas/{idDaBuild}.json", andamento is { Count: > 0 } ? andamento : null, idDoDesenho == null ? null : $"{g}/respostas/{idDoDesenho}.json", quadros == 0 ? null : quadros, imagem == null ? null : $"{g}/prints/{id}-imagem.jpg"), Json));
         return id;
     }
 

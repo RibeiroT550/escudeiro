@@ -178,3 +178,11 @@ Veio de uma revisão das 23 telas e de uma partida real de Space Haven.
 - **Aviso sobre o jogo** sem traço solto no meio da frase, e **nome do cômodo** que não tapa o móvel na planta.
 - **Exemplo das instruções corrigido:** a prisão ganhou porta e o mapa tem três referências que batem. A IA copia o exemplo.
 - **Conversa nova por jogo:** virou dica em "Saiba mais". Com dois jogos na mesma conversa, a releitura passou de 108 mil para 232 mil tokens.
+
+## Versão 0.21 (2026-12-27): abrir uma imagem do PC
+
+- **O jogador baixa e escolhe; o app não busca nada na internet.** Vídeo e imagem da internet dentro da telinha foram avaliados e deixados de fora: exigiriam um navegador embutido ou acesso à internet.
+- **Escolhe no app, não pedindo à IA:** abre na hora, sem gasto, sem IA conectada e sem dar a ela acesso a outras pastas.
+- **Só JPG e PNG, conferidos pelo conteúdo,** até 30 MB e 100 milhões de pontos. WebP fica de fora porque depende de um componente que nem todo Windows tem.
+- **Para a IA, só se marcar,** e vale para uma pergunta. Vai uma cópia redesenhada, sem os dados escondidos do arquivo, em `imagem_do_jogador`.
+- **Uma imagem por jogo, só na memória:** fechar o Escudeiro a esquece; o arquivo continua onde estava.
