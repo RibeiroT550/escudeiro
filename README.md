@@ -37,6 +37,10 @@ Também mostra passo a passo, lista de tarefas, tabelas e código.
 3. Abra sua IA nessa pasta e cole o prompt (botão "Copiar prompt"). É um texto curto, que manda a IA ler as instruções completas em `PROMPT.md`, na mesma pasta.
 4. No jogo, aperte o atalho mostrado na janela. Ao fechá-la, o Escudeiro continua ligado, no ícone perto do relógio.
 
+**Qual modelo usar?** Um rápido já basta, como o Claude Sonnet: responde antes e gasta menos do seu plano. No Claude Code, digite `/model sonnet`. Para gastar o mínimo, tente o Haiku nos comentários; deixe o Opus para plantas 3D e builds difíceis.
+
+Os avisos sobre o jogo têm tamanho, tempo e transparência do fundo ajustáveis, na aba **Avisos** das configurações.
+
 Para mostrar vários momentos numa pergunta só, aperte o mesmo atalho com Shift durante o jogo: ele guarda o print sem abrir a telinha, avisa na tela e mantém os 5 últimos. Dá para trocar essa combinação nas configurações. O botão + ao lado do print faz o mesmo.
 
 ### Partidas
@@ -45,7 +49,7 @@ Começou o jogo de novo? Clique no nome da partida, abaixo do nome do jogo, esco
 
 ### Modo Participativo
 
-No botão de balão da telinha fica a aba do Participativo. Nela você pode ligar comentários automáticos naquele jogo: a cada 2 a 60 minutos de partida, a IA vê os últimos 30 segundos, em quadros juntos numa imagem só, e solta uma análise, uma dica ou uma piada. Marque os estilos que quiser, e eles se revezam. Os comentários aparecem sobre o jogo e ficam guardados na aba, com o nome que você der ao seu escudeiro nas configurações. A aba mostra quanto falta para o próximo, e **Comentar agora** pede um na hora. Vem desligado, vale por jogo, não funciona em navegadores e só tira print com o jogo na frente. O print é apagado depois do comentário. Cada comentário gasta da sua IA.
+No botão de balão da telinha fica a aba do Participativo. Nela você pode ligar comentários automáticos naquele jogo: a cada 2 a 60 minutos de partida, a IA vê os momentos em que mais coisa mudou desde o último comentário, juntos numa imagem só, e solta uma análise, uma dica ou uma piada. Marque os estilos que quiser, e eles se revezam. Os comentários aparecem sobre o jogo, de preferência quando a ação baixa, e ficam guardados na aba, com o nome que você der ao seu escudeiro nas configurações. A aba mostra quanto falta para o próximo, e **Comentar agora** pede um na hora. Vem desligado, vale por jogo, não funciona em navegadores e só tira print com o jogo na frente. O print é apagado depois do comentário. Cada comentário gasta da sua IA.
 
 Dica opcional: quem tem uma placa de vídeo forte pode tentar uma IA rodando no próprio PC, para não gastar do plano. Ela precisa ler e gravar arquivos na pasta e enxergar imagens. Ainda não testamos esse caminho.
 
@@ -82,7 +86,7 @@ gh attestation verify .\Escudeiro.exe --repo RibeiroT550/escudeiro
 - O Escudeiro não envia nada para a internet, a menos que você peça: os botões da ajuda abrem o GitHub no navegador, só com a versão do app e a do Windows preenchidas.
 - Perguntas, prints e respostas ficam na pasta que você escolheu. **A IA que você usa recebe os prints que você enviar**, e vale a política de privacidade dela.
 - O atalho captura a janela que estiver na frente, e o print é renovado quando você volta para a telinha ou faz outra pergunta. Os guardados ficam só na memória até você perguntar. Confira a miniatura antes de perguntar e desmarque "Enviar print" se não quiser mandar.
-- O modo Participativo, se você ligar, olha sozinho os 30 segundos antes de cada comentário daquele jogo e envia uma imagem com esses momentos para a sua IA. Os quadros ficam só na memória, e a imagem é apagada depois do comentário. Evite em jogos com chat aberto ou dados pessoais na tela.
+- O modo Participativo, se você ligar, olha a tela daquele jogo de tempos em tempos (a cada 5 a 30 segundos) e envia para a sua IA uma imagem com alguns desses momentos. Os quadros ficam só na memória, e a imagem é apagada depois do comentário. Evite em jogos com chat aberto ou dados pessoais na tela.
 - **Limpeza automática:** vão para a Lixeira os prints com mais de 30 dias e, se passarem de 500 MB no total, os mais antigos. Já vem ligada, e dá para desligar em "Meus jogos". Respostas, plantas e tarefas ficam.
 
 ## Segurança

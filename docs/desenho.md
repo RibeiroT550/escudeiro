@@ -145,3 +145,13 @@ fixar na tela, escolha da pasta, prompt testado com o Claude Code.
 - **Cena parada não se repete.** Se nada mudou, vai só um print, como antes.
 - **"Comentar agora"** usa os quadros que houver; em geral, vai só a tela do momento.
 - **Limpeza automática, ligada de fábrica:** 30 dias ou 500 MB, o que vier primeiro, para a Lixeira. Troca a opção antiga, que vinha desligada: quem a tinha recusado passa a ter a limpeza ligada e precisa desligar de novo. Imagens de comentário que sobraram de um fechamento são apagadas.
+
+## Versão 0.18 (2026-12-26): melhores momentos e avisos legíveis
+
+Veio do teste num jogo de muita ação: a IA levou de 13 a 15 segundos, o aviso sumia antes de ser lido, e os 30 segundos finais eram só 5% de um intervalo de 10 minutos.
+
+- **Melhores momentos:** o intervalo inteiro é dividido em seis pedaços, e de cada um fica o quadro em que mais coisa mudou. Dividir garante começo, meio e fim; só escolher os maiores daria seis quadros da mesma explosão. A imagem tem o mesmo tamanho, então o custo é igual.
+- **Uma olhada a cada 5 a 30 segundos,** conforme o intervalo, já reduzida.
+- **Mostrar na calmaria:** quem espera é a resposta pronta, não o pedido, por no máximo 20 segundos. Calmaria é a tela mudar menos que o normal daquele jogo. É aproximação: câmera girando também conta como ação.
+- **Comentário de até 100 letras** e sem ordem urgente, que sempre chegaria tarde.
+- **Avisos:** tamanho, tempo e fundo. O padrão passou para grande, 20 segundos e fundo 30% transparente.

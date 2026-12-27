@@ -508,7 +508,7 @@ public partial class Overlay : Window
         }
         MostrarCusto();
         void MostrarCusto() => CustoParticipa.Text = (cfg.ParticipaEstilos.Count > 1 ? "Os estilos marcados se revezam. " : "")
-            + $"Até {60.0 / min:0.#} por hora de jogo. Cada um envia uma imagem com os últimos 30 segundos de {jogo.Nome} e gasta um pouco da sua IA.";
+            + $"Até {60.0 / min:0.#} por hora de jogo. Cada um envia uma imagem com os momentos mais movimentados de {jogo.Nome} e gasta um pouco da sua IA.";
     }
 
     /// Entra no histórico sem tirar o jogador da aba em que ele estava.
@@ -524,6 +524,8 @@ public partial class Overlay : Window
     public bool Aberta => modo == Modo.Aberto;
 
     public byte[]? FotografarJogo(IntPtr h) => SemTelinha(() => Fotografar(h));
+
+    public byte[]? FotografarQuadro(IntPtr h) => SemTelinha(() => Nativo.FotografarPequeno(h));
 
     /// A telinha pode estar na frente: some do print, não da tela.
     T SemTelinha<T>(Func<T> f)

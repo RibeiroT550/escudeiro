@@ -9,6 +9,7 @@
     <StackPanel x:Name="Abas" Orientation="Horizontal">
       <RadioButton x:Name="AbaConexao" Style="{StaticResource Aba}" FontSize="14" GroupName="x" Content="Conectar a IA" IsChecked="True" Checked="AoTrocarAba"/>
       <RadioButton x:Name="AbaJogos" Style="{StaticResource Aba}" FontSize="14" GroupName="x" Content="Meus jogos" Checked="AoTrocarAba"/>
+      <RadioButton x:Name="AbaAvisos" Style="{StaticResource Aba}" FontSize="14" GroupName="x" Content="Avisos" Checked="AoTrocarAba"/>
     </StackPanel>
     </DockPanel>
 
@@ -44,6 +45,8 @@
         <TextBlock Margin="0,0,0,10" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
                    Text="Funciona com IAs que leem, gravam e rodam comandos na pasta, como o Claude Code e o Antigravity. O app do Gemini não funciona. O prompt é curto: ele manda a IA ler as instruções em PROMPT.md, na pasta. Deixe a conversa aberta enquanto joga."/>
         <TextBlock Margin="0,0,0,10" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                   Text="Um modelo rápido já basta, como o Sonnet: responde antes e gasta menos do seu plano. No Claude Code, digite /model sonnet. Deixe o mais forte para plantas 3D e builds difíceis."/>
+        <TextBlock Margin="0,0,0,10" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
                    Text="Os prints ficam no seu PC, mas a IA que você escolher recebe os que você enviar. Não use o modo que aprova tudo sozinho: um texto no jogo ou num site pode tentar dar ordens a ela."/>
         <StackPanel Orientation="Horizontal">
           <Button x:Name="Copiar" Style="{StaticResource Principal}" Content="Copiar prompt" Padding="16,8" Click="AoCopiar"/>
@@ -76,6 +79,24 @@
           </StackPanel>
         </DockPanel>
       </StackPanel>
+    </StackPanel>
+
+    <StackPanel x:Name="PainelAvisos" Visibility="Collapsed">
+      <TextBlock FontSize="14" Foreground="{StaticResource Texto2}" LineHeight="21" Text="Os avisos aparecem sobre o jogo quando chega uma resposta ou um comentário."/>
+      <TextBlock Text="Tamanho" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,20,0,8"/>
+      <StackPanel x:Name="Tamanhos" Orientation="Horizontal"/>
+      <TextBlock Text="Tempo na tela" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,20,0,8"/>
+      <DockPanel>
+        <TextBlock x:Name="TextoTempo" DockPanel.Dock="Right" Width="110" FontSize="13.5" Foreground="{StaticResource Texto}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+        <Slider x:Name="Tempo" Minimum="8" Maximum="45" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Tempo do aviso na tela" ValueChanged="AoMudarAviso"/>
+      </DockPanel>
+      <TextBlock Text="Transparência do fundo" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,20,0,8"/>
+      <DockPanel>
+        <TextBlock x:Name="TextoFundo" DockPanel.Dock="Right" Width="110" FontSize="13.5" Foreground="{StaticResource Texto}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+        <Slider x:Name="Fundo" Minimum="0" Maximum="80" SmallChange="5" LargeChange="10" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="Transparência do fundo do aviso" ValueChanged="AoMudarAviso"/>
+      </DockPanel>
+      <TextBlock Margin="0,6,0,0" FontSize="13" Foreground="{StaticResource Texto2}" Text="Só o fundo fica transparente. A letra continua firme."/>
+      <Button Content="Ver um exemplo" HorizontalAlignment="Left" Padding="16,8" Margin="0,22,0,0" Click="AoExemplo"/>
     </StackPanel>
 
     <StackPanel x:Name="PainelJogos" Visibility="Collapsed">

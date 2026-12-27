@@ -5,3 +5,4 @@
 - Ko-fi, para apoio de outros países.
 - Assinatura do executável pela SignPath Foundation, depois das primeiras versões públicas (condições: signpath.org/terms).
 - Atualização automática (Velopack) e winget: avaliar. A atualização automática faria o app acessar a internet.
+- Voz (adiado a pedido em 2026-12-26): ler o comentário em voz alta com as vozes do Windows (Maria e Daniel, sem internet) e botão de microfone que abre o ditado do Windows (Win+H, precisa de internet).

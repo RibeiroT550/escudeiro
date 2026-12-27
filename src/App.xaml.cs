@@ -59,13 +59,13 @@ public partial class App : Application
             return IntPtr.Zero;
         });
         CriarBandeja();
-        participativo = new Participativo(cfg, () => ponte) { Fotografar = h => overlay?.FotografarJogo(h) };
+        participativo = new Participativo(cfg, () => ponte) { Fotografar = h => overlay?.FotografarJogo(h), Quadro = h => overlay?.FotografarQuadro(h) };
         participativo.Comentou += (jogo, id, r, noJogo) =>
         {
             overlay?.Comentario(jogo, id, r);
             if (!noJogo || overlay?.VendoComentarios != false) return; // já apareceu na aba
             aviso?.Close();
-            Mostrar(CriarAviso(jogo, r.Texto, Nativo.NomeAtalho(cfg.Atalho), overlay.NomeDoComentarista, overlay.Aberta), 14);
+            Mostrar(CriarAviso(jogo, r.Texto, Nativo.NomeAtalho(cfg.Atalho), overlay.NomeDoComentarista, overlay.Aberta, cfg), cfg.AvisoSegundos);
         };
         var ritmo = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         ritmo.Tick += (_, _) => participativo.Passo(5, overlay?.Esperando == true);
@@ -221,7 +221,7 @@ public partial class App : Application
     {
         if (ajustes == null)
         {
-            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte);
+            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso("seu jogo", "Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado.", Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "Escudeiro" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); } };
             ajustes.Closed += (_, _) => ajustes = null;
             ajustes.Show();
         }
@@ -258,7 +258,7 @@ public partial class App : Application
     void Avisar(string jogo, string texto)
     {
         aviso?.Close();
-        Mostrar(CriarAviso(jogo, texto, Nativo.NomeAtalho(cfg.Atalho)), 12);
+        Mostrar(CriarAviso(jogo, texto, Nativo.NomeAtalho(cfg.Atalho), cfg: cfg), cfg.AvisoSegundos);
     }
 
     void Mostrar(Window w, double segundos)
@@ -269,40 +269,46 @@ public partial class App : Application
         Nativo.ForaDaCaptura(h, true); // não pode sair no próximo print
         w.Show();
         var (t, escala) = Nativo.Monitor(Nativo.GetForegroundWindow());
-        int l = (int)(400 * escala), m = (int)(24 * escala), x = t.R - l - m;
+        int l = (int)(w.Width * escala), m = (int)(24 * escala), x = t.R - l - m;
         // Com a telinha à vista, o aviso fica ao lado dela, não por cima.
         if (overlay?.IsVisible == true && Nativo.GetWindowRect(new WindowInteropHelper(overlay).Handle, out var o) && x < o.R && x + l > o.L && o.T < t.T + 8 * m)
             x = o.L - l - m >= t.L ? o.L - l - m : o.R + l + m <= t.R ? o.R + m : t.L + m;
         Nativo.SetWindowPos(h, Nativo.NoTopo, x, t.T + (int)(24 * escala), 0, 0, 0x0011);
-        var fim = new DispatcherTimer { Interval = TimeSpan.FromSeconds(segundos) };
+        var fim = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Clamp(segundos, 2, 60)) };
         fim.Tick += (_, _) => { fim.Stop(); w.Close(); };
         w.Closed += (_, _) => { fim.Stop(); if (aviso == w) aviso = null; };
         fim.Start();
     }
 
-    public static Window CriarAviso(string jogo, string texto, string atalho, string? comentarista = null, bool aberta = false)
+    public static Window CriarAviso(string jogo, string texto, string atalho, string? comentarista = null, bool aberta = false, Config? cfg = null)
     {
+        cfg ??= new Config();
+        var (largura, letra) = Math.Clamp(cfg.AvisoTamanho, 0, 2) switch { 0 => (400, 14.0), 1 => (520, 19.0), _ => (680, 26.0) };
         Brush C(string n) => (Brush)Current.FindResource(n);
         texto = texto.Replace("**", "").Replace("\n", " ");
         if (texto.Length > 220) texto = texto[..220].TrimEnd() + "...";
         var p = new StackPanel();
-        p.Children.Add(new TextBlock { Text = comentarista != null ? $"{comentarista} em {jogo}" : $"Resposta sobre {jogo}", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
-        p.Children.Add(new TextBlock { Text = texto, FontSize = 14, LineHeight = 20, Foreground = C("Texto"), Margin = new Thickness(0, 5, 0, 8) });
+        p.Children.Add(new TextBlock { Text = comentarista != null ? $"{comentarista} em {jogo}" : $"Resposta sobre {jogo}", FontSize = Math.Max(13, letra * 0.72), FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
+        p.Children.Add(new TextBlock { Text = texto, FontSize = letra, LineHeight = Math.Round(letra * 1.42), FontWeight = letra > 14 ? FontWeights.Medium : FontWeights.Normal, Foreground = C("Texto"), Margin = new Thickness(0, 5, 0, 8) });
         p.Children.Add(new TextBlock { Text = aberta ? $"Fica guardado na aba {comentarista}" : comentarista != null ? $"{atalho} para ver na aba e responder" : $"{atalho} para ver tudo", FontSize = 12.5, Foreground = C("Texto2") });
-        return Cartao(p);
+        return Cartao(p, largura, cfg.AvisoFundo);
     }
 
     public static Window CriarAvisoCurto(string texto) =>
         Cartao(new TextBlock { Text = texto, FontSize = 14, LineHeight = 20, Foreground = (Brush)Current.FindResource("Texto") });
 
-    static Window Cartao(UIElement p)
+    static Window Cartao(UIElement p, double largura = 400, double opaco = 1)
     {
         Brush C(string n) => (Brush)Current.FindResource(n);
+        var fundo = C("Fundo").Clone();
+        fundo.Opacity = Math.Clamp(opaco, 0.2, 1);
+        // Com o jogo aparecendo atrás, a sombra segura a leitura até em cena clara.
+        if (opaco < 1) p.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 5, ShadowDepth = 0, Opacity = 1 };
         return new Window
         {
             Title = "Escudeiro: aviso", WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true,
-            ShowInTaskbar = false, ShowActivated = false, Width = 400, SizeToContent = SizeToContent.Height, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"),
-            Content = new Border { Background = C("Fundo"), BorderBrush = C("Linha"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 13, 16, 13), Child = p }
+            ShowInTaskbar = false, ShowActivated = false, Width = largura, SizeToContent = SizeToContent.Height, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"),
+            Content = new Border { Background = fundo, BorderBrush = C("Linha"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 13, 16, 13), Child = p }
         };
     }
 
@@ -360,6 +366,8 @@ static class Amostras
         Foto(a.Raiz, Path.Combine(saida, "ajustes.png"));
         a.AbrirJogos();
         Foto(a.Raiz, Path.Combine(saida, "jogos.png"));
+        a.AbrirAvisos();
+        Foto(a.Raiz, Path.Combine(saida, "avisos.png"));
         a.Close();
         var n = new Ajustes(new Config(), _ => null, _ => true, _ => true, (_, _) => null, () => null) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false };
         n.Show();

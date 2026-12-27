@@ -19,6 +19,11 @@ public class Config
     public List<string> ParticipaEstilos { get; set; } = ["analise", "dica", "humor"];
     /// Até a 0.11 era um só.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ParticipaEstilo { get; set; }
+    /// Avisos sobre o jogo: 0 normal, 1 grande, 2 enorme.
+    public int AvisoTamanho { get; set; } = 1;
+    public int AvisoSegundos { get; set; } = 20;
+    /// Quanto do fundo aparece. A letra fica sempre firme.
+    public double AvisoFundo { get; set; } = 0.7;
     /// Como o jogador chama a IA. Vazio = sem nome.
     public string NomeEscudeiro { get; set; } = "";
     /// Jogos em que o aviso de tela cheia exclusiva já foi dispensado.

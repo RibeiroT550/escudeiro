@@ -7,7 +7,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.17.0</Version>
+    <Version>0.18.0</Version>
     <Authors>Thiago Augusto Ribeiro</Authors>
     <Product>Escudeiro</Product>
     <Copyright>Copyright (C) 2026 Thiago Augusto Ribeiro</Copyright>

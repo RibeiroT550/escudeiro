@@ -429,16 +429,17 @@ public class PonteTestes : IDisposable
         frente = "Jogo X";
         Jogar(4);
         Assert.Contains("1:00", m.Situacao("Jogo X"));
+        int vistas = fotos;
         frente = "Escudeiro"; // mexendo na telinha
         Jogar(10);
-        Assert.Equal(0, fotos);
+        Assert.Equal(vistas, fotos);
         frente = "Jogo X"; // de volta ao jogo, com a telinha aberta ou não
         Jogar(1);
         Assert.Contains("já vem", m.Situacao("Jogo X"));
-        Assert.Equal((7, 1), (fotos, Perguntas().Length)); // seis quadros antes e o de agora
+        Assert.Single(Perguntas());
         var q = JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Perguntas()[0]), Ponte.Json)!;
         Assert.Equal(("participativo", "humor"), (q.Tipo, q.Estilo));
-        Assert.Null(q.QuadrosAntes); // nada mudou nos 30 segundos: vai só um print
+        Assert.Null(q.QuadrosAntes); // nada mudou: vai só um print
         Assert.True(File.Exists(Path.Combine(dir, q.Print!)));
 
         Responder("Que muro torto!");
@@ -447,7 +448,7 @@ public class PonteTestes : IDisposable
         Assert.Equal(0, Assert.Single(ponte.Jogos()).Perguntas); // nem conta como pergunta do jogador
 
         Jogar(5);
-        Assert.Equal((14, 1), (fotos, Perguntas().Length)); // tela igual: jogo pausado
+        Assert.Single(Perguntas()); // tela igual: jogo pausado
         Assert.Contains("não mudou", m.Situacao("Jogo X"));
         tela = Cena(System.Drawing.Color.Red);
         Jogar(5, perguntou: true);
@@ -1063,34 +1064,80 @@ public class PonteTestes : IDisposable
         Assert.True(cima.R > 200 && cima.B < 60 && baixo.B > 200 && baixo.R < 60);
     }
 
-    [Fact]
-    public void Participativo_manda_o_que_mudou_nos_ultimos_30_segundos()
+    [Theory]
+    [InlineData(2), InlineData(10), InlineData(60)]
+    public void Participativo_escolhe_os_momentos_da_partida_inteira(int minutos)
     {
-        var cfg = new Config { ParticipaMinutos = 5, ParticipaEm = ["Jogo X"] };
+        var cfg = new Config { ParticipaMinutos = minutos, ParticipaEm = ["Jogo X"] };
         var agora = DateTime.Now;
-        int fotos = 0, cena = 0;
+        int olhadas = 0, tom = 0, passo = 0;
+        double movimento = 0;
         string frente = "Jogo X";
+        var ditos = new List<DateTime>();
         var m = new Participativo(cfg, () => p) { NaFrente = () => new Jogo(frente, IntPtr.Zero, null), Agora = () => agora,
-            Fotografar = _ => { fotos++; return Liso(640, 360, System.Drawing.Color.FromArgb(cena * 30, 40, 40)); } };
-        void Passar(int seg) { for (int i = 0; i < seg; i += 5) { File.WriteAllText(Path.Combine(dir, ".escudeiro", "ia.txt"), "ouvindo"); agora = agora.AddSeconds(5); m.Passo(5, false); } }
+            Fotografar = _ => Liso(64, 36, System.Drawing.Color.FromArgb(tom, tom, tom)),
+            Quadro = _ => { olhadas++; return Liso(64, 36, System.Drawing.Color.FromArgb(tom, tom, tom)); } };
+        m.Comentou += (_, _, _, _) => ditos.Add(agora);
+        void Passar(int seg) { for (int i = 0; i < seg; i += 5) { File.WriteAllText(Path.Combine(dir, ".escudeiro", "ia.txt"), "ouvindo"); agora = agora.AddSeconds(5); if (movimento > 0) { passo++; tom = passo % 2 * (int)movimento + passo * 7 % 97; } m.Passo(5, false); } }
         Pergunta Ultima() => JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Directory.GetFiles(Path.Combine(dir, "Jogo X", "perguntas")).Max()!), Ponte.Json)!;
-        Passar(265);
-        Assert.Equal(0, fotos); // quatro minutos e meio sem tocar no jogo
-        for (int i = 0; i < 7; i++) { if (i is 2 or 4) cena++; Passar(5); }
-        var q = Ultima();
-        Assert.Equal(3, q.QuadrosAntes); // três cenas diferentes em seis quadros
+        void Responder() => File.WriteAllText(Path.Combine(dir, Ultima().ResponderEm), """{"texto":"Boa!"}""");
+
+        movimento = 120; // ação sem parar
+        Passar(minutos * 60);
+        Assert.Equal(6, Ultima().QuadrosAntes); // um de cada pedaço, do começo ao fim
+        Assert.InRange(olhadas, 20, minutos * 60 / 5);
+        if (minutos >= 10) Assert.True(olhadas <= minutos * 60 / 20); // não fica capturando à toa
         Assert.Single(Directory.GetFiles(Path.Combine(dir, "Jogo X", "prints"))); // tudo numa imagem
-        File.WriteAllText(Path.Combine(dir, q.ResponderEm), """{"texto":"Boa!"}""");
+
+        // A resposta chega no meio da ação: espera baixar.
+        Passar(15);
+        Responder();
         Passar(5);
+        Assert.Empty(ditos);
+        Assert.Contains("quando a ação baixar", m.Situacao("Jogo X"));
+        Assert.Contains("a caminho", m.Comentar(new Jogo("Jogo X", IntPtr.Zero, null)));
+        movimento = 0;
+        Passar(5);
+        Assert.Single(ditos);
         Assert.Empty(Directory.GetFiles(Path.Combine(dir, "Jogo X", "prints")));
 
-        // Quadro velho não entra: saiu do jogo no meio e voltou bem depois.
-        Passar(280);
-        frente = "Banco";
-        Passar(120);
-        frente = "Jogo X";
-        cena += 2;
-        Passar(20);
-        Assert.Null(Ultima().QuadrosAntes);
+        // Ação que não acaba: no máximo 20 segundos.
+        movimento = 120;
+        Passar(minutos * 60);
+        Passar(15);
+        Responder();
+        Passar(5);
+        var chegou = agora;
+        Passar(30);
+        Assert.Equal(2, ditos.Count);
+        Assert.InRange((ditos[1] - chegou).TotalSeconds, 5, 20);
+
+        // Pediu na hora: mostra na hora, com o que já viu.
+        Passar(30);
+        Assert.Null(m.Comentar(new Jogo("Jogo X", IntPtr.Zero, null)));
+        Assert.True(Ultima().QuadrosAntes >= 1);
+        Responder();
+        Passar(5);
+        Assert.Equal(3, ditos.Count);
     }
+
+    [Fact]
+    public void Participativo_esquece_o_que_viu_antes_de_sair_do_jogo()
+    {
+        var cfg = new Config { ParticipaMinutos = 2, ParticipaEm = ["Jogo X"] };
+        var agora = DateTime.Now;
+        int tom = 0;
+        var m = new Participativo(cfg, () => p) { NaFrente = () => new Jogo("Jogo X", IntPtr.Zero, null), Agora = () => agora, Fotografar = _ => Liso(64, 36, System.Drawing.Color.FromArgb(tom, tom, tom)) };
+        File.WriteAllText(Path.Combine(dir, ".escudeiro", "ia.txt"), "ouvindo");
+        void Passar(int seg) { for (int i = 0; i < seg; i += 5) { agora = agora.AddSeconds(5); tom = tom == 0 ? 90 : 0; m.Passo(5, false); } }
+        Passar(100);
+        agora = agora.AddHours(1);
+        Passar(20);
+        var q = JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Directory.GetFiles(Path.Combine(dir, "Jogo X", "perguntas")).Single()), Ponte.Json)!;
+        Assert.Equal(1, q.QuadrosAntes);
+    }
+
+    [Theory]
+    [InlineData(0, "1 s antes"), InlineData(45, "45 s antes"), InlineData(120, "2 min antes"), InlineData(100, "1 min 40 s antes")]
+    public void Tempo_escrito_no_quadro(double s, string texto) => Assert.Equal(texto, Tira.Ha(s));
 }

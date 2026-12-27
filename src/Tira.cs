@@ -11,6 +11,9 @@ public static class Tira
     /// Lado maior. Acima disso muitas IAs reduzem a imagem, e o texto do jogo se perde.
     public const int Lado = 1568;
     const int Colunas = 3, Vao = 6;
+    public const int LadoDoQuadro = (Lado - 2 * Vao) / Colunas;
+
+    public static string Ha(double s) { int n = Math.Max(1, (int)Math.Round(s)); return n < 60 ? $"{n} s antes" : n % 60 == 0 ? $"{n / 60} min antes" : $"{n / 60} min {n % 60} s antes"; }
 
     static Bitmap Abrir(byte[] jpg)
     {
@@ -31,7 +34,7 @@ public static class Tira
     public static byte[] Reduzir(byte[] jpg)
     {
         using var b = Abrir(jpg);
-        int l = Math.Min(b.Width, (Lado - 2 * Vao) / Colunas);
+        int l = Math.Min(b.Width, LadoDoQuadro);
         using var p = new Bitmap(l, Math.Max(1, b.Height * l / b.Width), PixelFormat.Format24bppRgb);
         using (var g = Graphics.FromImage(p)) Desenhar(g, b, new(0, 0, p.Width, p.Height));
         return Nativo.Jpeg(p);
@@ -63,7 +66,7 @@ public static class Tira
             using var b = Abrir(antes[i].Jpg);
             int x = i % Colunas * (ql + Vao), y = i / Colunas * (qa + Vao);
             Desenhar(g, b, new(x, y, ql, qa));
-            Nome($"{i + 1}: {Math.Max(1, Math.Round((hora - antes[i].Quando).TotalSeconds)):0} s antes", x, y);
+            Nome($"{i + 1}: {Ha((hora - antes[i].Quando).TotalSeconds)}", x, y);
         }
         int topo = linhas * (qa + Vao);
         Desenhar(g, grande, new(0, topo, l, t.Height - topo));

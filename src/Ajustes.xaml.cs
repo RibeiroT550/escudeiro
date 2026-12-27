@@ -32,12 +32,52 @@ public partial class Ajustes : Window
         using var k = Registry.CurrentUser.OpenSubKey(Chave);
         Iniciar.IsChecked = k?.GetValue("Escudeiro") != null;
         Limpeza.IsChecked = cfg.LimpezaAutomatica;
+        for (int i = 0; i < 3; i++)
+        {
+            int t = i;
+            var b = new Button { Content = new[] { "Normal", "Grande", "Enorme" }[i], Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 0, 8, 0) };
+            b.Click += (_, _) => { cfg.AvisoTamanho = t; cfg.Salvar(); MostrarAvisos(); };
+            Tamanhos.Children.Add(b);
+        }
+        var (tempo, fundo) = (cfg.AvisoSegundos, cfg.AvisoFundo); // mexer num controle grava os dois
+        carregando = true;
+        Tempo.Value = tempo;
+        Fundo.Value = Math.Round((1 - fundo) * 100);
+        carregando = false;
+        MostrarAvisos();
         Atualizar();
         var ritmo = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         ritmo.Tick += (_, _) => MostrarSituacao();
         ritmo.Start();
         Closed += (_, _) => ritmo.Stop();
     }
+
+    bool carregando;
+    public Action? MostrarExemplo { get; init; }
+
+    void MostrarAvisos()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            var b = (Button)Tamanhos.Children[i];
+            bool este = i == Math.Clamp(cfg.AvisoTamanho, 0, 2);
+            b.Style = (Style)FindResource(este ? "Principal" : typeof(Button));
+            System.Windows.Automation.AutomationProperties.SetItemStatus(b, este ? "Escolhido" : "");
+        }
+        TextoTempo.Text = $"{Tempo.Value:0} segundos";
+        TextoFundo.Text = $"{Fundo.Value:0}%";
+    }
+
+    void AoMudarAviso(object s, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (carregando || !IsInitialized || cfg == null) return;
+        cfg.AvisoSegundos = (int)Tempo.Value;
+        cfg.AvisoFundo = 1 - Fundo.Value / 100;
+        cfg.Salvar();
+        MostrarAvisos();
+    }
+
+    void AoExemplo(object s, RoutedEventArgs e) => MostrarExemplo?.Invoke();
 
     void MostrarSituacao()
     {
@@ -60,7 +100,7 @@ public partial class Ajustes : Window
         bool pronta = cfg.Pasta != null;
         CampoPasta.Text = cfg.Pasta ?? Ponte.PastaPadrao;
         Usar.Visibility = pronta ? Visibility.Collapsed : Visibility.Visible;
-        Abrir.Visibility = AbaJogos.Visibility = pronta ? Visibility.Visible : Visibility.Collapsed;
+        Abrir.Visibility = AbaJogos.Visibility = AbaAvisos.Visibility = pronta ? Visibility.Visible : Visibility.Collapsed;
         // Um passo de cada vez: o resto só aparece depois que existe uma pasta.
         Depois.Visibility = Abrir.Visibility;
         if (Ponte.Compartilhada(CampoPasta.Text)) AvisarPasta("Esta pasta parece estar na nuvem ou na rede. Seus prints podem sair do PC, e quem grava nela pode mudar o que a sua IA executa. Prefira uma pasta só deste PC.", false);
@@ -95,13 +135,15 @@ public partial class Ajustes : Window
     }
 
     public void AbrirJogos() => AbaJogos.IsChecked = true;
+    public void AbrirAvisos() => AbaAvisos.IsChecked = true;
 
     void AoTrocarAba(object s, RoutedEventArgs e)
     {
         if (PainelJogos == null) return;
-        bool jogos = AbaJogos.IsChecked == true;
+        bool jogos = AbaJogos.IsChecked == true, avisos = AbaAvisos.IsChecked == true;
+        PainelAvisos.Visibility = avisos ? Visibility.Visible : Visibility.Collapsed;
         PainelJogos.Visibility = jogos ? Visibility.Visible : Visibility.Collapsed;
-        Conexao.Visibility = jogos ? Visibility.Collapsed : Visibility.Visible;
+        Conexao.Visibility = jogos || avisos ? Visibility.Collapsed : Visibility.Visible;
         if (jogos) ListarJogos("");
     }
 

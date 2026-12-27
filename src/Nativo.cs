@@ -196,6 +196,7 @@ public static class Nativo
 
     /// null também quando outra janela cobre o jogo: o print é da tela, e sairia o que estiver por cima.
     public static byte[]? Fotografar(IntPtr h) => Coberto(h) ? null : Capturar(h);
+    public static byte[]? FotografarPequeno(IntPtr h) => Coberto(h) ? null : Capturar(h, Tira.LadoDoQuadro);
 
     static bool Coberto(IntPtr jogo)
     {
@@ -222,7 +223,7 @@ public static class Nativo
         return !mods.Contains("Shift") ? $"{mods}Shift+{s[i..]}" : !mods.Contains("Alt") ? $"{mods}Alt+{s[i..]}" : null;
     }
 
-    static byte[]? Capturar(IntPtr h)
+    static byte[]? Capturar(IntPtr h, int max = 2560)
     {
         if (DwmGetWindowAttribute(h, 9, out var r, Marshal.SizeOf<RECT>()) != 0 && !GetWindowRect(h, out r)) return null;
         int l = r.R - r.L, a = r.B - r.T;
@@ -232,7 +233,6 @@ public static class Nativo
             using var tela = new Bitmap(l, a, PixelFormat.Format24bppRgb);
             using (var g = Graphics.FromImage(tela)) g.CopyFromScreen(r.L, r.T, 0, 0, tela.Size);
             if (TudoPreto(tela)) return null;
-            const int max = 2560;
             if (l <= max) return Jpeg(tela);
             using var menor = new Bitmap(max, a * max / l, PixelFormat.Format24bppRgb);
             using (var g = Graphics.FromImage(menor))
