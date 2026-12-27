@@ -67,7 +67,7 @@ public class PonteTestes : IDisposable
         boa.Areas![1].X = 8;
         boa.Areas[1].Largura = 15;
         boa.Portas!.Clear();
-        Assert.Equal(4, boa.Problemas().Count);
+        Assert.Equal(["A está sem porta", "B passa do limite da planta", "B está sem porta", "A e B se sobrepõem"], boa.Problemas());
     }
 
     [Fact]
@@ -365,7 +365,8 @@ public class PonteTestes : IDisposable
     {
         // A IA copia o exemplo: ele não pode ensinar um erro.
         var json = p.Prompt.Split("```json")[1].Split("```")[0];
-        Assert.Empty(Conferir(json).Where(s => !s.StartsWith("mapa") && !s.StartsWith("planta") && !s.StartsWith("sugestoes")));
+        // Dois avisos conhecidos: o exemplo é um recorte. Qualquer outro é erro novo; se corrigir o exemplo, esvazie a lista.
+        Assert.Equal(["planta: Prisão está sem porta", "mapa: para alinhar com o print, dê as duas posições a pelo menos 3 lugares afastados"], Conferir(json));
         Assert.Contains(p.Prompt.Split('\n'), l => l.Contains("entregar.ps1"));
         Assert.Contains(".escudeiro/entregar.ps1)", File.ReadAllText(Path.Combine(dir, ".claude", "settings.json")));
     }
@@ -591,6 +592,11 @@ public class PonteTestes : IDisposable
         p.NovaPartida("Outro"); // os dois têm "Partida 1" guardada
         p.Renomear("Jogo X", "Outro");
         Assert.Equal(2, p.Partidas("Outro").Count);
+        // Com o conteúdo, e não só a contagem: a colisão de nomes não pode apagar uma delas.
+        var guardadas = Path.Combine(dir, "Outro", "partidas");
+        Assert.Contains("base antiga", File.ReadAllText(Assert.Single(Directory.GetFiles(guardadas, "*.json", SearchOption.AllDirectories), f => f.Contains("respostas"))));
+        Assert.Equal(2, Directory.GetFiles(guardadas, "*.json", SearchOption.AllDirectories).Count(f => f.Contains("perguntas")));
+        Assert.Equal(2, Directory.GetFiles(guardadas, "tarefas.json", SearchOption.AllDirectories).Length);
         Assert.False(Directory.Exists(Path.Combine(dir, "Jogo X")));
     }
 
@@ -1168,7 +1174,8 @@ public class PonteTestes : IDisposable
         var exe = Path.Combine(dir, "claude.exe");
         File.WriteAllText(exe, "");
         Assert.Equal(exe, Claude.Achar([".", $"\"{dir}\""]));
-        Assert.DoesNotContain(Claude.Opcoes, o => o.Contains("dangerously") || o.Contains("bypass")); // as permissões continuam valendo
+        // Exatas: sem uma delas ele volta a carregar tudo; com uma a mais, as permissões da pasta podem deixar de valer.
+        Assert.Equal(["--model", "sonnet", "--setting-sources", "project,local", "--strict-mcp-config", "--tools", "Bash,PowerShell,Read,Write,Edit,WebSearch,WebFetch"], Claude.Opcoes[1..]);
         Assert.False(Claude.Opcoes[0].StartsWith('-'));
     }
 

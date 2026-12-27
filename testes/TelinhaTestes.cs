@@ -389,6 +389,12 @@ public class TelinhaTestes
             j = Nova();
             Assert.Contains("outro programa", T(j, "TextoSituacao"));
             Assert.Equal("Sua IA está conectada.", T(j, "TextoIA"));
+            Assert.DoesNotContain("para de funcionar", T(j, "DicaAtalho"));
+            j.Close();
+            // Quem já está com um atalho que atrapalha é avisado ao abrir.
+            cfg.Atalho = "Ctrl+A";
+            j = Nova();
+            Assert.Contains("Ctrl+A (selecionar tudo) para de funcionar", T(j, "DicaAtalho"));
             j.Close();
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
