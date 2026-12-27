@@ -1138,6 +1138,41 @@ public class PonteTestes : IDisposable
     }
 
     [Theory]
+    [InlineData("Ctrl+A", "selecionar tudo"), InlineData("Ctrl+S", "salvar"), InlineData("Ctrl+K", "um comando de vários programas"), InlineData("Shift+G", "digitar com Shift"), InlineData("Alt+F4", "fechar janelas")]
+    [InlineData("Ctrl+Alt+G", null), InlineData("Ctrl+Alt+Shift+G", null), InlineData("F8", null), InlineData("Shift+F8", null), InlineData("Ctrl+F8", null), InlineData(null, null)]
+    public void Atalho_que_atrapalha_os_outros_programas(string? atalho, string? uso) => Assert.Equal(uso, Nativo.UsoComum(atalho));
+
+    [Fact]
+    public void Print_da_vez_fica_num_lugar_fixo_e_some_depois()
+    {
+        var copia = Path.Combine(dir, ".escudeiro", "print.jpg");
+        var id = p.Perguntar("Jogo X", "a", "participativo", [1, 2, 3]);
+        Assert.Contains(id, Esperar(5));
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(copia));
+        p.ApagarPrint("Jogo X", "outra-pergunta");
+        Assert.True(File.Exists(copia)); // ainda é a que a IA está vendo
+        File.WriteAllText(Path.Combine(dir, "Jogo X", "respostas", id + ".json"), """{"texto":"x"}""");
+        p.ApagarPrint("Jogo X", id);
+        Assert.False(File.Exists(copia));
+        // Pergunta sem print não pode herdar a imagem da anterior.
+        File.WriteAllBytes(copia, [9]);
+        var b = p.Perguntar("Jogo X", "b", "geral", null);
+        Assert.Contains(b, Esperar(5));
+        Assert.False(File.Exists(copia));
+    }
+
+    [Fact]
+    public void Claude_leve_so_procura_em_pastas_completas()
+    {
+        Assert.Null(Claude.Achar(["", ".", "bin", dir]));
+        var exe = Path.Combine(dir, "claude.exe");
+        File.WriteAllText(exe, "");
+        Assert.Equal(exe, Claude.Achar([".", $"\"{dir}\""]));
+        Assert.DoesNotContain(Claude.Opcoes, o => o.Contains("dangerously") || o.Contains("bypass")); // as permissões continuam valendo
+        Assert.False(Claude.Opcoes[0].StartsWith('-'));
+    }
+
+    [Theory]
     [InlineData(0, "1 s antes"), InlineData(45, "45 s antes"), InlineData(120, "2 min antes"), InlineData(100, "1 min 40 s antes")]
     public void Tempo_escrito_no_quadro(double s, string texto) => Assert.Equal(texto, Tira.Ha(s));
 }

@@ -155,3 +155,12 @@ Veio do teste num jogo de muita ação: a IA levou de 13 a 15 segundos, o aviso 
 - **Mostrar na calmaria:** quem espera é a resposta pronta, não o pedido, por no máximo 20 segundos. Calmaria é a tela mudar menos que o normal daquele jogo. É aproximação: câmera girando também conta como ação.
 - **Comentário de até 100 letras** e sem ordem urgente, que sempre chegaria tarde.
 - **Avisos:** tamanho, tempo e fundo. O padrão passou para grande, 20 segundos e fundo 30% transparente.
+
+## Versão 0.19 (2026-12-26): gastar menos da IA
+
+Medido numa partida real (Sonnet, 8 comentários): a sessão abriu com 108 mil tokens antes de ler o Escudeiro, e cada comentário fez 4 chamadas, todas relendo isso. Cerca de 66% do gasto vinha do que a pessoa tem instalado, não do Escudeiro.
+
+- **Abrir o Claude Code leve (opcional):** terminal na pasta, só com as permissões do Escudeiro, sem MCPs e com 7 ferramentas. O começo da conversa cai de 167 mil para uns 42 mil caracteres no Claude do terminal, sem contar os conectores do app. O caminho de copiar o prompt continua igual para qualquer IA.
+- No app do Claude, um arquivo na pasta não desliga conectores (limite do app, segundo a documentação).
+- **Print num lugar fixo (`.escudeiro/print.jpg`):** a IA abre a pergunta e a imagem de uma vez. De 4 chamadas para 3. A cópia é apagada junto com o print.
+- **Análises variadas** e **aviso de atalho comum**, como Ctrl+A.

@@ -6,6 +6,9 @@ $utf8 = New-Object System.Text.UTF8Encoding $false
 $raiz = Split-Path -Parent $PSScriptRoot
 $sinal = Join-Path $PSScriptRoot 'ia.txt'
 $inicio = Get-Date
+# Copia do print da vez, sempre no mesmo lugar: a IA abre junto com a pergunta e poupa uma ida e volta.
+$copia = Join-Path $PSScriptRoot 'print.jpg'
+Remove-Item -LiteralPath $copia -Force -ErrorAction SilentlyContinue
 while ($true) {
     $abertas = foreach ($jogo in Get-ChildItem -LiteralPath $raiz -Directory) {
         $dir = Join-Path $jogo.FullName 'perguntas'
@@ -21,7 +24,12 @@ while ($true) {
         [IO.File]::WriteAllText($sinal, $texto, $utf8)
     } catch { }
     if ($prox) {
-        [Console]::WriteLine([IO.File]::ReadAllText($prox.FullName, $utf8))
+        $json = [IO.File]::ReadAllText($prox.FullName, $utf8)
+        try {
+            $print = Join-Path (Split-Path -Parent $prox.DirectoryName) "prints\$($prox.BaseName).jpg"
+            if (Test-Path -LiteralPath $print) { Copy-Item -LiteralPath $print -Destination $copia -Force }
+        } catch { }
+        [Console]::WriteLine($json)
         exit 0
     }
     if ($Limite -gt 0 -and ((Get-Date) - $inicio).TotalSeconds -ge $Limite) {

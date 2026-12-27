@@ -430,6 +430,9 @@ public partial class Ponte
 
     public void ApagarPrint(string jogo, string id)
     {
+        // A cópia que a IA abre sai junto, se ainda for desta pergunta.
+        try { if (File.ReadAllText(Path.Combine(Raiz, ".escudeiro", "ia.txt")).Trim() == id) File.Delete(Path.Combine(Raiz, ".escudeiro", "print.jpg")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         if (!Directory.Exists(Do(jogo, "prints"))) return;
         try { foreach (var f in Directory.GetFiles(Do(jogo, "prints"), id + "*.jpg")) File.Delete(f); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // a IA pode estar lendo; sobra só a imagem

@@ -39,6 +39,8 @@ Também mostra passo a passo, lista de tarefas, tabelas e código.
 
 **Qual modelo usar?** Um rápido já basta, como o Claude Sonnet: responde antes e gasta menos do seu plano. No Claude Code, digite `/model sonnet`. Para gastar o mínimo, tente o Haiku nos comentários; deixe o Opus para plantas 3D e builds difíceis.
 
+**Gastando menos com o Claude Code:** suas skills, plugins e conectores entram em toda conversa e são relidos a cada comentário. O botão opcional **Abrir o Claude Code leve**, nas configurações, abre um terminal já na pasta, com o Sonnet e sem eles. As permissões da pasta continuam valendo.
+
 Os avisos sobre o jogo têm tamanho, tempo e transparência do fundo ajustáveis, na aba **Avisos** das configurações.
 
 Para mostrar vários momentos numa pergunta só, aperte o mesmo atalho com Shift durante o jogo: ele guarda o print sem abrir a telinha, avisa na tela e mantém os 5 últimos. Dá para trocar essa combinação nas configurações. O botão + ao lado do print faz o mesmo.

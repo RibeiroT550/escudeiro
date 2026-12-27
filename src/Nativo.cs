@@ -215,6 +215,22 @@ public static class Nativo
         return false;
     }
 
+    /// O que deixa de funcionar nos outros programas se o Escudeiro pegar essa combinação; null = nada conhecido.
+    public static string? UsoComum(string? s)
+    {
+        if (s == null) return null;
+        int i = s.LastIndexOf('+') + 1;
+        var (mods, k) = (s[..i], s[i..]);
+        if (mods == "Shift+" && !(k.Length > 1 && k[0] == 'F' && char.IsDigit(k[1]))) return "digitar com Shift";
+        if (s == "Alt+F4") return "fechar janelas";
+        if (mods != "Ctrl+" || k.Length != 1) return null;
+        return k switch
+        {
+            "A" => "selecionar tudo", "C" => "copiar", "V" => "colar", "X" => "recortar", "Z" => "desfazer", "Y" => "refazer", "S" => "salvar", "F" => "procurar",
+            "P" => "imprimir", "N" => "abrir um novo", "O" => "abrir arquivos", "W" => "fechar abas", "T" => "abrir abas", "R" => "recarregar", _ => "um comando de vários programas",
+        };
+    }
+
     /// O mesmo atalho com Shift (ou Alt, se já tiver Shift) guarda um print sem abrir a telinha.
     public static string? AtalhoDePrint(string s)
     {

@@ -29,6 +29,9 @@ public partial class Ajustes : Window
         CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho);
         CampoEscudeiro.Text = cfg.NomeEscudeiro;
         MostrarDicaPrint();
+        AvisarUsoComum();
+        AbrirClaude.Visibility = Ver(Claude.Achar() != null);
+        TextoClaude.Visibility = AbrirClaude.Visibility;
         using var k = Registry.CurrentUser.OpenSubKey(Chave);
         Iniciar.IsChecked = k?.GetValue("Escudeiro") != null;
         Limpeza.IsChecked = cfg.LimpezaAutomatica;
@@ -211,6 +214,23 @@ public partial class Ajustes : Window
 
     void AoCopiar(object s, RoutedEventArgs e) { Clipboard.SetText(ponte()?.Convite() ?? ""); Avisar("Copiado. Cole na sua IA.", true); }
 
+    bool AvisarUsoComum()
+    {
+        var l = new[] { cfg.Atalho, cfg.AtalhoPrint }.Where(a => Nativo.UsoComum(a) != null).Select(a => $"{Nativo.NomeAtalho(a!)} ({Nativo.UsoComum(a)})").ToList();
+        if (l.Count == 0) return false;
+        Dica($"Com o Escudeiro aberto, {string.Join(" e ", l)} {(l.Count == 1 ? "para" : "param")} de funcionar nos outros programas. Prefira algo como Ctrl+Alt+G.", false);
+        return true;
+    }
+
+    void AoAbrirClaude(object s, RoutedEventArgs e)
+    {
+        if (ponte() is not { } p) return;
+        p.Convite(); // regrava as instruções, caso tenham sido mexidas
+        Avisar(Claude.Abrir(p.Raiz) ? "Abri o Claude em outra janela. Se ele perguntar, confie na pasta." : "Não consegui abrir o Claude. Use Copiar prompt.", true);
+    }
+
+    static Visibility Ver(bool sim) => sim ? Visibility.Visible : Visibility.Collapsed;
+
     void AoGravarAtalho(object s, KeyEventArgs e)
     {
         var k = e.Key == Key.System ? e.SystemKey : e.Key;
@@ -222,7 +242,7 @@ public partial class Ajustes : Window
         bool doPrint = s == CampoAtalhoPrint;
         // Apertar a combinação que o próprio Escudeiro já usa no outro campo não é "outro programa".
         if (texto == (doPrint ? cfg.Atalho : cfg.AtalhoPrint)) { Dica("Esse já é o outro atalho do Escudeiro.", false); return; }
-        if ((doPrint ? mudarAtalhoPrint : mudarAtalho)(texto)) { CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho); MostrarDicaPrint(); MostrarSituacao(); Dica("Atalho trocado.", true); }
+        if ((doPrint ? mudarAtalhoPrint : mudarAtalho)(texto)) { CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho); MostrarDicaPrint(); MostrarSituacao(); if (!AvisarUsoComum()) Dica("Atalho trocado.", true); }
         else Dica($"{Nativo.NomeAtalho(texto)} já é usado por outro programa.", false);
     }
 
