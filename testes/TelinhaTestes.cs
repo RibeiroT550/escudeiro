@@ -164,6 +164,22 @@ public class TelinhaTestes
 
             o.Abrir(new Jogo("Jogo X", IntPtr.Zero, m.ToArray()));
             Pronto();
+            // Com resposta na tela, as sugestões ocupam uma linha; o resto abre no botão.
+            int Linhas() => ((WrapPanel)o.FindName("Sugestoes")).Children.Cast<Button>().Where(b => b.IsVisible).Select(b => b.TranslatePoint(new(), o).Y).Distinct().Count();
+            Assert.Equal(1, Linhas());
+            Clicar("Mais sugestões");
+            Assert.True(Linhas() > 1);
+            Clicar("Menos sugestões");
+            Assert.Equal(1, Linhas());
+            // Sem IA, só o quadro com o botão avisa.
+            Assert.False(((UIElement)o.FindName("TextoEstado")).IsVisible);
+            Assert.Contains("Nenhuma IA ouvindo", ((TextBlock)o.FindName("TextoAndamento")).Text);
+            File.WriteAllText(Path.Combine(ponte.Raiz, ".escudeiro", "ia.txt"), "ouvindo");
+            o.Verificar();
+            Pronto();
+            Assert.Contains("está ouvindo", ((TextBlock)o.FindName("TextoEstado")).Text);
+            Assert.True(((UIElement)o.FindName("TextoEstado")).IsVisible);
+            Assert.False(((UIElement)o.FindName("Andamento")).IsVisible);
             var mini = Todos<Image>(o).Single(i => i.IsVisible);
             Assert.NotNull(mini.Source);
             var enviar = Todos<CheckBox>(o).First(c => (c.Content as string) == "Enviar print");

@@ -8,7 +8,7 @@ public class Config
 {
     public string? Pasta { get; set; }
     public string Atalho { get; set; } = "Ctrl+Alt+G";
-    public double Transparencia { get; set; } = 0.55;
+    public double Transparencia { get; set; } = 0.2; // acima disso, texto sobre jogo claro perde leitura
     /// Manda para a Lixeira os prints antigos ou que passam do limite. Ligada de fábrica: quem não olha isso é quem mais precisa.
     public bool LimpezaAutomatica { get; set; } = true;
     public const int DiasDosPrints = 30, MegasDosPrints = 500;

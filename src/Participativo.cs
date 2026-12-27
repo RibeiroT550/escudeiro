@@ -103,7 +103,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         if (pronto != null) return "O comentário chegou. Vou mostrar quando a ação baixar.";
         if (esperando is { } e) return e.Jogo == jogo ? "Olhando a partida. O comentário já vem." : $"Olhando {e.Jogo} primeiro.";
         var estado = p.Estado(null);
-        if (estado == EstadoIA.Desconectada) return "Esperando sua IA se conectar. Abra-a na pasta e cole o prompt.";
+        if (estado == EstadoIA.Desconectada) return "Começa quando sua IA se conectar.";
         int s = (int)Math.Ceiling(Alvo - (atual == jogo ? jogado : 0));
         return nota + (s <= 0 ? "Esperando sua IA terminar o que está fazendo." : $"Próximo comentário em {s / 60}:{s % 60:00}. O tempo só conta enquanto você joga.");
     }

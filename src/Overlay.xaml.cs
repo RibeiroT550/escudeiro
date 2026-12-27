@@ -100,6 +100,34 @@ public partial class Overlay : Window
             b.Click += (_, _) => { if (texto.EndsWith("...")) Completar(texto[..^3].TrimEnd() + " ", tipoDela); else { tipo = tipoDela; Perguntar(texto); } };
             Sugestoes.Children.Add(b);
         }
+        todasSugestoes = false;
+        AjustarSugestoes();
+    }
+
+    bool todasSugestoes;
+    void AoMudarSugestoes(object s, SizeChangedEventArgs e) { if (e.WidthChanged) AjustarSugestoes(); }
+    void AoMaisSugestoes(object s, RoutedEventArgs e) { todasSugestoes = !todasSugestoes; AjustarSugestoes(); }
+
+    /// Com resposta na tela, as sugestões ficam numa linha só: o espaço é da resposta. Ctrl+número vale também para as escondidas.
+    void AjustarSugestoes()
+    {
+        bool curta = historico.Count > 0 && LinhaSugestoes.ActualWidth > 0;
+        double sobra = LinhaSugestoes.ActualWidth - 30;
+        int escondidas = 0;
+        foreach (UIElement b in Sugestoes.Children)
+        {
+            b.Visibility = Visibility.Visible;
+            b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            sobra -= b.DesiredSize.Width;
+            if (!curta || sobra >= 0 || b == Sugestoes.Children[0]) continue;
+            escondidas++;
+            if (!todasSugestoes) b.Visibility = Visibility.Collapsed;
+        }
+        MaisSugestoes.Visibility = Ver(escondidas > 0);
+        MaisSugestoes.Content = todasSugestoes ? "\uE70E" : "\uE70D";
+        var nome = todasSugestoes ? "Menos sugestões" : "Mais sugestões";
+        MaisSugestoes.ToolTip = nome;
+        System.Windows.Automation.AutomationProperties.SetName(MaisSugestoes, nome);
     }
 
     void Completar(string inicio, string tipoDela)
@@ -647,6 +675,7 @@ public partial class Overlay : Window
         Botoes.Visibility = Entrada.Visibility = Rodape.Visibility = Abas.Visibility = PontoEstado.Visibility = ver;
         // A faixa da build já diz como voltar, e precisa ocupar pouco.
         Cabecalho.Visibility = Ver(!(fixo && AbaBuild.IsChecked == true));
+        TextoEstado.Visibility = Visibility.Visible;
         if (fixo) TextoEstado.Text = $"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer";
         if (fixo) Andamento.Visibility = Visibility.Collapsed;
         Mostrar();
@@ -861,8 +890,10 @@ public partial class Overlay : Window
         {
             EstadoIA.Lendo => $"{SuaIA} está respondendo",
             EstadoIA.Ouvindo => $"{SuaIA} está ouvindo",
-            _ => "Nenhuma IA ouvindo a pasta"
+            _ => ""
         };
+        // Sem IA, quem avisa é o quadro logo abaixo, que tem o botão: repetir aqui só confunde.
+        PontoEstado.Visibility = TextoEstado.Visibility = Ver(estado != EstadoIA.Desconectada);
         Sugestoes.IsEnabled = Enviar.IsEnabled = pendente == null;
         if (pendente is { } q)
         {
@@ -879,7 +910,7 @@ public partial class Overlay : Window
         else if (estado == EstadoIA.Desconectada)
         {
             if (Andamento.Visibility != Visibility.Visible || (string)AcaoAndamento.Content == "Cancelar")
-                TextoAndamento.Text = "Cole o prompt na sua IA, aberta na pasta, para conectar.";
+                TextoAndamento.Text = "Nenhuma IA ouvindo. Abra a sua na pasta e cole o prompt.";
             AcaoAndamento.Content = "Copiar prompt";
             Andamento.Visibility = Visibility.Visible;
         }

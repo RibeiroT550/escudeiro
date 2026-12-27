@@ -248,7 +248,10 @@ public partial class Ponte
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
         File.WriteAllText(destino + ".tmp", texto, new UTF8Encoding(false));
-        File.Move(destino + ".tmp", destino, true);
+        // Quem estiver lendo o arquivo nesse instante impede a troca; é coisa de milissegundos.
+        for (int i = 0; ; i++)
+            try { File.Move(destino + ".tmp", destino, true); return; }
+            catch (Exception e) when (i < 8 && (e is IOException or UnauthorizedAccessException)) { Thread.Sleep(25); }
     }
 
     public static string NomeDePasta(string nome)

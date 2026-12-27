@@ -164,3 +164,17 @@ Medido numa partida real (Sonnet, 8 comentários): a sessão abriu com 108 mil t
 - No app do Claude, um arquivo na pasta não desliga conectores (limite do app, segundo a documentação).
 - **Print num lugar fixo (`.escudeiro/print.jpg`):** a IA abre a pergunta e a imagem de uma vez. De 4 chamadas para 3. A cópia é apagada junto com o print.
 - **Análises variadas** e **aviso de atalho comum**, como Ctrl+A.
+
+## Versão 0.20 (2026-12-27): leitura e espaço para a resposta
+
+Veio de uma revisão das 23 telas e de uma partida real de Space Haven.
+
+- **Conferidor que não respondia:** o app conferia em 0,2 s, mas o Windows recusava a troca do `conferido.txt`, porque o script lia o antigo sem parar. A planta saiu sem conferência. O script agora apaga o antigo antes de pedir, e o app tenta de novo por até 0,2 s.
+- **Fundo 20% transparente para quem instala agora** (era 55%). Sobre cenário claro, o texto secundário ficava com contraste perto de 2; o recomendado é 4,5. Quem já escolheu um valor continua com ele.
+- **O controle de transparência fica no rodapé.** Pensou-se em levá-lo às configurações, mas na partida ele foi mexido no meio do jogo.
+- **Sugestões em uma linha** quando há resposta na tela; as outras abrem na seta, e Ctrl+número continua valendo para todas.
+- **Um aviso só quando não há IA ouvindo,** no quadro que tem o botão.
+- **"Conectar a IA" enxuto:** botão primeiro e detalhes em "Saiba mais". O aviso de segurança continua sempre à vista.
+- **Aviso sobre o jogo** sem traço solto no meio da frase, e **nome do cômodo** que não tapa o móvel na planta.
+- **Exemplo das instruções corrigido:** a prisão ganhou porta e o mapa tem três referências que batem. A IA copia o exemplo.
+- **Conversa nova por jogo:** virou dica em "Saiba mais". Com dois jogos na mesma conversa, a releitura passou de 108 mil para 232 mil tokens.

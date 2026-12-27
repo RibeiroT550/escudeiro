@@ -29,6 +29,8 @@ if (Test-Path -LiteralPath $conta) {
 }
 [IO.File]::WriteAllText($conta, "$($r.Id) $n", $utf8)
 
+# A resposta antiga sai antes: lida sem parar aqui embaixo, ela impediria o app de gravar a nova.
+Remove-Item -LiteralPath $volta -Force -ErrorAction SilentlyContinue
 $senha = [guid]::NewGuid().ToString('N')
 [IO.File]::WriteAllText("$pedido.tmp", "$senha`n$($r.Pedido)", $utf8)
 Move-Item -LiteralPath "$pedido.tmp" -Destination $pedido -Force

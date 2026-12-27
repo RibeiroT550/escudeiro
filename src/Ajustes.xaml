@@ -43,19 +43,28 @@
       <StackPanel x:Name="Depois">
         <TextBlock Text="2. Abra sua IA nessa pasta e cole o prompt" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,4"/>
         <TextBlock Margin="0,0,0,10" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
-                   Text="Funciona com IAs que leem, gravam e rodam comandos na pasta, como o Claude Code e o Antigravity. O app do Gemini não funciona. O prompt é curto: ele manda a IA ler as instruções em PROMPT.md, na pasta. Deixe a conversa aberta enquanto joga."/>
-        <TextBlock Margin="0,0,0,10" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
-                   Text="Um modelo rápido já basta, como o Sonnet: responde antes e gasta menos do seu plano. No Claude Code, digite /model sonnet. Deixe o mais forte para plantas 3D e builds difíceis."/>
-        <TextBlock Margin="0,0,0,10" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
-                   Text="Os prints ficam no seu PC, mas a IA que você escolher recebe os que você enviar. Não use o modo que aprova tudo sozinho: um texto no jogo ou num site pode tentar dar ordens a ela."/>
+                   Text="Funciona com o Claude Code, o Antigravity e outras IAs que mexem em pastas. Deixe a conversa aberta enquanto joga."/>
         <StackPanel Orientation="Horizontal">
           <Button x:Name="Copiar" Style="{StaticResource Principal}" Content="Copiar prompt" Padding="16,8" Click="AoCopiar"/>
           <Button x:Name="AbrirClaude" Content="Abrir o Claude Code leve" Padding="14,7" Margin="8,0,0,0" Click="AoAbrirClaude"/>
           <TextBlock x:Name="Aviso" Foreground="{StaticResource Acento}" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
 
-        <TextBlock x:Name="TextoClaude" Margin="0,8,0,0" FontSize="13" Foreground="{StaticResource Texto2}" LineHeight="19" TextWrapping="Wrap"
-                   Text="Opcional: abre num terminal, já na pasta, com o Sonnet e sem suas skills, plugins e conectores. Gasta menos do seu plano."/>
+        <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                   Text="A IA recebe os prints que você enviar. Por segurança, não use o modo dela que aprova tudo sozinho."/>
+        <Button x:Name="SaibaMais" Content="Saiba mais" HorizontalAlignment="Left" Margin="0,8,0,0" Click="AoSaibaMais"/>
+        <StackPanel x:Name="Detalhes" Visibility="Collapsed">
+          <TextBlock x:Name="TextoClaude" Margin="0,12,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Claude Code leve: opcional. Abre num terminal, já na pasta, com o Sonnet e sem suas skills, plugins e conectores. Gasta menos do seu plano."/>
+          <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Modelo: um rápido já basta, como o Sonnet. Responde antes e gasta menos. No Claude Code, digite /model sonnet. Deixe o mais forte para plantas 3D e builds difíceis."/>
+          <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Trocou de jogo ou vai jogar outro dia? Comece uma conversa nova: a antiga é relida a cada comentário e vai ficando mais cara. O que a IA anotou do jogo continua na pasta."/>
+          <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Prompt: é curto e manda a IA ler as instruções em PROMPT.md, na pasta. O app do Gemini não funciona, porque não lê nem grava ali."/>
+          <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Segurança: os prints ficam no seu PC, mas a IA vê os que você enviar. Se ela aprovar tudo sozinha, um texto no jogo ou num site pode tentar dar ordens a ela."/>
+        </StackPanel>
 
         <TextBlock Text="3. No jogo, use os atalhos" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,8"/>
         <DockPanel>

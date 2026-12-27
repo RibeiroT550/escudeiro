@@ -214,6 +214,14 @@ public partial class Ajustes : Window
 
     void AoCopiar(object s, RoutedEventArgs e) { Clipboard.SetText(ponte()?.Convite() ?? ""); Avisar("Copiado. Cole na sua IA.", true); }
 
+    void AoSaibaMais(object s, RoutedEventArgs e) => AbrirDetalhes(Detalhes.Visibility != Visibility.Visible);
+
+    public void AbrirDetalhes(bool sim)
+    {
+        Detalhes.Visibility = Ver(sim);
+        SaibaMais.Content = sim ? "Mostrar menos" : "Saiba mais";
+    }
+
     bool AvisarUsoComum()
     {
         var l = new[] { cfg.Atalho, cfg.AtalhoPrint }.Where(a => Nativo.UsoComum(a) != null).Select(a => $"{Nativo.NomeAtalho(a!)} ({Nativo.UsoComum(a)})").ToList();

@@ -63,7 +63,9 @@ Só `texto` é obrigatório. Inclua os outros campos quando ajudarem.
     "titulo": "Baús da floresta", "fonte": "wiki do jogo", "y_para_cima": true, "area": [12.5, 9, 87, 90],
     "pontos": [
       {"nome": "Baú do urso", "tipo": "tesouro", "detalhe": "Urso nível 5", "x": 1212, "y": 1771},
-      {"nome": "Ponte velha", "referencia": true, "x": 2194, "y": 1301, "print_x": 61.5, "print_y": 45.4}
+      {"nome": "Ponte velha", "referencia": true, "x": 2194, "y": 1301, "print_x": 61.5, "print_y": 45.4},
+      {"nome": "Travessia", "referencia": true, "x": 2787, "y": 1271, "print_x": 78.2, "print_y": 47.6},
+      {"nome": "Quadro de avisos", "referencia": true, "x": 1908, "y": 1293, "print_x": 53.2, "print_y": 46.5}
     ],
     "voce": {"print_x": 50, "print_y": 50.2}
   },
@@ -76,7 +78,7 @@ Só `texto` é obrigatório. Inclua os outros campos quando ajudarem.
       {"nome": "Oficina", "tipo": "produção", "detalhe": "Cabem 4 bancadas", "x": 0, "y": 0, "largura": 11, "altura": 8},
       {"nome": "Prisão", "tipo": "prisão", "x": 10, "y": 0, "largura": 8, "altura": 8}
     ],
-    "portas": [{"x": 5, "y": 7, "lado": "baixo"}],
+    "portas": [{"x": 5, "y": 7, "lado": "baixo"}, {"x": 13, "y": 7, "lado": "baixo"}],
     "referencias": [{"nome": "Rio", "tipo": "agua", "x": -6, "y": -10, "largura": 4, "altura": 40, "aproximado": true}],
     "itens": [{"nome": "Bancada", "x": 2, "y": 2, "largura": 3, "altura": 1}],
     "notas": "Materiais e ordem de construção."

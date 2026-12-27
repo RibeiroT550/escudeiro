@@ -255,7 +255,8 @@ public class DesenhoPlanta : FrameworkElement
             if (r.IsEmpty || !lente.Tudo && (r.Width < 14 || r.Height < 14)) continue;
             var t = Texto($"{n + 1}. {areas[n].Nome}", 12);
             if (meio != null || t.Width > r.Width - borda - 4 || t.Height > r.Height - borda) t = Texto($"{n + 1}", 12);
-            var o = meio is { } k ? new Point(k.X - t.Width / 2, k.Y - t.Height / 2) : Centro(r, t);
+            var o = meio is { } k ? new Point(k.X - t.Width / 2, k.Y - t.Height / 2)
+                : p.Ordem != null ? Centro(r, t) : LugarDoNome(r, new(t.Width + 8, t.Height + 2), borda / 2 + 3, (p.Itens ?? []).Select(R)) + new Vector(4, 1);
             // Fundo próprio: o nome continua legível sobre itens e grade.
             dc.DrawRoundedRectangle(FundoNome, null, new Rect(o.X - 4, o.Y - 1, t.Width + 8, t.Height + 2), 3, 3);
             dc.DrawText(t, o);
@@ -282,6 +283,16 @@ public class DesenhoPlanta : FrameworkElement
             Balao.Desenhar(dc, this, tudo, ra.Nome, string.IsNullOrWhiteSpace(ra.Detalhe) ? [Frase(frase)] : [Frase(frase), ra.Detalhe.Trim()], cursor, E(o.X, o.Y, o.Width, o.Height));
         }
         if (apontada is { } ap && ap < areas.Count) Cartao(dc, tudo, areas[ap], R(areas[ap]));
+    }
+
+    /// No meio, se couber sem tapar um item; senão em cima ou embaixo. Sem lugar livre, onde tapar menos.
+    public static Point LugarDoNome(Rect area, Size nome, double folga, IEnumerable<Rect> itens)
+    {
+        double x = area.X + (area.Width - nome.Width) / 2, meio = area.Y + (area.Height - nome.Height) / 2;
+        double alto = Math.Min(meio, area.Y + folga), baixo = Math.Max(meio, area.Bottom - folga - nome.Height);
+        var l = itens.ToList();
+        double Tapa(double y) => l.Sum(i => { var c = Rect.Intersect(i, new(new(x, y), nome)); return c.IsEmpty ? 0 : c.Width * c.Height; });
+        return new(x, new[] { meio, alto, baixo }.MinBy(Tapa));
     }
 
     static string Frase(string s) => char.ToUpper(s[0]) + s[1..];

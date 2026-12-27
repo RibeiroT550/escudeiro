@@ -360,13 +360,48 @@ public class PonteTestes : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("Há 4 fontes. A **nascente** não seca.\n\n- A bica é fácil.\n- O lago serve para pescar.", "Há 4 fontes. A nascente não seca. A bica é fácil. O lago serve para pescar.")]
+    [InlineData("Leve:\n- madeira\n- pedra", "Leve: madeira; pedra")]
+    [InlineData("Vida 10 - 20", "Vida 10 - 20")]
+    [InlineData("", "")]
+    public void Aviso_nao_deixa_traco_solto(string texto, string aviso) => Assert.Equal(aviso, App.NumaLinha(texto));
+
+    [Fact]
+    public void Nome_do_comodo_nao_tapa_o_movel()
+    {
+        var sala = new System.Windows.Rect(0, 0, 100, 100);
+        var nome = new System.Windows.Size(40, 16);
+        System.Windows.Point Em(params System.Windows.Rect[] itens) => DesenhoPlanta.LugarDoNome(sala, nome, 5, itens);
+        Assert.Equal(new(30, 42), Em());
+        Assert.Equal(new(30, 5), Em(new System.Windows.Rect(20, 40, 60, 20)));
+        Assert.Equal(new(30, 79), Em(new System.Windows.Rect(0, 0, 100, 60)));
+        Assert.Equal(new(30, 42), Em(new System.Windows.Rect(0, 0, 100, 100))); // sem lugar livre: fica no meio
+    }
+
+    [Fact]
+    public async Task Conferidor_responde_mesmo_com_o_script_lendo_a_resposta_antiga()
+    {
+        // Partida de 2026-12-26: o app conferiu, mas não conseguiu trocar o arquivo que o script lia sem parar.
+        var id = p.Perguntar("Jogo X", "planta?", "planta", null);
+        File.WriteAllText(Path.Combine(dir, "Jogo X", "respostas", id + ".rascunho"), """{"texto":"a"}""");
+        var volta = Path.Combine(dir, ".escudeiro", "conferido.txt");
+        File.WriteAllText(volta, "antiga");
+        File.WriteAllText(Path.Combine(dir, ".escudeiro", "conferir.txt"), $"senha\nJogo X/respostas/{id}.rascunho");
+        var lendo = File.Open(volta, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var solta = Task.Run(async () => { await Task.Delay(80); lendo.Dispose(); });
+        p.AtenderPedido();
+        await solta;
+        Assert.StartsWith("senha", File.ReadAllText(volta));
+    }
+
     [Fact]
     public void Exemplo_das_instrucoes_passa_no_conferidor()
     {
         // A IA copia o exemplo: ele não pode ensinar um erro.
         var json = p.Prompt.Split("```json")[1].Split("```")[0];
-        // Dois avisos conhecidos: o exemplo é um recorte. Qualquer outro é erro novo; se corrigir o exemplo, esvazie a lista.
-        Assert.Equal(["planta: Prisão está sem porta", "mapa: para alinhar com o print, dê as duas posições a pelo menos 3 lugares afastados"], Conferir(json));
+        Assert.Empty(Conferir(json));
+        Assert.Empty(Conferir(json, 1071.0 / 2560)); // as posições do mapa batem de verdade com o print de onde saíram
         Assert.Contains(p.Prompt.Split('\n'), l => l.Contains("entregar.ps1"));
         Assert.Contains(".escudeiro/entregar.ps1)", File.ReadAllText(Path.Combine(dir, ".claude", "settings.json")));
     }

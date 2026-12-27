@@ -285,13 +285,27 @@ public partial class App : Application
         cfg ??= new Config();
         var (largura, letra) = Math.Clamp(cfg.AvisoTamanho, 0, 2) switch { 0 => (400, 14.0), 1 => (520, 19.0), _ => (680, 26.0) };
         Brush C(string n) => (Brush)Current.FindResource(n);
-        texto = texto.Replace("**", "").Replace("\n", " ");
+        texto = NumaLinha(texto);
         if (texto.Length > 220) texto = texto[..220].TrimEnd() + "...";
         var p = new StackPanel();
         p.Children.Add(new TextBlock { Text = comentarista != null ? $"{comentarista} em {jogo}" : $"Resposta sobre {jogo}", FontSize = Math.Max(13, letra * 0.72), FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
         p.Children.Add(new TextBlock { Text = texto, FontSize = letra, LineHeight = Math.Round(letra * 1.42), FontWeight = letra > 14 ? FontWeights.Medium : FontWeights.Normal, Foreground = C("Texto"), Margin = new Thickness(0, 5, 0, 8) });
         p.Children.Add(new TextBlock { Text = aberta ? $"Fica guardado na aba {comentarista}" : comentarista != null ? $"{atalho} para ver na aba e responder" : $"{atalho} para ver tudo", FontSize = 12.5, Foreground = C("Texto2") });
         return Cartao(p, largura, cfg.AvisoFundo);
+    }
+
+    /// O aviso é curto e corrido: cada item de lista vira uma frase, sem o traço solto no meio.
+    public static string NumaLinha(string texto)
+    {
+        var s = "";
+        foreach (var l in texto.Replace("**", "").Split('\n').Select(l => l.Trim()))
+        {
+            bool item = l.StartsWith("- ") || l.StartsWith("• ");
+            var t = item ? l[2..].Trim() : l;
+            if (t == "") continue;
+            s += s == "" ? t : (item && !".:;!?,".Contains(s[^1]) ? "; " : " ") + t;
+        }
+        return s;
     }
 
     public static Window CriarAvisoCurto(string texto) =>
@@ -364,6 +378,9 @@ static class Amostras
         var a = new Ajustes(cfg, _ => null, _ => true, _ => true, (_, _) => null, () => ponte) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false };
         a.Show();
         Foto(a.Raiz, Path.Combine(saida, "ajustes.png"));
+        a.AbrirDetalhes(true);
+        Foto(a.Raiz, Path.Combine(saida, "ajustes-detalhes.png"));
+        a.AbrirDetalhes(false);
         a.AbrirJogos();
         Foto(a.Raiz, Path.Combine(saida, "jogos.png"));
         a.AbrirAvisos();
