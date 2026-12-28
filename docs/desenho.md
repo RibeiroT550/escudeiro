@@ -194,3 +194,8 @@ Veio de uma revisão das 23 telas e de uma partida real de Space Haven.
 - **Nada do jogador muda de lugar:** quem já tem `%APPDATA%\Escudeiro` ou a pasta `Escudeiro` continua nelas; só instalações novas criam `HudMate`.
 - **Continuam com o nome antigo, de propósito:** a pasta oculta `.escudeiro` (está nas permissões que as IAs já receberam), o registro de início do Windows e a trava de uma cópia só (assim a versão antiga e a nova não abrem juntas). O projeto, o namespace e o repositório também, até o autor decidir renomear o repositório.
 - **Início com o Windows:** se o exe registrado não existe mais, passa a apontar para o que está aberto.
+
+## Versão 0.23 (2026-12-28): análises e dicas com mais espaço
+
+- **Análise e dica: até 220 letras** (eram 100), em uma ou duas frases, para caber o porquê ou o como. A piada continua em 100: comprida, perde a graça.
+- **O aviso só corta o comentário depois de 320 letras,** com folga para a IA que passa um pouco. O resumo de uma resposta continua em 220, porque ela abre inteira na telinha.

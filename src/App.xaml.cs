@@ -287,7 +287,9 @@ public partial class App : Application
         var (largura, letra) = Math.Clamp(cfg.AvisoTamanho, 0, 2) switch { 0 => (400, 14.0), 1 => (520, 19.0), _ => (680, 26.0) };
         Brush C(string n) => (Brush)Current.FindResource(n);
         texto = NumaLinha(texto);
-        if (texto.Length > 220) texto = texto[..220].TrimEnd() + "...";
+        // O comentário só existe aqui e na aba; a resposta a uma pergunta o jogador abre inteira na telinha.
+        int maximo = comentarista == null ? 220 : 320;
+        if (texto.Length > maximo) texto = texto[..maximo].TrimEnd() + "...";
         var p = new StackPanel();
         p.Children.Add(new TextBlock { Text = comentarista != null ? $"{comentarista} em {jogo}" : $"Resposta sobre {jogo}", FontSize = Math.Max(13, letra * 0.72), FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
         p.Children.Add(new TextBlock { Text = texto, FontSize = letra, LineHeight = Math.Round(letra * 1.42), FontWeight = letra > 14 ? FontWeights.Medium : FontWeights.Normal, Foreground = C("Texto"), Margin = new Thickness(0, 5, 0, 8) });
@@ -405,6 +407,11 @@ static class Amostras
         v.Left = -9000;
         v.Show();
         Foto((FrameworkElement)v.Content, Path.Combine(saida, "aviso-participativo.png"));
+        // O pior caso: a análise mais comprida, com a letra maior.
+        v = App.CriarAviso(nome, "A horta cobre o verão, mas o depósito enche em dois dias e o que sobra estraga no sol. Faça um segundo depósito coberto ao lado da cozinha antes do outono: a colheita grande chega junto com o frio, e ali ninguém anda à toa.", cfg.Atalho, "Sancho", cfg: new Config { AvisoTamanho = 2 });
+        v.Left = -9000;
+        v.Show();
+        Foto((FrameworkElement)v.Content, Path.Combine(saida, "aviso-participativo-grande.png"));
     }
 
     static void Foto(FrameworkElement e, string arquivo)

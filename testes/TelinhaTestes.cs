@@ -69,6 +69,21 @@ public class TelinhaTestes
     }
 
     [Fact]
+    public void Aviso_de_comentario_cabe_mais_texto_que_o_de_resposta() => NaTela(() =>
+    {
+        string Mostrado(string texto, string? quem)
+        {
+            var a = App.CriarAviso("Jogo X", texto, "F8", quem);
+            try { return ((TextBlock)((StackPanel)((Border)a.Content).Child).Children[1]).Text; }
+            finally { a.Close(); }
+        }
+        var analise = new string('a', 300);
+        Assert.Equal(analise, Mostrado(analise, "Eva"));
+        Assert.Equal(new string('a', 320) + "...", Mostrado(new string('a', 900), "Eva")); // a IA não enche a tela do jogo
+        Assert.Equal(new string('a', 220) + "...", Mostrado(analise, null));
+    });
+
+    [Fact]
     public void Build_e_montagem_na_telinha() => NaTela(() =>
     {
         var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
