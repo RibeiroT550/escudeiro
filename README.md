@@ -6,17 +6,19 @@ O HudMate não tem IA própria. Ele grava a pergunta e o print numa pasta, e a I
 
 ![RimWorld: a planta de uma base para 10 colonos na telinha e, ao lado, a ala dos quartos já construída no jogo](docs/rimworld-planta.jpg)
 
-| The Witcher 3: "tem algum item secreto perto de mim?" | 7 Billion Humans: "não consigo passar desta tela" |
+| Space Engineers 2: um totem em 3D, montado peça por peça | Diablo IV: a build para o seu nível |
 |---|---|
-| ![Resposta sobre o mapa de The Witcher 3, indicando onde achar dois diagramas de espadas](docs/witcher-3.jpg) | ![Passo a passo com o programa corrigido em 7 Billion Humans](docs/7-billion-humans.jpg) |
-| **Project Hospital: planta do primeiro ambulatório** | **Iron Nest: "acabei de começar, o que eu faço?"** |
-| ![Planta de um ambulatório com consultórios, recepção e sala de espera](docs/project-hospital.jpg) | ![Explicação dos primeiros passos em Iron Nest Heavy Turret Simulator](docs/iron-nest.jpg) |
+| ![Etapa de montagem do totem na telinha e, ao lado, o totem já construído no espaço](docs/space-engineers-2.jpg) | ![Build de Mago de Nevasca, com o que pegar no nível 5, a barra e os equipamentos, ao lado da árvore de habilidades](docs/diablo-4.jpg) |
+| **The Witcher 3: "tem algum item secreto próximo de onde estou?"** | **Space Haven: a planta da nave inicial** |
+| ![Resposta sobre o mapa de The Witcher 3, indicando onde achar dois diagramas de espadas](docs/witcher-3.jpg) | ![Planta de uma nave para quatro tripulantes, com dormitório, refeitório, oficina e corredor central](docs/space-haven.jpg) |
+| **7 Billion Humans: "não consigo passar desta tela"** | **Iron Nest: "acabei de começar, o que eu faço?"** |
+| ![Passo a passo com o programa corrigido em 7 Billion Humans](docs/7-billion-humans.jpg) | ![Explicação dos primeiros passos em Iron Nest Heavy Turret Simulator](docs/iron-nest.jpg) |
 
 A IA também pode comentar a partida sozinha, se você ligar. Aqui ela ganhou o nome de Eva:
 
 ![Comentário da Eva sobre a colônia de RimWorld: falta defesa e pouca gente na ativa](docs/rimworld-comentario.jpg)
 
-<sub>Perguntas e respostas reais, dadas por IA durante o desenvolvimento, que podem conter erros. As imagens juntam a telinha do HudMate a prints das partidas. Os jogos e suas marcas pertencem aos respectivos donos, sem ligação com este projeto.</sub>
+<sub>Perguntas e respostas reais, dadas por IA durante o desenvolvimento, que podem conter erros. As imagens juntam a telinha do HudMate a prints das partidas, nem sempre do mesmo instante. Os jogos e suas marcas pertencem aos respectivos donos, sem ligação com este projeto.</sub>
 
 A planta segue a regra de construção de cada jogo (parede que ocupa um bloco ou que fica na linha), mostra a distância até rios, montanhas e estradas, e tem vistas superior, frontal e lateral para jogos em 3D. Quando você pergunta onde fica algo, a resposta pode vir com um mapa marcado.
 
