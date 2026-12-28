@@ -40,7 +40,7 @@ HudMate was called **Escudeiro** up to version 0.21. If you already used it, you
 
 ## How to use
 
-1. Download `HudMate.exe` from the [releases page](https://github.com/RibeiroT550/escudeiro/releases). No installation needed.
+1. Download `HudMate.exe` from the [releases page](https://github.com/RibeiroT550/hudmate/releases). No installation needed.
 2. Open it and confirm the suggested folder.
 3. Open your AI in that folder and paste the prompt ("Copy prompt" button). It is a short text that tells the AI to read the full instructions in `PROMPT.md`, in the same folder.
 4. In the game, press the shortcut shown in the window. When you close the window, HudMate keeps running, in the icon near the clock.
@@ -92,8 +92,10 @@ Get-FileHash .\HudMate.exe -Algorithm SHA256
 The result must match the `HudMate.exe.sha256` file of the same version. With the [GitHub CLI](https://cli.github.com), you can also confirm that the file came from this code:
 
 ```powershell
-gh attestation verify .\HudMate.exe --repo RibeiroT550/escudeiro
+gh attestation verify .\HudMate.exe --repo RibeiroT550/hudmate
 ```
+
+Version 0.24.0 was signed before the repository was renamed: for that one, use `--repo RibeiroT550/escudeiro`.
 
 ## Privacy
 

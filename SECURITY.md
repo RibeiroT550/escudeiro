@@ -2,7 +2,7 @@
 
 [Português abaixo](#segurança)
 
-Found a flaw? **Don't open a public issue.** Use [Security → Report a vulnerability](https://github.com/RibeiroT550/escudeiro/security/advisories/new), which only the author sees. Say how to reproduce it and what the impact is. Don't include personal data or other people's screenshots.
+Found a flaw? **Don't open a public issue.** Use [Security → Report a vulnerability](https://github.com/RibeiroT550/hudmate/security/advisories/new), which only the author sees. Say how to reproduce it and what the impact is. Don't include personal data or other people's screenshots.
 
 Only the latest version gets fixes.
 
@@ -17,7 +17,7 @@ Known limit: the AI is a separate program, with the permissions the user gives i
 
 # Segurança
 
-Achou uma falha? **Não abra uma issue pública.** Use [Security → Report a vulnerability](https://github.com/RibeiroT550/escudeiro/security/advisories/new), que só o autor vê. Conte como reproduzir e qual o impacto. Não inclua dados pessoais nem prints de outras pessoas.
+Achou uma falha? **Não abra uma issue pública.** Use [Security → Report a vulnerability](https://github.com/RibeiroT550/hudmate/security/advisories/new), que só o autor vê. Conte como reproduzir e qual o impacto. Não inclua dados pessoais nem prints de outras pessoas.
 
 Só a versão mais recente recebe correções.
 

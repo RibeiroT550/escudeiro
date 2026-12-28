@@ -13,7 +13,7 @@
     <Product>HudMate</Product>
     <Copyright>Copyright (C) 2026 Thiago Augusto Ribeiro</Copyright>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/RibeiroT550/escudeiro</RepositoryUrl>
+    <RepositoryUrl>https://github.com/RibeiroT550/hudmate</RepositoryUrl>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
   </PropertyGroup>

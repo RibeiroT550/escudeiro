@@ -192,6 +192,7 @@ Veio de uma revisão das 23 telas e de uma partida real de Space Haven.
 - **Por quê:** "Escudeiro" não funciona fora do Brasil. HUD é a palavra que jogadores de qualquer país usam para o que aparece na tela, e *mate* é parceiro.
 - **"Escudeiro" continua sendo o companheiro** que o jogador batiza nas configurações. O app é o HudMate.
 - **Nada do jogador muda de lugar:** quem já tem `%APPDATA%\Escudeiro` ou a pasta `Escudeiro` continua nelas; só instalações novas criam `HudMate`.
+- **Repositório no GitHub:** virou `hudmate` em 2026-12-28, depois da 0.24.0. O endereço antigo redireciona enquanto ninguém criar outro repositório `escudeiro` na conta.
 - **Continuam com o nome antigo, de propósito:** a pasta oculta `.escudeiro` (está nas permissões que as IAs já receberam), o registro de início do Windows e a trava de uma cópia só (assim a versão antiga e a nova não abrem juntas). O projeto, o namespace e o repositório também, até o autor decidir renomear o repositório.
 - **Início com o Windows:** se o exe registrado não existe mais, passa a apontar para o que está aberto.
 
