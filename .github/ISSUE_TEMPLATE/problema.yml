@@ -1,35 +1,37 @@
-name: Reportar problema
-description: Algo não funcionou como deveria
+name: Report a problem / Reportar problema
+description: Something didn't work as it should / Algo não funcionou como deveria
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
+        **This page is public.** Before attaching a screenshot, check that it shows no conversations, names, e-mails or other personal data. Paths like `C:\Users\your-name` also show your name.
+
         **Esta página é pública.** Antes de anexar um print, confira se ele não mostra conversas, nomes, e-mails ou outros dados pessoais. Caminhos como `C:\Users\seu-nome` também mostram o seu nome.
   - type: textarea
     id: ocorrido
     attributes:
-      label: O que aconteceu?
-      description: O que você fez, o que esperava e o que apareceu.
+      label: What happened? / O que aconteceu?
+      description: What you did, what you expected and what showed up. / O que você fez, o que esperava e o que apareceu.
     validations:
       required: true
   - type: input
     id: jogo
     attributes:
-      label: Jogo e modo de tela
-      placeholder: "Ex.: Minecraft, janela"
+      label: Game and screen mode / Jogo e modo de tela
+      placeholder: "Minecraft, windowed / janela"
   - type: input
     id: ia
     attributes:
-      label: Qual IA você usa?
-      placeholder: "Ex.: Claude Code, Antigravity"
+      label: Which AI do you use? / Qual IA você usa?
+      placeholder: "Claude Code, Antigravity"
   - type: input
     id: versao
     attributes:
-      label: Versão do Escudeiro
+      label: HudMate version / Versão do HudMate
     validations:
       required: true
   - type: input
     id: windows
     attributes:
-      label: Versão do Windows
+      label: Windows version / Versão do Windows

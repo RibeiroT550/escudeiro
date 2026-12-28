@@ -19,7 +19,7 @@ public class TelinhaTestes
         var t = new Thread(() =>
         {
             // Nunca "new App()": ele rodaria a inicialização de verdade, com a configuração de quem está testando.
-            _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown, Resources = new ResourceDictionary { Source = new Uri("/Escudeiro;component/Tema.xaml", UriKind.Relative) } };
+            _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown, Resources = new ResourceDictionary { Source = new Uri("/HudMate;component/Tema.xaml", UriKind.Relative) } };
             pronto.SetResult(System.Windows.Threading.Dispatcher.CurrentDispatcher);
             System.Windows.Threading.Dispatcher.Run();
         }) { IsBackground = true };
@@ -69,6 +69,97 @@ public class TelinhaTestes
     }
 
     [Fact]
+    public void Aviso_de_comentario_cabe_mais_texto_que_o_de_resposta() => NaTela(() =>
+    {
+        string Mostrado(string texto, string? quem)
+        {
+            var a = App.CriarAviso("Jogo X", texto, "F8", quem);
+            try { return ((TextBlock)((StackPanel)((Border)a.Content).Child).Children[1]).Text; }
+            finally { a.Close(); }
+        }
+        var analise = new string('a', 300);
+        Assert.Equal(analise, Mostrado(analise, "Eva"));
+        Assert.Equal(new string('a', 320) + "...", Mostrado(new string('a', 900), "Eva")); // a IA não enche a tela do jogo
+        Assert.Equal(new string('a', 220) + "...", Mostrado(analise, null));
+    });
+
+    [Fact]
+    public void Build_e_montagem_na_telinha() => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var p = new Ponte(Path.Combine(dir, "pasta"));
+            var cfg = Config.Abrir(Path.Combine(dir, "cfg"));
+            var o = new Overlay(cfg, p) { Left = -9000, Top = 0, ShowActivated = false };
+            FrameworkElement N(string n) => (FrameworkElement)o.FindName(n);
+            string Texto() { o.UpdateLayout(); return string.Join("|", Todos<TextBlock>(N("Conteudo")).Select(t => new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text)); }
+            void Tocar(string nome) { o.UpdateLayout(); Todos<ButtonBase>(N("Raiz")).First(b => AutomationProperties.GetName(b).StartsWith(nome)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); }
+            string Perguntar(string s) { ((TextBox)N("Campo")).Text = s; ((Button)N("Enviar")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); return Path.GetFileNameWithoutExtension(Directory.GetFiles(Path.Combine(dir, "pasta", "Jogo", "perguntas")).Order().Last()); }
+            void Responder(string id, string json) { File.WriteAllText(Path.Combine(dir, "pasta", "Jogo", "respostas", id + ".json"), json); o.Verificar(); }
+            string Pergunta(string id) => File.ReadAllText(Path.Combine(dir, "pasta", "Jogo", "perguntas", id + ".json"));
+
+            o.Abrir(new Jogo("Jogo", IntPtr.Zero, [1]));
+            Assert.NotEqual(Visibility.Visible, N("AbaBuild").Visibility);
+            var id = Perguntar("build?");
+            Assert.DoesNotContain("andamento\": [", Pergunta(id));
+            Responder(id, """{"texto":"ok","build":{"titulo":"Gelo","nivel":3,"etapas":[{"nivel":3,"faca":"Pegue Fireball"},{"nivel":5,"faca":"Pegue Hydra"}],"equipamento":[{"espaco":"Arma","procure":"gelo"},{"espaco":"Anel"}]}}""");
+            Assert.True(((RadioButton)N("AbaBuild")).IsChecked);
+            Assert.Contains("Pegue Fireball", Texto());
+            Tocar("Aumentar nível"); Tocar("Aumentar nível");
+            Assert.Contains("Agora: nível 5|Pegue Hydra", Texto());
+            var arma = Todos<CheckBox>(N("Conteudo")).First();
+            arma.IsChecked = true;
+            arma.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.Contains("1 de 2 prontos", Texto());
+            Assert.Contains(Todos<Button>(N("Sugestoes")), b => AutomationProperties.GetName(b) == "Vale trocar este item?");
+
+            // Fixada: só a faixa, sem cabeçalho.
+            o.Preparar("build", true);
+            Assert.Equal(Visibility.Collapsed, N("Cabecalho").Visibility);
+            Assert.Contains("Nível 5", Texto());
+            Assert.Contains("Procure: Anel", Texto());
+            o.Preparar("build", false);
+            Assert.Equal(Visibility.Visible, N("Cabecalho").Visibility);
+
+            id = Perguntar("planta");
+            Assert.Contains("build: nível 5", Pergunta(id));
+            Assert.Contains("equipamento pronto: Arma", Pergunta(id));
+            Responder(id, """{"texto":"ok","planta":{"unidade":"cubos","volumes":[{"nome":"Base","largura":4,"profundidade":4},{"nome":"Torre","x":1,"y":1,"z":1,"largura":2,"profundidade":2,"altura":3}]}}""");
+            Assert.Contains("Separe 28 cubos", Texto());
+            Tocar("Começar a montar"); Tocar("Próxima etapa");
+            Assert.Contains("Etapa 2 de 2|Torre", Texto());
+            Assert.Contains("Em cima de Base, na altura 1", Texto());
+            Todos<RadioButton>(N("Conteudo")).First(b => (string)b.Content == "Frontal").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.Contains("Vista de frente.", Texto());
+            id = Perguntar("troca?");
+            Assert.Contains("montando a etapa 2 de 2 (Torre)", Pergunta(id));
+            Responder(id, """{"texto":"","veredito":{"trocar":true,"resumo":"Melhor","contra":["Pesa"]}}""");
+            Assert.True(((RadioButton)N("AbaResposta")).IsChecked);
+            Assert.Contains("Troque|Melhor", Texto());
+
+            id = Perguntar("onde fico?");
+            Assert.Contains("\"desenho_atual\": null", Pergunta(id));
+            Responder(id, """{"texto":"ok","passos":["a"],"desenho":{"titulo":"Arena","formas":[{"tipo":"circulo","texto":"Chefe","x":40,"y":20,"largura":20,"altura":20},{"tipo":"seta","pontos":[[5,5],[5,5]]},{"tipo":"poligono","pontos":[[1,1],[9,1],[5,9]]}]}}""");
+            Assert.True(((RadioButton)N("AbaDesenho")).IsChecked);
+            Assert.Contains("Arena", Texto());
+            Assert.True(Todos<DesenhoLivre>(N("Conteudo")).Single().ActualHeight > 100);
+            Assert.Contains($"respostas/{id}.json", Pergunta(Perguntar("mude")).Split("desenho_atual")[1]);
+            o.Close();
+
+            // Fechou o app: continua de onde parou.
+            o = new Overlay(Config.Abrir(Path.Combine(dir, "cfg")), p) { Left = -9000, Top = 0, ShowActivated = false };
+            o.Abrir(new Jogo("Jogo", IntPtr.Zero, [1]));
+            o.Preparar("planta", false);
+            Assert.Contains("Etapa 2 de 2", Texto());
+            o.Preparar("build", false);
+            Assert.Contains("1 de 2 prontos", Texto());
+            o.Close();
+        }
+        finally { Directory.Delete(dir, true); }
+    });
+
+    [Fact]
     public void Ajuda_zoom_e_miniatura_na_telinha() => NaTela(() =>
     {
         var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
@@ -77,7 +168,7 @@ public class TelinhaTestes
             var ponte = new Ponte(Path.Combine(dir, "pasta"));
             var id = ponte.Perguntar("Jogo X", "a", "planta", null);
             File.WriteAllText(Path.Combine(ponte.Raiz, "Jogo X", "respostas", id + ".json"), System.Text.Json.JsonSerializer.Serialize(new Resposta { Texto = "ok", Planta = Casa() }, Ponte.Json));
-            using var s = Application.GetResourceStream(new Uri("/Escudeiro;component/Imagens/pix.png", UriKind.Relative)).Stream;
+            using var s = Application.GetResourceStream(new Uri("/HudMate;component/Imagens/pix.png", UriKind.Relative)).Stream;
             var m = new MemoryStream();
             s.CopyTo(m);
 
@@ -88,6 +179,22 @@ public class TelinhaTestes
 
             o.Abrir(new Jogo("Jogo X", IntPtr.Zero, m.ToArray()));
             Pronto();
+            // Com resposta na tela, as sugestões ocupam uma linha; o resto abre no botão.
+            int Linhas() => ((WrapPanel)o.FindName("Sugestoes")).Children.Cast<Button>().Where(b => b.IsVisible).Select(b => b.TranslatePoint(new(), o).Y).Distinct().Count();
+            Assert.Equal(1, Linhas());
+            Clicar("Mais sugestões");
+            Assert.True(Linhas() > 1);
+            Clicar("Menos sugestões");
+            Assert.Equal(1, Linhas());
+            // Sem IA, só o quadro com o botão avisa.
+            Assert.False(((UIElement)o.FindName("TextoEstado")).IsVisible);
+            Assert.Contains("Nenhuma IA ouvindo", ((TextBlock)o.FindName("TextoAndamento")).Text);
+            File.WriteAllText(Path.Combine(ponte.Raiz, ".escudeiro", "ia.txt"), "ouvindo");
+            o.Verificar();
+            Pronto();
+            Assert.Contains("está ouvindo", ((TextBlock)o.FindName("TextoEstado")).Text);
+            Assert.True(((UIElement)o.FindName("TextoEstado")).IsVisible);
+            Assert.False(((UIElement)o.FindName("Andamento")).IsVisible);
             var mini = Todos<Image>(o).Single(i => i.IsVisible);
             Assert.NotNull(mini.Source);
             var enviar = Todos<CheckBox>(o).First(c => (c.Content as string) == "Enviar print");
@@ -193,12 +300,16 @@ public class TelinhaTestes
             Assert.Null(Perguntar("só texto").Print);
             marcado.IsChecked = true;
 
-            // Junta cinco; o sexto não entra; tirar abre lugar.
+            // Junta cinco; o sexto entra e o mais antigo sai.
             for (byte i = 1; i <= 5; i++) { naTela = Tela((byte)(i * 20)); Clicar("Guardar este print"); Foco("OnDeactivated"); Foco("OnActivated"); }
             Assert.NotNull(B("Tirar o print 5"));
-            Assert.False(B("Guardar este print")!.IsEnabled);
+            naTela = Tela(120);
+            Foco("OnDeactivated"); Foco("OnActivated");
+            Clicar("Guardar este print");
+            Assert.NotNull(B("Tirar o print 5"));
+            Assert.Null(B("Tirar o print 6"));
             Assert.Empty(Directory.GetFiles(pastaPrints, "*-?.jpg")); // nada no disco antes de perguntar
-            Clicar("Tirar o print 1");
+            Clicar("Tirar o print 5");
             Assert.True(B("Guardar este print")!.IsEnabled);
             naTela = derrota;
             Foco("OnDeactivated"); Foco("OnActivated");
@@ -250,17 +361,31 @@ public class TelinhaTestes
             Clicar("Partidas");
             Chega(id, """{"texto":"resposta antiga","parece_nova_partida":true}""");
             Assert.Contains("recomeçou", ((TextBlock)o.FindName("AvisoPartidas")).Text); // a IA percebeu e o painel abriu
+            Assert.Equal("Partida 2", ((TextBox)o.FindName("CampoNova")).Text); // já com o nome sugerido
+            Clicar("Voltar");
             Clicar("Nova partida");
+            ((TextBox)o.FindName("CampoNova")).Text = "Colônia no gelo";
+            Clicar("Começar");
+            Assert.False(((UIElement)o.FindName("PainelPartidas")).IsVisible); // o menu fecha
             Assert.DoesNotContain("resposta antiga", Texto());
-            Assert.Equal("Partida 2", ((TextBlock)o.FindName("NomePartida")).Text);
+            Assert.Equal("Colônia no gelo", ((TextBlock)o.FindName("NomePartida")).Text);
+            Clicar("Partidas");
             Assert.False(B("Nova partida")!.IsEnabled); // já está em branco
+            Clicar("Partidas");
             Chega(Perguntar("segunda"), """{"texto":"resposta nova"}""");
             Assert.Contains("resposta nova", Texto());
-            ((TextBox)o.FindName("CampoPartida")).Text = "Colônia no gelo";
-            Clicar("Continuar Partida 1"); // guarda também o nome digitado
+            Clicar("Partidas");
+            Clicar("Mudar o nome desta partida");
+            var campo = Todos<TextBox>((DependencyObject)o.FindName("ListaPartidas")).Single();
+            campo.Text = "Base no gelo";
+            campo.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(o)!, 0, System.Windows.Input.Key.Enter) { RoutedEvent = UIElement.PreviewKeyDownEvent });
+            Pronto();
+            Assert.Equal("Base no gelo", ((TextBlock)o.FindName("NomePartida")).Text);
+            Clicar("Continuar Partida 1");
             Assert.Contains("resposta antiga", Texto());
             Assert.DoesNotContain("resposta nova", Texto());
-            Assert.NotNull(B("Continuar Colônia no gelo"));
+            Clicar("Partidas");
+            Assert.NotNull(B("Continuar Base no gelo"));
             Assert.Equal(["Jogo P", "Jogo P"], avisos);
             o.Close();
         }
@@ -275,7 +400,7 @@ public class TelinhaTestes
         {
             Ponte? ponte = null;
             var cfg = Config.Abrir(dir);
-            Ajustes Nova() { var a = new Ajustes(cfg, _ => null, _ => true, (_, _) => null, () => ponte) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false }; a.Show(); return a; }
+            Ajustes Nova() { var a = new Ajustes(cfg, _ => null, _ => true, _ => true, (_, _) => null, () => ponte) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false }; a.Show(); return a; }
             string T(Ajustes a, string n) => ((TextBlock)a.FindName(n)).Text;
             var j = Nova();
             Assert.False(((UIElement)j.FindName("Situacao")).IsVisible); // primeira vez: explica antes
@@ -295,6 +420,12 @@ public class TelinhaTestes
             j = Nova();
             Assert.Contains("outro programa", T(j, "TextoSituacao"));
             Assert.Equal("Sua IA está conectada.", T(j, "TextoIA"));
+            Assert.DoesNotContain("para de funcionar", T(j, "DicaAtalho"));
+            j.Close();
+            // Quem já está com um atalho que atrapalha é avisado ao abrir.
+            cfg.Atalho = "Ctrl+A";
+            j = Nova();
+            Assert.Contains("Ctrl+A (selecionar tudo) para de funcionar", T(j, "DicaAtalho"));
             j.Close();
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
@@ -332,12 +463,28 @@ public class TelinhaTestes
             Marcar("Humor"); // o último não sai
             Assert.Equal(["humor"], Config.Abrir(dir).ParticipaEstilos);
 
-            // Lendo a resposta quando o comentário chega: ela não some.
-            o.Comentario("Jogo Z", "x-c", new Resposta { Texto = "um comentário" });
+            // Lendo a resposta quando o comentário chega: ela não some, e a aba avisa.
+            var aba = (RadioButton)o.FindName("AbaComentarios");
+            cfg.NomeEscudeiro = "Sancho";
+            ((RadioButton)o.FindName("AbaResposta")).IsChecked = true;
+            Pronto();
+            var c1 = ponte.Perguntar("Jogo Z", "", "participativo", null, estilo: "humor");
+            o.Comentario("Jogo Z", c1, new Resposta { Texto = "um comentário" });
             Pronto();
             Assert.Contains("minha resposta", Texto());
-            Clicar("Versão seguinte");
+            Assert.Equal("Sancho (1)", aba.Content);
+            aba.IsChecked = true;
+            Pronto();
+            Assert.True(o.VendoComentarios);
+            Assert.Equal("Sancho", aba.Content);
+            Assert.Contains("Sancho  Humor", Texto());
             Assert.Contains("um comentário", Texto());
+            Assert.DoesNotContain("minha resposta", Texto());
+
+            // "Comentar agora" mostra o motivo quando não dá.
+            o.PedirComentario = _ => "Sua IA não está ouvindo agora.";
+            Clicar("Comentar agora");
+            Assert.Contains("não está ouvindo", ((TextBlock)o.FindName("TextoParticipa")).Text);
 
             Clicar("Desligar");
             Assert.Empty(Config.Abrir(dir).ParticipaEm);
@@ -347,6 +494,122 @@ public class TelinhaTestes
             o.Close();
         }
         finally { Directory.Delete(dir, true); }
+    });
+
+    static string Desenhar(string arquivo, int l, int a, System.Windows.Media.Imaging.BitmapEncoder e, System.Windows.Media.Imaging.BitmapMetadata? dados = null)
+    {
+        var b = System.Windows.Media.Imaging.BitmapSource.Create(l, a, 96, 96, PixelFormats.Bgr24, null, new byte[l * 3 * a], l * 3);
+        e.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(b, null, dados, null));
+        using var f = File.Create(arquivo);
+        e.Save(f);
+        return arquivo;
+    }
+
+    [Fact]
+    public void Imagem_do_jogador_abre_e_so_vai_para_a_IA_se_ele_marcar() => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var ponte = new Ponte(Path.Combine(dir, "pasta"));
+            var o = new Overlay(Config.Abrir(dir), ponte) { Left = -9000, Top = 0, ShowActivated = false };
+            void Pronto() => o.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            FrameworkElement N(string n) => (FrameworkElement)o.FindName(n);
+            void Clicar(string nome) { Todos<ButtonBase>(o).First(b => b.IsVisible && ((b.Content as string) == nome || AutomationProperties.GetName(b).StartsWith(nome))).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); Pronto(); }
+            CheckBox Enviar() => Todos<CheckBox>(N("Conteudo")).Single();
+            string prints = Path.Combine(ponte.Raiz, "Jogo X", "prints");
+            string Perguntar(string s) { ((TextBox)N("Campo")).Text = s; Clicar("Perguntar"); return File.ReadAllText(Directory.GetFiles(Path.Combine(ponte.Raiz, "Jogo X", "perguntas")).Order().Last()); }
+
+            foreach (var n in new[] { "a", "b" }) File.WriteAllText(Path.Combine(ponte.Raiz, "Jogo X", "respostas", ponte.Perguntar("Jogo X", n, "geral", null) + ".json"), """{"texto":"ok"}""");
+            o.Abrir(new Jogo("Jogo X", IntPtr.Zero, null));
+            Pronto();
+            Assert.False(N("AbaImagem").IsVisible);
+
+            var dados = new System.Windows.Media.Imaging.BitmapMetadata("jpg");
+            dados.SetQuery("/app1/ifd/{ushort=271}", "CAMERA-SECRETA");
+            var foto = Desenhar(Path.Combine(dir, "mapa.jpg"), 300, 200, new System.Windows.Media.Imaging.JpegBitmapEncoder(), dados);
+            Assert.Contains("CAMERA-SECRETA", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(foto)));
+            Assert.Null(o.AbrirImagem(foto));
+            File.Move(foto, foto = Path.Combine(dir, "movida.jpg")); // aberta, não prende o arquivo do jogador
+            Pronto();
+            Assert.True(((RadioButton)N("AbaImagem")).IsChecked);
+            Assert.False(Enviar().IsChecked);
+            Assert.DoesNotContain("2 de 2", Todos<TextBlock>(N("Conteudo")).Select(t => t.Text)); // versões são das respostas
+
+            // Sem marcar, nada vai.
+            Assert.Contains("\"imagem_do_jogador\": null", Perguntar("um"));
+            Assert.False(Directory.Exists(prints));
+            Clicar("Cancelar");
+
+            // Marcada, vai uma cópia sem os dados escondidos, e só naquela pergunta.
+            Enviar().IsChecked = true;
+            Enviar().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert.True(N("Guardados").IsVisible);
+            Assert.Matches("\"imagem_do_jogador\": \"Jogo X/prints/.+-imagem.jpg\"", Perguntar("dois"));
+            Assert.DoesNotContain("CAMERA-SECRETA", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Directory.GetFiles(prints).Single())));
+            Assert.False(Enviar().IsChecked);
+            Clicar("Cancelar"); // desistiu: a cópia some e a marca volta
+            Assert.Empty(Directory.GetFiles(prints));
+            Assert.True(Enviar().IsChecked);
+
+            // Arquivo ruim não derruba a telinha nem tira a imagem que estava aberta.
+            File.WriteAllText(Path.Combine(dir, "falso.png"), "MZ isto é um programa");
+            Assert.Contains("JPG e PNG", o.AbrirImagem(Path.Combine(dir, "falso.png")));
+            Assert.Contains("JPG e PNG", o.AbrirImagem(Desenhar(Path.Combine(dir, "gif.jpg"), 10, 10, new System.Windows.Media.Imaging.GifBitmapEncoder())));
+            Assert.Contains("Não consegui", o.AbrirImagem(Path.Combine(dir, "sumiu.png")));
+            var cortado = Path.Combine(dir, "cortado.png");
+            File.WriteAllBytes(cortado, File.ReadAllBytes(Desenhar(Path.Combine(dir, "bom.png"), 400, 400, new System.Windows.Media.Imaging.PngBitmapEncoder()))[..60]);
+            Assert.NotNull(o.AbrirImagem(cortado));
+            using (var f = File.Create(Path.Combine(dir, "pesado.png"))) f.SetLength(31L * 1024 * 1024);
+            Assert.Contains("30 MB", o.AbrirImagem(Path.Combine(dir, "pesado.png")));
+            Assert.Contains("mapa.jpg", Todos<TextBlock>(N("Conteudo")).Select(t => t.Text));
+
+            // Guia comprido não passa da janela, aberto nem fixado.
+            Assert.Null(o.AbrirImagem(Desenhar(Path.Combine(dir, "guia.png"), 200, 3000, new System.Windows.Media.Imaging.PngBitmapEncoder())));
+            Pronto();
+            Assert.InRange(Todos<VisaoImagem>(N("Conteudo")).Single().ActualHeight, 100, N("Rolagem").ActualHeight);
+            o.Preparar("imagem", true);
+            Pronto();
+            Assert.InRange(N("Painel").ActualHeight, 200, o.ActualHeight);
+            Assert.Empty(Todos<CheckBox>(N("Conteudo")));
+            o.Preparar("imagem", false);
+            Pronto();
+
+            // Cada jogo tem a sua.
+            o.Abrir(new Jogo("Outro", IntPtr.Zero, null));
+            Pronto();
+            Assert.False(N("AbaImagem").IsVisible);
+            o.Abrir(new Jogo("Jogo X", IntPtr.Zero, null));
+            o.Preparar("imagem", false);
+            Pronto();
+            Clicar("Tirar a imagem");
+            Assert.False(N("AbaImagem").IsVisible);
+            o.Close();
+        }
+        finally { Directory.Delete(dir, true); }
+    });
+
+    [Fact]
+    public void Gestos_na_imagem() => NaTela(() =>
+    {
+        var i = new ImagemDoJogador { Nome = "a", Img = System.Windows.Media.Imaging.BitmapSource.Create(1000, 1000, 96, 96, PixelFormats.Bgr24, null, new byte[3000 * 1000], 3000) };
+        var v = new VisaoImagem(i) { AlturaMaxima = 200 };
+        v.Measure(new Size(400, double.PositiveInfinity));
+        v.Arrange(new Rect(0, 0, 400, 200));
+        v.UpdateLayout();
+        Assert.Equal((1, 0, 0), (i.Z, i.X, i.Y)); // largura inteira, começando do alto
+        v.Arrastar(new(0, 40));
+        Assert.Equal(100, i.Y, 3); // 40 px = 100 pontos
+        v.Arrastar(new(0, 9999));
+        Assert.Equal(500, i.Y, 3); // para na borda
+        v.Arrastar(new(0, -9999));
+        Assert.True(v.Rodar(new(100, 100), 120));
+        Assert.Equal((1.25, 50, 50), (Math.Round(i.Z, 3), Math.Round(i.X, 3), Math.Round(i.Y, 3))); // o ponto sob o mouse ficou parado
+        v.VerTudo();
+        Assert.Equal((0.5, -500), (i.Z, i.X)); // inteira, no meio
+        Assert.False(v.Rodar(new(100, 100), -120)); // a roda volta a rolar a telinha
+        for (int n = 0; n < 50; n++) v.Aproximar(true);
+        Assert.True(v.NoMaximo);
     });
 
     [Theory]

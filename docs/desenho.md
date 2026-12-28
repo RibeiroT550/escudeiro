@@ -106,3 +106,104 @@ fixar na tela, escolha da pasta, prompt testado com o Claude Code.
 - Teste em 2026-12-26: Steam, Fandom, Modrinth e Maxroll aceitam leitura automática; Nexus Mods, CurseForge, Icy Veins e PCGamingWiki responderam 403. Por isso a IA usa o resultado da busca e não tenta contornar.
 - YouTube só por título e descrição, até 2 vídeos.
 - **Participativo:** um ou mais estilos (análise, dica, humor), usados em rodízio na ordem da tela. O antigo "surpresa" virou todos marcados.
+
+## Versão 0.13 (2026-12-26): Participativo visível e menu de partidas
+
+- **Falha corrigida:** o Participativo parava de contar com a telinha aberta, mesmo com o jogo em foco. Quem joga com ela ao lado nunca recebia comentário, e o ícone verde não dizia nada. Agora conta sempre que o jogo está em foco.
+- **Sem silêncio:** a aba diz quanto falta ou por que ainda não veio nada (IA desconectada, jogo coberto, cena parada). "Comentar agora" pede um na hora.
+- **Aba própria:** comentários saíram de "Resposta". Ficam na aba, do mais novo ao mais antigo, com contagem de não lidos. O aviso sobre o jogo fica ao lado da telinha, não por cima.
+- **Nome do escudeiro:** opcional, nas configurações. Só aparece na tela: aba, aviso e situação da IA. A IA não o recebe; quando recebia, chamava o jogador por ele.
+- **Partidas:** menu que desce do nome, por cima do conteúdo. A atual vem marcada, as outras continuam com um clique, e a nova pede o nome na criação. A última pergunta ajuda a reconhecer cada uma.
+
+## Versão 0.14 (2026-12-26): jogar sem mouse e sem trocar os nomes
+
+- **Atalho de print próprio:** continua sendo o de abrir com Shift, agora visível nas configurações e trocável. Funciona com a telinha fechada e avisa na tela.
+- **Sempre os 5 últimos:** o sexto print entra e o mais antigo sai. Antes o atalho recusava, e no meio do jogo não dá para escolher qual tirar.
+
+## Versão 0.15 (2026-12-26): builds e montagem peça por peça
+
+- **Por que:** no Diablo IV a resposta era boa, mas misturava rota, habilidades e todas as classes. No Space Engineers 2 a planta estava certa (sem peça solta nem sobreposta) e a construção saiu diferente: era difícil de ler, não de calcular.
+- **O programa faz a conta, a IA dá o conteúdo.** Ordem de montagem, encaixe, soma de blocos, etapa do nível e o que mudou na barra saem do código, sempre iguais, sem gastar resposta da IA.
+- **Montar:** cada etapa é uma peça (iguais, juntas) que encosta no que já está pronto. Frente e lado, o resto apagado, e o encaixe em palavras. Peça que não encosta em nada vira aviso.
+- **Build:** uma aba própria, com o caminho inteiro numa resposta só. O jogador muda o nível e o app mostra a etapa; sem nível, anda por etapas com nome. Fixada, vira uma faixa.
+- **Vale trocar?** O veredito vem primeiro, os motivos depois, com sinal além da cor.
+- O ponto em que o jogador parou fica nas configurações do app e segue junto na próxima pergunta (`andamento`).
+- **HTML feito pela IA:** avaliado e deixado de fora. Rodaria código da resposta no PC do jogador, com aparência diferente a cada vez, e o controle do Windows para isso não convive bem com janela transparente.
+
+## Versão 0.16 (2026-12-26): ferramentas para a IA
+
+- **Quadro livre (`desenho`):** caixa, círculo, linha, seta, polígono e texto numa grade, com cores por sentido. A IA escolhe as formas; letra, traço, contraste e o lugar dos nomes são do app. Substitui a ideia do HTML sem rodar nada que venha da resposta.
+- **Conferidor:** a IA grava `ID.rascunho` e roda `entregar.ps1`, que pede ao app aberto para medir. Certo, o rascunho vira `ID.json` e aparece. Errado, volta a lista do que corrigir. A conta é a mesma que desenha a tela, então não há duas regras para manter.
+- **O jogador nunca fica preso:** na terceira tentativa entrega com avisos, e sem o app aberto entrega sem conferir. Resposta só de texto vai direto, sem esse passo.
+- **Só incomoda por erro que o jogador notaria.** Sugestão comprida ou cor faltando vão na lista apenas quando já há algo a corrigir. Nas 24 respostas reais guardadas até aqui, só apontou plantas feitas antes de existir o campo `parede`.
+- O pedido aceita só um rascunho dentro de `respostas`: não serve para ler outro arquivo.
+
+## Versão 0.17 (2026-12-26): Participativo vê os últimos 30 segundos
+
+- **Tira de quadros:** nos 30 segundos antes do comentário, um quadro a cada 5 segundos, e depois a tela de agora, tudo numa imagem de até 1568 pontos. Funciona com qualquer IA que veja imagem, do mesmo jeito de antes: sem chave, sem vídeo e sem conversa à parte.
+- **Não grava a partida:** fora desses 30 segundos nada é capturado, para não pesar no jogo. Os quadros ficam na memória; a imagem sai do disco depois do comentário.
+- **Cena parada não se repete.** Se nada mudou, vai só um print, como antes.
+- **"Comentar agora"** usa os quadros que houver; em geral, vai só a tela do momento.
+- **Limpeza automática, ligada de fábrica:** 30 dias ou 500 MB, o que vier primeiro, para a Lixeira. Troca a opção antiga, que vinha desligada: quem a tinha recusado passa a ter a limpeza ligada e precisa desligar de novo. Imagens de comentário que sobraram de um fechamento são apagadas.
+
+## Versão 0.18 (2026-12-26): melhores momentos e avisos legíveis
+
+Veio do teste num jogo de muita ação: a IA levou de 13 a 15 segundos, o aviso sumia antes de ser lido, e os 30 segundos finais eram só 5% de um intervalo de 10 minutos.
+
+- **Melhores momentos:** o intervalo inteiro é dividido em seis pedaços, e de cada um fica o quadro em que mais coisa mudou. Dividir garante começo, meio e fim; só escolher os maiores daria seis quadros da mesma explosão. A imagem tem o mesmo tamanho, então o custo é igual.
+- **Uma olhada a cada 5 a 30 segundos,** conforme o intervalo, já reduzida.
+- **Mostrar na calmaria:** quem espera é a resposta pronta, não o pedido, por no máximo 20 segundos. Calmaria é a tela mudar menos que o normal daquele jogo. É aproximação: câmera girando também conta como ação.
+- **Comentário de até 100 letras** e sem ordem urgente, que sempre chegaria tarde.
+- **Avisos:** tamanho, tempo e fundo. O padrão passou para grande, 20 segundos e fundo 30% transparente.
+
+## Versão 0.19 (2026-12-26): gastar menos da IA
+
+Medido numa partida real (Sonnet, 8 comentários): a sessão abriu com 108 mil tokens antes de ler o Escudeiro, e cada comentário fez 4 chamadas, todas relendo isso. Cerca de 66% do gasto vinha do que a pessoa tem instalado, não do Escudeiro.
+
+- **Abrir o Claude Code leve (opcional):** terminal na pasta, só com as permissões do Escudeiro, sem MCPs e com 7 ferramentas. O começo da conversa cai de 167 mil para uns 42 mil caracteres no Claude do terminal, sem contar os conectores do app. O caminho de copiar o prompt continua igual para qualquer IA.
+- No app do Claude, um arquivo na pasta não desliga conectores (limite do app, segundo a documentação).
+- **Print num lugar fixo (`.escudeiro/print.jpg`):** a IA abre a pergunta e a imagem de uma vez. De 4 chamadas para 3. A cópia é apagada junto com o print.
+- **Análises variadas** e **aviso de atalho comum**, como Ctrl+A.
+
+## Versão 0.20 (2026-12-27): leitura e espaço para a resposta
+
+Veio de uma revisão das 23 telas e de uma partida real de Space Haven.
+
+- **Conferidor que não respondia:** o app conferia em 0,2 s, mas o Windows recusava a troca do `conferido.txt`, porque o script lia o antigo sem parar. A planta saiu sem conferência. O script agora apaga o antigo antes de pedir, e o app tenta de novo por até 0,2 s.
+- **Fundo 20% transparente para quem instala agora** (era 55%). Sobre cenário claro, o texto secundário ficava com contraste perto de 2; o recomendado é 4,5. Quem já escolheu um valor continua com ele.
+- **O controle de transparência fica no rodapé.** Pensou-se em levá-lo às configurações, mas na partida ele foi mexido no meio do jogo.
+- **Sugestões em uma linha** quando há resposta na tela; as outras abrem na seta, e Ctrl+número continua valendo para todas.
+- **Um aviso só quando não há IA ouvindo,** no quadro que tem o botão.
+- **"Conectar a IA" enxuto:** botão primeiro e detalhes em "Saiba mais". O aviso de segurança continua sempre à vista.
+- **Aviso sobre o jogo** sem traço solto no meio da frase, e **nome do cômodo** que não tapa o móvel na planta.
+- **Exemplo das instruções corrigido:** a prisão ganhou porta e o mapa tem três referências que batem. A IA copia o exemplo.
+- **Conversa nova por jogo:** virou dica em "Saiba mais". Com dois jogos na mesma conversa, a releitura passou de 108 mil para 232 mil tokens.
+
+## Versão 0.21 (2026-12-27): abrir uma imagem do PC
+
+- **O jogador baixa e escolhe; o app não busca nada na internet.** Vídeo e imagem da internet dentro da telinha foram avaliados e deixados de fora: exigiriam um navegador embutido ou acesso à internet.
+- **Escolhe no app, não pedindo à IA:** abre na hora, sem gasto, sem IA conectada e sem dar a ela acesso a outras pastas.
+- **Só JPG e PNG, conferidos pelo conteúdo,** até 30 MB e 100 milhões de pontos. WebP fica de fora porque depende de um componente que nem todo Windows tem.
+- **Para a IA, só se marcar,** e vale para uma pergunta. Vai uma cópia redesenhada, sem os dados escondidos do arquivo, em `imagem_do_jogador`.
+- **Uma imagem por jogo, só na memória:** fechar o Escudeiro a esquece; o arquivo continua onde estava.
+
+## Versão 0.22 (2026-12-27): o app passa a se chamar HudMate
+
+- **Por quê:** "Escudeiro" não funciona fora do Brasil. HUD é a palavra que jogadores de qualquer país usam para o que aparece na tela, e *mate* é parceiro.
+- **"Escudeiro" continua sendo o companheiro** que o jogador batiza nas configurações. O app é o HudMate.
+- **Nada do jogador muda de lugar:** quem já tem `%APPDATA%\Escudeiro` ou a pasta `Escudeiro` continua nelas; só instalações novas criam `HudMate`.
+- **Continuam com o nome antigo, de propósito:** a pasta oculta `.escudeiro` (está nas permissões que as IAs já receberam), o registro de início do Windows e a trava de uma cópia só (assim a versão antiga e a nova não abrem juntas). O projeto, o namespace e o repositório também, até o autor decidir renomear o repositório.
+- **Início com o Windows:** se o exe registrado não existe mais, passa a apontar para o que está aberto.
+
+## Versão 0.23 (2026-12-28): análises e dicas com mais espaço
+
+- **Análise e dica: até 220 letras** (eram 100), em uma ou duas frases, para caber o porquê ou o como. A piada continua em 100: comprida, perde a graça.
+- **O aviso só corta o comentário depois de 320 letras,** com folga para a IA que passa um pouco. O resumo de uma resposta continua em 220, porque ela abre inteira na telinha.
+
+## Versão 0.24 (2026-12-28): inglês
+
+- **Português se o Windows estiver em português, inglês para o resto.** Os botões PT e EN, no alto das configurações, trocam na hora: as janelas são refeitas, para nada ficar no idioma anterior.
+- **O texto em português é a chave da tradução** (`src/Idiomas/en.json`). O código continua legível e um idioma novo é um arquivo a mais. O que faltar aparece em português, e um teste acusa.
+- **Um `PROMPT.md` só, em português,** com uma linha que manda a IA escrever no idioma do app. Duas versões das instruções acabariam diferentes. O idioma entra na versão das instruções, e a IA relê quando ele muda. O convite, que o jogador lê e cola, tem versão em inglês.
+- **Continuam em português:** o conferidor e os scripts, que só a IA lê, os nomes de campos e o cabeçalho "Como se constrói" da memória.
+- **Página do GitHub:** `README.md` em inglês e `README.pt-BR.md` em português. As imagens em inglês usam as mesmas respostas reais, traduzidas, e a legenda diz isso.

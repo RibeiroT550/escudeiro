@@ -5,7 +5,7 @@ namespace Escudeiro;
 
 /// O id não muda quando o jogador troca o nome: é por ele que a IA sabe que a partida é outra.
 public record Partida(string Id, string Nome);
-public record PartidaGuardada(string Pasta, string Nome, int Perguntas, DateTime Ultima);
+public record PartidaGuardada(string Pasta, string Nome, int Perguntas, DateTime Ultima, string UltimaPergunta);
 /// O que vai em cada pergunta. Nova = ainda não houve nenhuma pergunta nela.
 public record PartidaDaPergunta(string Id, string Nome, bool Nova);
 
@@ -15,7 +15,7 @@ public partial class Ponte
 {
     static readonly string[] DaPartida = ["perguntas", "respostas", "prints", "tarefas.json", "memoria.md", "partida.json"];
 
-    public Partida PartidaAtual(string jogo) => LerPartida(Do(jogo)) ?? new Partida("1", "Partida 1");
+    public Partida PartidaAtual(string jogo) => LerPartida(Do(jogo)) ?? new Partida("1", Tr("Partida 1"));
 
     static Partida? LerPartida(string pasta)
     {
@@ -30,11 +30,24 @@ public partial class Ponte
     {
         var raiz = new DirectoryInfo(Do(jogo, "partidas"));
         if (!raiz.Exists) return [];
-        return [.. raiz.GetDirectories().Select(d =>
-        {
-            var q = PerguntasEm(d.FullName);
-            return new PartidaGuardada(d.Name, LerPartida(d.FullName)?.Nome ?? d.Name, q.Length, q.Length == 0 ? d.LastWriteTime : q.Max(f => f.LastWriteTime));
-        }).OrderByDescending(p => p.Ultima)];
+        return [.. raiz.GetDirectories().Select(d => Resumir(d, LerPartida(d.FullName)?.Nome ?? d.Name)).OrderByDescending(p => p.Ultima)];
+    }
+
+    public PartidaGuardada ResumoDaAtual(string jogo) => Resumir(new DirectoryInfo(Do(jogo)), PartidaAtual(jogo).Nome);
+
+    /// A última pergunta ajuda a lembrar qual partida é qual.
+    static PartidaGuardada Resumir(DirectoryInfo d, string nome)
+    {
+        var q = PerguntasEm(d.FullName);
+        return new PartidaGuardada(d.Name, nome, q.Length, q.Length == 0 ? d.LastWriteTime : q.Max(f => f.LastWriteTime), q.Length == 0 ? "" : LerPergunta(q.MaxBy(f => f.Name)!.FullName)?.Texto ?? "");
+    }
+
+    public string ProximoNome(string jogo)
+    {
+        var nomes = Partidas(jogo).Select(p => p.Nome).Append(PartidaAtual(jogo).Nome).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+        int n = nomes.Count + 1;
+        while (nomes.Contains(Trf($"Partida {n}"))) n++;
+        return Trf($"Partida {n}");
     }
 
     /// Sem pergunta, tarefa nem memória, não há o que guardar.
@@ -46,17 +59,15 @@ public partial class Ponte
     static string Curto(string nome) { nome = nome.Trim(); return nome.Length > 40 ? nome[..40].Trim() : nome; }
 
     /// Guarda a atual e começa outra em branco. As regras do jogo (jogo.md) continuam valendo.
-    public void NovaPartida(string jogo)
+    public void NovaPartida(string jogo, string? nome = null)
     {
         if (PartidaVazia(jogo)) return;
-        var nomes = Partidas(jogo).Select(p => p.Nome).Append(PartidaAtual(jogo).Nome).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
-        int n = nomes.Count + 1;
-        while (nomes.Contains($"Partida {n}")) n++;
+        nome = string.IsNullOrWhiteSpace(nome) ? ProximoNome(jogo) : Curto(nome);
         var regras = File.Exists(Do(jogo, "memoria.md")) && !File.Exists(Do(jogo, "jogo.md")) ? RegrasDoJogo(File.ReadAllText(Do(jogo, "memoria.md"))) : "";
         MoverTudo(Guardar(jogo));
         if (regras != "") Gravar(Do(jogo, "jogo.md"), regras);
         Directory.CreateDirectory(Do(jogo, "perguntas")); // é o que diz que a pasta é de um jogo nosso
-        Gravar(Do(jogo, "partida.json"), JsonSerializer.Serialize(new Partida(DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"), $"Partida {n}"), Json));
+        Gravar(Do(jogo, "partida.json"), JsonSerializer.Serialize(new Partida(DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"), nome), Json));
     }
 
     /// Até a 0.9 tudo ia para uma memória só. O que vale para qualquer partida: os mods e "Como se constrói".
@@ -76,7 +87,7 @@ public partial class Ponte
     public void ContinuarPartida(string jogo, string pasta)
     {
         var de = Do(jogo, "partidas", Path.GetFileName(pasta));
-        if (!Directory.Exists(de)) throw new IOException("Essa partida não está mais na pasta.");
+        if (!Directory.Exists(de)) throw new IOException(Tr("Essa partida não está mais na pasta."));
         bool vazia = PartidaVazia(jogo);
         var idas = Guardar(jogo);
         MoverTudo([.. idas, .. DaPartida.Select(x => (De: Path.Combine(de, x), Para: Do(jogo, x))).Where(m => Existe(m.De))]);

@@ -1,14 +1,16 @@
 <Window x:Class="Escudeiro.Ajustes"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Escudeiro" Width="600" SizeToContent="Height" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Title="HudMate" Width="600" SizeToContent="Height" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         Background="{StaticResource Fundo}" FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True">
   <Border x:Name="Raiz" Background="{StaticResource Fundo}"><ScrollViewer x:Name="Rolagem" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel Margin="28,14,28,26">
     <DockPanel Margin="0,0,0,18">
     <TextBlock x:Name="TextoVersao" DockPanel.Dock="Right" FontSize="13" Foreground="{StaticResource Texto2}" VerticalAlignment="Center"/>
+    <StackPanel x:Name="Idiomas" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center"/>
     <StackPanel x:Name="Abas" Orientation="Horizontal">
       <RadioButton x:Name="AbaConexao" Style="{StaticResource Aba}" FontSize="14" GroupName="x" Content="Conectar a IA" IsChecked="True" Checked="AoTrocarAba"/>
       <RadioButton x:Name="AbaJogos" Style="{StaticResource Aba}" FontSize="14" GroupName="x" Content="Meus jogos" Checked="AoTrocarAba"/>
+      <RadioButton x:Name="AbaAvisos" Style="{StaticResource Aba}" FontSize="14" GroupName="x" Content="Avisos" Checked="AoTrocarAba"/>
     </StackPanel>
     </DockPanel>
 
@@ -28,10 +30,10 @@
         </DockPanel>
       </Border>
       <TextBlock x:Name="Apresentacao" FontSize="14" Foreground="{StaticResource Texto2}" LineHeight="21"
-                 Text="O Escudeiro e a sua IA conversam por uma pasta do seu computador. Ele grava perguntas e prints nela, a IA lê e responde ali mesmo."/>
+                 Text="O HudMate e a sua IA conversam por uma pasta do seu computador. Ele grava perguntas e prints nela, a IA lê e responde ali mesmo."/>
 
-      <TextBlock x:Name="Passo1" Text="1. Pasta do Escudeiro" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,8"/>
-      <TextBox x:Name="CampoPasta" IsReadOnly="True" AutomationProperties.Name="Pasta do Escudeiro"/>
+      <TextBlock x:Name="Passo1" Text="1. Pasta do HudMate" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,8"/>
+      <TextBox x:Name="CampoPasta" IsReadOnly="True" AutomationProperties.Name="Pasta do HudMate"/>
       <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
         <Button x:Name="Usar" Style="{StaticResource Principal}" Content="Usar esta pasta" Padding="16,8" Margin="0,0,8,0" Click="AoUsar"/>
         <Button x:Name="Abrir" Content="Abrir pasta" Padding="14,7" Margin="0,0,8,0" Click="AoAbrir"/>
@@ -42,30 +44,73 @@
       <StackPanel x:Name="Depois">
         <TextBlock Text="2. Abra sua IA nessa pasta e cole o prompt" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,4"/>
         <TextBlock Margin="0,0,0,10" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
-                   Text="Funciona com IAs que leem, gravam e rodam comandos na pasta, como o Claude Code e o Antigravity. O app do Gemini não funciona. O prompt é curto: ele manda a IA ler as instruções em PROMPT.md, na pasta. Deixe a conversa aberta enquanto joga."/>
-        <TextBlock Margin="0,0,0,10" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
-                   Text="Os prints ficam no seu PC, mas a IA que você escolher recebe os que você enviar. Não use o modo que aprova tudo sozinho: um texto no jogo ou num site pode tentar dar ordens a ela."/>
+                   Text="Funciona com o Claude Code, o Antigravity e outras IAs que mexem em pastas. Deixe a conversa aberta enquanto joga."/>
         <StackPanel Orientation="Horizontal">
           <Button x:Name="Copiar" Style="{StaticResource Principal}" Content="Copiar prompt" Padding="16,8" Click="AoCopiar"/>
+          <Button x:Name="AbrirClaude" Content="Abrir o Claude Code leve" Padding="14,7" Margin="8,0,0,0" Click="AoAbrirClaude"/>
           <TextBlock x:Name="Aviso" Foreground="{StaticResource Acento}" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
 
-        <TextBlock Text="3. No jogo, use o atalho" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,8"/>
+        <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                   Text="A IA recebe os prints que você enviar. Por segurança, não use o modo dela que aprova tudo sozinho."/>
+        <Button x:Name="SaibaMais" Content="Saiba mais" HorizontalAlignment="Left" Margin="0,8,0,0" Click="AoSaibaMais"/>
+        <StackPanel x:Name="Detalhes" Visibility="Collapsed">
+          <TextBlock x:Name="TextoClaude" Margin="0,12,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Claude Code leve: opcional. Abre num terminal, já na pasta, com o Sonnet e sem suas skills, plugins e conectores. Gasta menos do seu plano."/>
+          <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Modelo: um rápido já basta, como o Sonnet. Responde antes e gasta menos. No Claude Code, digite /model sonnet. Deixe o mais forte para plantas 3D e builds difíceis."/>
+          <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Trocou de jogo ou vai jogar outro dia? Comece uma conversa nova: a antiga é relida a cada comentário e vai ficando mais cara. O que a IA anotou do jogo continua na pasta."/>
+          <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Prompt: é curto e manda a IA ler as instruções em PROMPT.md, na pasta. O app do Gemini não funciona, porque não lê nem grava ali."/>
+          <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Segurança: os prints ficam no seu PC, mas a IA vê os que você enviar. Se ela aprovar tudo sozinha, um texto no jogo ou num site pode tentar dar ordens a ela."/>
+        </StackPanel>
+
+        <TextBlock Text="3. No jogo, use os atalhos" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,8"/>
         <DockPanel>
-          <TextBox x:Name="CampoAtalho" Width="170" IsReadOnly="True" AutomationProperties.Name="Atalho" PreviewKeyDown="AoGravarAtalho"/>
-          <TextBlock x:Name="DicaAtalho" Margin="12,0,0,0" FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource Texto2}" Text="Para trocar, clique no campo e aperte as teclas."/>
+          <TextBox x:Name="CampoAtalho" Width="170" IsReadOnly="True" AutomationProperties.Name="Atalho para abrir a telinha" PreviewKeyDown="AoGravarAtalho"/>
+          <TextBlock Margin="12,0,0,0" FontSize="13.5" VerticalAlignment="Center" Foreground="{StaticResource Texto}" Text="Abre a telinha."/>
         </DockPanel>
+        <DockPanel Margin="0,8,0,0">
+          <TextBox x:Name="CampoAtalhoPrint" Width="170" VerticalAlignment="Center" IsReadOnly="True" AutomationProperties.Name="Atalho para guardar um print" PreviewKeyDown="AoGravarAtalho"/>
+          <TextBlock Margin="12,0,0,0" FontSize="13.5" VerticalAlignment="Center" Foreground="{StaticResource Texto}" TextWrapping="Wrap" Text="Guarda um print sem abrir a telinha. Os 5 últimos vão com a próxima pergunta."/>
+        </DockPanel>
+        <TextBlock x:Name="DicaAtalho" Margin="0,8,0,0" FontSize="13" Foreground="{StaticResource Texto2}" Text="Para trocar, clique no campo e aperte as teclas." AutomationProperties.LiveSetting="Polite"/>
         <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20" TextWrapping="Wrap"
-                   Text="Sem mouse: Ctrl+1 a 5 escolhe uma sugestão, as setas trocam de aba e Esc volta ao jogo. Em jogo online, confira antes se as regras permitem ajuda externa."/>
-        <TextBlock x:Name="DicaPrint" Margin="0,8,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"/>
+                   Text="Sem mouse: Ctrl+1 a 5 escolhe uma sugestão, as setas trocam de aba, Ctrl+F fixa e Esc volta ao jogo. Em jogo online, confira antes se as regras permitem ajuda externa."/>
+
+        <TextBlock Text="4. Dê um nome ao seu escudeiro" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,8"/>
+        <DockPanel>
+          <TextBox x:Name="CampoEscudeiro" Width="170" MaxLength="20" AutomationProperties.Name="Nome do seu escudeiro" TextChanged="AoNomear"/>
+          <TextBlock Margin="12,0,0,0" FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource Texto2}" Text="Opcional. É o nome da aba e dos comentários do modo Participativo."/>
+        </DockPanel>
         <DockPanel Margin="0,24,0,0">
           <Button DockPanel.Dock="Right" Content="Fechar" Padding="20,8" Margin="16,0,0,0" VerticalAlignment="Center" Click="AoFechar"/>
           <StackPanel>
             <CheckBox x:Name="Iniciar" Content="Abrir junto com o Windows" HorizontalAlignment="Left" Click="AoIniciar"/>
-            <TextBlock Margin="0,6,0,0" FontSize="13" Foreground="{StaticResource Texto2}" Text="Ao fechar esta janela, o Escudeiro continua ligado, no ícone perto do relógio."/>
+            <TextBlock Margin="0,6,0,0" FontSize="13" Foreground="{StaticResource Texto2}" Text="Ao fechar esta janela, o HudMate continua ligado, no ícone perto do relógio."/>
           </StackPanel>
         </DockPanel>
       </StackPanel>
+    </StackPanel>
+
+    <StackPanel x:Name="PainelAvisos" Visibility="Collapsed">
+      <TextBlock FontSize="14" Foreground="{StaticResource Texto2}" LineHeight="21" Text="Os avisos aparecem sobre o jogo quando chega uma resposta ou um comentário."/>
+      <TextBlock Text="Tamanho" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,20,0,8"/>
+      <StackPanel x:Name="Tamanhos" Orientation="Horizontal"/>
+      <TextBlock Text="Tempo na tela" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,20,0,8"/>
+      <DockPanel>
+        <TextBlock x:Name="TextoTempo" DockPanel.Dock="Right" Width="110" FontSize="13.5" Foreground="{StaticResource Texto}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+        <Slider x:Name="Tempo" Minimum="8" Maximum="45" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Tempo do aviso na tela" ValueChanged="AoMudarAviso"/>
+      </DockPanel>
+      <TextBlock Text="Transparência do fundo" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,20,0,8"/>
+      <DockPanel>
+        <TextBlock x:Name="TextoFundo" DockPanel.Dock="Right" Width="110" FontSize="13.5" Foreground="{StaticResource Texto}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+        <Slider x:Name="Fundo" Minimum="0" Maximum="80" SmallChange="5" LargeChange="10" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="Transparência do fundo do aviso" ValueChanged="AoMudarAviso"/>
+      </DockPanel>
+      <TextBlock Margin="0,6,0,0" FontSize="13" Foreground="{StaticResource Texto2}" Text="Só o fundo fica transparente. A letra continua firme."/>
+      <Button Content="Ver um exemplo" HorizontalAlignment="Left" Padding="16,8" Margin="0,22,0,0" Click="AoExemplo"/>
     </StackPanel>
 
     <StackPanel x:Name="PainelJogos" Visibility="Collapsed">
@@ -74,7 +119,8 @@
       <ScrollViewer MaxHeight="400" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,14,-10,0">
         <StackPanel x:Name="ListaJogos" Margin="0,0,12,0"/>
       </ScrollViewer>
-      <CheckBox x:Name="ApagarAntigos" Margin="0,14,0,0" Click="AoApagarAntigos" Content="Mandar para a Lixeira os prints com mais de 30 dias"/>
+      <CheckBox x:Name="Limpeza" Margin="0,14,0,0" HorizontalAlignment="Left" Click="AoLimpeza" Content="Limpeza automática dos prints"/>
+      <TextBlock x:Name="TextoLimpeza" Margin="0,6,0,0" FontSize="13" Foreground="{StaticResource Texto2}" TextWrapping="Wrap"/>
       <TextBlock x:Name="AvisoJogos" FontSize="13" Foreground="{StaticResource Texto2}" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
     </StackPanel>
   </StackPanel></ScrollViewer></Border>

@@ -7,10 +7,13 @@ namespace Escudeiro;
 public class Config
 {
     public string? Pasta { get; set; }
+    /// "pt" ou "en"; null = o do Windows.
+    public string? Idioma { get; set; }
     public string Atalho { get; set; } = "Ctrl+Alt+G";
-    public double Transparencia { get; set; } = 0.55;
-    /// Manda para a Lixeira os prints com mais de 30 dias, ao abrir o app.
-    public bool ApagarPrintsAntigos { get; set; }
+    public double Transparencia { get; set; } = 0.2; // acima disso, texto sobre jogo claro perde leitura
+    /// Manda para a Lixeira os prints antigos ou que passam do limite. Ligada de fábrica: quem não olha isso é quem mais precisa.
+    public bool LimpezaAutomatica { get; set; } = true;
+    public const int DiasDosPrints = 30, MegasDosPrints = 500;
     /// Modo Participativo: vazio = desligado. É por jogo, porque tira prints sozinho.
     public List<string> ParticipaEm { get; set; } = [];
     public int ParticipaMinutos { get; set; } = 10;
@@ -18,8 +21,26 @@ public class Config
     public List<string> ParticipaEstilos { get; set; } = ["analise", "dica", "humor"];
     /// Até a 0.11 era um só.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ParticipaEstilo { get; set; }
+    /// Avisos sobre o jogo: 0 normal, 1 grande, 2 enorme.
+    public int AvisoTamanho { get; set; } = 1;
+    public int AvisoSegundos { get; set; } = 20;
+    /// Quanto do fundo aparece. A letra fica sempre firme.
+    public double AvisoFundo { get; set; } = 0.7;
+    /// Como o jogador chama a IA. Vazio = sem nome.
+    public string NomeEscudeiro { get; set; } = "";
     /// Jogos em que o aviso de tela cheia exclusiva já foi dispensado.
     public List<string> SemAvisoTela { get; set; } = [];
+
+    /// Onde o jogador parou em cada build e em cada montagem, pelo id da resposta.
+    public Dictionary<string, int> Progresso { get; set; } = [];
+
+    public void Avancar(string id, int onde)
+    {
+        Progresso.Remove(id);
+        Progresso[id] = onde;
+        // O id começa pela data: saem os mais antigos.
+        foreach (var k in Progresso.Keys.Order().SkipLast(200).ToList()) Progresso.Remove(k);
+    }
 
     /// Nome detectado -> nome que o jogador corrigiu.
     public Dictionary<string, string> Nomes { get; set; } = [];
@@ -33,6 +54,9 @@ public class Config
         Nomes.Remove(para);
         if (ParticipaEm.Remove(de) && !ParticipaEm.Contains(para)) ParticipaEm.Add(para);
     }
+
+    /// Escolhido pelo jogador; null = o de abrir a telinha, mais Shift.
+    public string? AtalhoGuardar { get; set; }
 
     /// Definido ao abrir; null se outro programa já usa a combinação.
     [JsonIgnore] public string? AtalhoPrint { get; set; }

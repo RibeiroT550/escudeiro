@@ -11,31 +11,87 @@ public partial class Ajustes : Window
     const string Chave = @"Software\Microsoft\Windows\CurrentVersion\Run";
     readonly Config cfg;
     readonly Func<string, string?> levarPara;
-    readonly Func<string, bool> mudarAtalho;
+    readonly Func<string, bool> mudarAtalho, mudarAtalhoPrint;
     readonly Func<string, string, string?> renomear;
     readonly Func<Ponte?> ponte;
 
-    public Ajustes(Config cfg, Func<string, string?> levarPara, Func<string, bool> mudarAtalho, Func<string, string, string?> renomear, Func<Ponte?> ponte)
+    public Ajustes(Config cfg, Func<string, string?> levarPara, Func<string, bool> mudarAtalho, Func<string, bool> mudarAtalhoPrint, Func<string, string, string?> renomear, Func<Ponte?> ponte)
     {
         this.cfg = cfg;
         this.levarPara = levarPara;
         this.mudarAtalho = mudarAtalho;
+        this.mudarAtalhoPrint = mudarAtalhoPrint;
         this.renomear = renomear;
         this.ponte = ponte;
         InitializeComponent();
+        Traduzir(this);
+        foreach (var (id, nome) in Idioma.Todos)
+        {
+            bool este = id == Idioma.Atual;
+            var b = new Button { Content = id.ToUpper(), ToolTip = nome, FontSize = 12.5, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(4, 0, 0, 0), Style = (Style)FindResource(este ? "Principal" : typeof(Button)) };
+            System.Windows.Automation.AutomationProperties.SetName(b, nome);
+            b.Click += (_, _) => { if (!este && MudarIdioma?.Invoke(id) is { } motivo) MessageBox.Show(this, motivo, "HudMate"); };
+            Idiomas.Children.Add(b);
+        }
         MaxHeight = SystemParameters.WorkArea.Height; // tela pequena ou com zoom do Windows: rola
-        TextoVersao.Text = "Versão " + Apoio.Versao;
+        TextoVersao.Text = Tr("Versão ") + Apoio.Versao;
         CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho);
+        CampoEscudeiro.Text = cfg.NomeEscudeiro;
         MostrarDicaPrint();
+        AvisarUsoComum();
+        AbrirClaude.Visibility = Ver(Claude.Achar() != null);
+        TextoClaude.Visibility = AbrirClaude.Visibility;
         using var k = Registry.CurrentUser.OpenSubKey(Chave);
         Iniciar.IsChecked = k?.GetValue("Escudeiro") != null;
-        ApagarAntigos.IsChecked = cfg.ApagarPrintsAntigos;
+        Limpeza.IsChecked = cfg.LimpezaAutomatica;
+        for (int i = 0; i < 3; i++)
+        {
+            int t = i;
+            var b = new Button { Content = new[] { Tr("Normal"), Tr("Grande"), Tr("Enorme") }[i], Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 0, 8, 0) };
+            b.Click += (_, _) => { cfg.AvisoTamanho = t; cfg.Salvar(); MostrarAvisos(); };
+            Tamanhos.Children.Add(b);
+        }
+        var (tempo, fundo) = (cfg.AvisoSegundos, cfg.AvisoFundo); // mexer num controle grava os dois
+        carregando = true;
+        Tempo.Value = tempo;
+        Fundo.Value = Math.Round((1 - fundo) * 100);
+        carregando = false;
+        MostrarAvisos();
         Atualizar();
         var ritmo = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         ritmo.Tick += (_, _) => MostrarSituacao();
         ritmo.Start();
         Closed += (_, _) => ritmo.Stop();
     }
+
+    bool carregando;
+    public Action? MostrarExemplo { get; init; }
+    /// null = trocou; senão, o motivo.
+    public Func<string, string?>? MudarIdioma { get; init; }
+
+    void MostrarAvisos()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            var b = (Button)Tamanhos.Children[i];
+            bool este = i == Math.Clamp(cfg.AvisoTamanho, 0, 2);
+            b.Style = (Style)FindResource(este ? "Principal" : typeof(Button));
+            System.Windows.Automation.AutomationProperties.SetItemStatus(b, este ? "Escolhido" : "");
+        }
+        TextoTempo.Text = Trf($"{Tempo.Value:0} segundos");
+        TextoFundo.Text = $"{Fundo.Value:0}%";
+    }
+
+    void AoMudarAviso(object s, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (carregando || !IsInitialized || cfg == null) return;
+        cfg.AvisoSegundos = (int)Tempo.Value;
+        cfg.AvisoFundo = 1 - Fundo.Value / 100;
+        cfg.Salvar();
+        MostrarAvisos();
+    }
+
+    void AoExemplo(object s, RoutedEventArgs e) => MostrarExemplo?.Invoke();
 
     void MostrarSituacao()
     {
@@ -45,11 +101,11 @@ public partial class Ajustes : Window
         Passo1.Margin = new Thickness(0, p == null ? 22 : 4, 0, 8);
         if (p == null) return;
         var atalho = Nativo.NomeAtalho(cfg.Atalho);
-        TextoSituacao.Text = cfg.AtalhoOcupado ? $"{atalho} já é usado por outro programa. Escolha outro no passo 3." : $"O Escudeiro está ligado. No jogo, aperte {atalho}.";
+        TextoSituacao.Text = cfg.AtalhoOcupado ? Trf($"{atalho} já é usado por outro programa. Escolha outro no passo 3.") : Trf($"O HudMate está ligado. No jogo, aperte {atalho}.");
         TextoSituacao.Foreground = (Brush)FindResource(cfg.AtalhoOcupado ? "Alerta" : "Texto");
         bool ia = p.Estado(null) != EstadoIA.Desconectada;
         PontoIA.Fill = (Brush)FindResource(ia ? "Acento" : "Alerta");
-        TextoIA.Text = ia ? "Sua IA está conectada." : "Sua IA ainda não está conectada. Siga o passo 2.";
+        TextoIA.Text = ia ? Tr("Sua IA está conectada.") : Tr("Sua IA ainda não está conectada. Siga o passo 2.");
     }
 
     void Atualizar()
@@ -58,11 +114,11 @@ public partial class Ajustes : Window
         bool pronta = cfg.Pasta != null;
         CampoPasta.Text = cfg.Pasta ?? Ponte.PastaPadrao;
         Usar.Visibility = pronta ? Visibility.Collapsed : Visibility.Visible;
-        Abrir.Visibility = AbaJogos.Visibility = pronta ? Visibility.Visible : Visibility.Collapsed;
+        Abrir.Visibility = AbaJogos.Visibility = AbaAvisos.Visibility = pronta ? Visibility.Visible : Visibility.Collapsed;
         // Um passo de cada vez: o resto só aparece depois que existe uma pasta.
         Depois.Visibility = Abrir.Visibility;
-        if (Ponte.Compartilhada(CampoPasta.Text)) AvisarPasta("Esta pasta parece estar na nuvem ou na rede. Seus prints podem sair do PC, e quem grava nela pode mudar o que a sua IA executa. Prefira uma pasta só deste PC.", false);
-        else AvisarPasta(pronta ? "" : "Só o Escudeiro e a sua IA usam esta pasta. Ela será criada agora.", true);
+        if (Ponte.Compartilhada(CampoPasta.Text)) AvisarPasta(Tr("Esta pasta parece estar na nuvem ou na rede. Seus prints podem sair do PC, e quem grava nela pode mudar o que a sua IA executa. Prefira uma pasta só deste PC."), false);
+        else AvisarPasta(pronta ? "" : Tr("Só o HudMate e a sua IA usam esta pasta. Ela será criada agora."), true);
     }
 
     void AvisarPasta(string s, bool ok)
@@ -77,7 +133,7 @@ public partial class Ajustes : Window
         bool tinha = cfg.Pasta != null;
         if (levarPara(pasta) is { } erro) { AvisarPasta(erro, false); return; }
         Atualizar();
-        if (tinha && !Ponte.Compartilhada(pasta)) AvisarPasta("Seus jogos foram junto. Abra sua IA na pasta nova e cole o prompt de novo.", true);
+        if (tinha && !Ponte.Compartilhada(pasta)) AvisarPasta(Tr("Seus jogos foram junto. Abra sua IA na pasta nova e cole o prompt de novo."), true);
     }
 
     void AoUsar(object s, RoutedEventArgs e) => Escolhida(Ponte.PastaPadrao);
@@ -88,18 +144,20 @@ public partial class Ajustes : Window
 
     void AoEscolher(object s, RoutedEventArgs e)
     {
-        var d = new OpenFolderDialog { Title = "Onde guardar a pasta do Escudeiro" };
+        var d = new OpenFolderDialog { Title = Tr("Onde guardar a pasta do HudMate") };
         if (d.ShowDialog(this) == true) Escolhida(Ponte.PastaDeTrabalho(d.FolderName));
     }
 
     public void AbrirJogos() => AbaJogos.IsChecked = true;
+    public void AbrirAvisos() => AbaAvisos.IsChecked = true;
 
     void AoTrocarAba(object s, RoutedEventArgs e)
     {
         if (PainelJogos == null) return;
-        bool jogos = AbaJogos.IsChecked == true;
+        bool jogos = AbaJogos.IsChecked == true, avisos = AbaAvisos.IsChecked == true;
+        PainelAvisos.Visibility = avisos ? Visibility.Visible : Visibility.Collapsed;
         PainelJogos.Visibility = jogos ? Visibility.Visible : Visibility.Collapsed;
-        Conexao.Visibility = jogos ? Visibility.Collapsed : Visibility.Visible;
+        Conexao.Visibility = jogos || avisos ? Visibility.Collapsed : Visibility.Visible;
         if (jogos) ListarJogos("");
     }
 
@@ -108,19 +166,20 @@ public partial class Ajustes : Window
         AvisoJogos.Text = aviso;
         ListaJogos.Children.Clear();
         var jogos = ponte()?.Jogos() ?? [];
-        if (jogos.Count == 0) AvisoJogos.Text = "Nenhum jogo ainda. Abra um jogo, aperte o atalho e faça a primeira pergunta.";
+        if (jogos.Count == 0) AvisoJogos.Text = Tr("Nenhum jogo ainda. Abra um jogo, aperte o atalho e faça a primeira pergunta.");
         foreach (var j in jogos) ListaJogos.Children.Add(Linha(j));
+        TextoLimpeza.Text = Trf($"Vão para a Lixeira os prints com mais de {Config.DiasDosPrints} dias e, se passarem de {Config.MegasDosPrints} MB, os mais antigos. Respostas, plantas e tarefas ficam. Hoje os prints ocupam {jogos.Sum(j => j.BytesPrints) / 1048576.0:0.0} MB.");
     }
 
-    internal static string Quando(DateTime d) => (DateTime.Today - d.Date).Days switch { <= 0 => "hoje", 1 => "ontem", < 30 and var n => $"há {n} dias", _ => d.ToString("dd/MM/yyyy") };
+    internal static string Quando(DateTime d) => (DateTime.Today - d.Date).Days switch { <= 0 => Tr("hoje"), 1 => Tr("ontem"), < 30 and var n => Trf($"há {n} dias"), _ => d.ToString(Tr("dd/MM/yyyy")) };
 
     Border Linha(ResumoJogo j)
     {
         var nome = new TextBlock { Text = j.Nome, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Texto"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
         var campo = new TextBox { Text = j.Nome, MaxLength = 60, Visibility = Visibility.Collapsed };
-        System.Windows.Automation.AutomationProperties.SetName(campo, "Novo nome de " + j.Nome);
+        System.Windows.Automation.AutomationProperties.SetName(campo, Tr("Novo nome de ") + j.Nome);
         var dados = new TextBlock { FontSize = 13, Foreground = (Brush)FindResource("Texto2"), Margin = new Thickness(0, 2, 0, 0),
-            Text = $"{j.Perguntas} {(j.Perguntas == 1 ? "pergunta" : "perguntas")}, {Quando(j.Ultima)}" + (j.Partidas > 1 ? $". {j.Partidas} partidas" : "") + (j.Prints == 0 ? "" : $". {j.Prints} {(j.Prints == 1 ? "print" : "prints")}, {j.BytesPrints / 1048576.0:0.0} MB") };
+            Text = $"{j.Perguntas} {(j.Perguntas == 1 ? Tr("pergunta") : Tr("perguntas"))}, {Quando(j.Ultima)}" + (j.Partidas > 1 ? Trf($". {j.Partidas} partidas") : "") + (j.Prints == 0 ? "" : $". {j.Prints} {(j.Prints == 1 ? Tr("print") : Tr("prints"))}, {j.BytesPrints / 1048576.0:0.0} MB") };
         var botoes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         Button B(string t, Action a, bool ativo = true)
         {
@@ -134,20 +193,20 @@ public partial class Ajustes : Window
         {
             campo.Visibility = sim ? Visibility.Visible : Visibility.Collapsed;
             nome.Visibility = sim ? Visibility.Collapsed : Visibility.Visible;
-            if (sim) { campo.Focus(); campo.SelectAll(); AvisoJogos.Text = "Enter salva, Esc cancela. Use o nome de outro jogo da lista para juntar os dois."; }
+            if (sim) { campo.Focus(); campo.SelectAll(); AvisoJogos.Text = Tr("Enter salva, Esc cancela. Use o nome de outro jogo da lista para juntar os dois."); }
         }
-        B("Abrir pasta", () => AbrirNoExplorer(ponte()!.PastaDoJogo(j.Nome)));
-        B("Renomear", () => Editar(true));
-        B("Apagar prints", () =>
+        B(Tr("Abrir pasta"), () => AbrirNoExplorer(ponte()!.PastaDoJogo(j.Nome)));
+        B(Tr("Renomear"), () => Editar(true));
+        B(Tr("Apagar prints"), () =>
         {
-            if (MessageBox.Show(this, $"Mandar {j.Prints} prints de {j.Nome} para a Lixeira? As perguntas, respostas e tarefas continuam.", "Escudeiro", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, Trf($"Mandar {j.Prints} prints de {j.Nome} para a Lixeira? As perguntas, respostas e tarefas continuam."), "HudMate", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             try
             {
                 foreach (var pasta in ponte()!.PastasDePrints(j.Nome)) Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(pasta,
                     Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                ListarJogos("Prints na Lixeira.");
+                ListarJogos(Tr("Prints na Lixeira."));
             }
-            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or OperationCanceledException) { ListarJogos("Não consegui apagar os prints. Tente de novo."); }
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or OperationCanceledException) { ListarJogos(Tr("Não consegui apagar os prints. Tente de novo.")); }
         }, j.Prints > 0);
         campo.PreviewKeyDown += (_, e) =>
         {
@@ -156,7 +215,7 @@ public partial class Ajustes : Window
             e.Handled = true;
             if (string.IsNullOrWhiteSpace(campo.Text)) return;
             var erro = renomear(j.Nome, campo.Text);
-            ListarJogos(erro ?? "Nome salvo. O Escudeiro vai lembrar dele.");
+            ListarJogos(erro ?? Tr("Nome salvo. O HudMate vai lembrar dele."));
         };
         return new Border { BorderBrush = (Brush)FindResource("CampoLinha"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 12, 0, 14),
             Child = new StackPanel { Children = { nome, campo, dados, botoes } } };
@@ -164,7 +223,32 @@ public partial class Ajustes : Window
 
     void Avisar(string s, bool ok) { Aviso.Text = s; Aviso.Foreground = (Brush)FindResource(ok ? "Acento" : "Alerta"); }
 
-    void AoCopiar(object s, RoutedEventArgs e) { Clipboard.SetText(ponte()?.Convite() ?? ""); Avisar("Copiado. Cole na sua IA.", true); }
+    void AoCopiar(object s, RoutedEventArgs e) { Clipboard.SetText(ponte()?.Convite() ?? ""); Avisar(Tr("Copiado. Cole na sua IA."), true); }
+
+    void AoSaibaMais(object s, RoutedEventArgs e) => AbrirDetalhes(Detalhes.Visibility != Visibility.Visible);
+
+    public void AbrirDetalhes(bool sim)
+    {
+        Detalhes.Visibility = Ver(sim);
+        SaibaMais.Content = sim ? Tr("Mostrar menos") : Tr("Saiba mais");
+    }
+
+    bool AvisarUsoComum()
+    {
+        var l = new[] { cfg.Atalho, cfg.AtalhoPrint }.Where(a => Nativo.UsoComum(a) != null).Select(a => $"{Nativo.NomeAtalho(a!)} ({Nativo.UsoComum(a)})").ToList();
+        if (l.Count == 0) return false;
+        Dica(Trf($"Com o HudMate aberto, {string.Join(Tr(" e "), l)} {(l.Count == 1 ? Tr("para") : Tr("param"))} de funcionar nos outros programas. Prefira algo como Ctrl+Alt+G."), false);
+        return true;
+    }
+
+    void AoAbrirClaude(object s, RoutedEventArgs e)
+    {
+        if (ponte() is not { } p) return;
+        p.Convite(); // regrava as instruções, caso tenham sido mexidas
+        Avisar(Claude.Abrir(p.Raiz) ? Tr("Abri o Claude em outra janela. Se ele perguntar, confie na pasta.") : Tr("Não consegui abrir o Claude. Use Copiar prompt."), true);
+    }
+
+    static Visibility Ver(bool sim) => sim ? Visibility.Visible : Visibility.Collapsed;
 
     void AoGravarAtalho(object s, KeyEventArgs e)
     {
@@ -172,15 +256,16 @@ public partial class Ajustes : Window
         if (k is Key.Tab or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
         e.Handled = true;
         var m = Keyboard.Modifiers;
-        if (m == ModifierKeys.None && k is < Key.F1 or > Key.F24) { Dica("Use Ctrl, Alt ou Shift junto, ou uma tecla F.", false); return; }
+        if (m == ModifierKeys.None && k is < Key.F1 or > Key.F24) { Dica(Tr("Use Ctrl, Alt ou Shift junto, ou uma tecla F."), false); return; }
         var texto = (m.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") + (m.HasFlag(ModifierKeys.Alt) ? "Alt+" : "") + (m.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + k;
-        if (mudarAtalho(texto)) { CampoAtalho.Text = Nativo.NomeAtalho(texto); MostrarDicaPrint(); MostrarSituacao(); Dica("Atalho trocado.", true); }
-        else Dica($"{Nativo.NomeAtalho(texto)} já é usado por outro programa.", false);
+        bool doPrint = s == CampoAtalhoPrint;
+        // Apertar a combinação que o próprio HudMate já usa no outro campo não é "outro programa".
+        if (texto == (doPrint ? cfg.Atalho : cfg.AtalhoPrint)) { Dica(Tr("Esse já é o outro atalho do HudMate."), false); return; }
+        if ((doPrint ? mudarAtalhoPrint : mudarAtalho)(texto)) { CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho); MostrarDicaPrint(); MostrarSituacao(); if (!AvisarUsoComum()) Dica(Tr("Atalho trocado."), true); }
+        else Dica(Trf($"{Nativo.NomeAtalho(texto)} já é usado por outro programa."), false);
     }
 
-    void MostrarDicaPrint() => DicaPrint.Text = cfg.AtalhoPrint is { } a
-        ? $"Para juntar vários momentos numa pergunta só, aperte {Nativo.NomeAtalho(a)} durante o jogo: guarda até 5 prints sem abrir a telinha."
-        : "Para juntar vários momentos numa pergunta só, use o botão + ao lado do print, na telinha: guarda até 5.";
+    void MostrarDicaPrint() => CampoAtalhoPrint.Text = cfg.AtalhoPrint is { } a ? Nativo.NomeAtalho(a) : Tr("Escolha um");
 
     public void Dica(string s, bool ok) { DicaAtalho.Text = s; DicaAtalho.Foreground = (Brush)FindResource(ok ? "Acento" : "Alerta"); }
 
@@ -194,23 +279,36 @@ public partial class Ajustes : Window
     /// O comando de início, sem abrir a janela. Até a 0.10 ele não tinha o argumento.
     public static string Comando(string atual) => atual.EndsWith(" " + App.Quieto) ? atual : atual + " " + App.Quieto;
 
+    /// Quem trocou o exe por outro com nome novo não pode ficar com o início apontando para um arquivo que sumiu.
+    public static string Inicio(string atual, string exe) =>
+        Comando(atual.Split('"') is [_, var alvo, ..] && !System.IO.File.Exists(alvo) ? $"\"{exe}\"" : atual);
+
+    // O valor no Windows continua "Escudeiro": assim quem veio de antes não abre dois.
     public static void AtualizarInicio()
     {
         try
         {
             using var k = Registry.CurrentUser.OpenSubKey(Chave, true);
-            if (k?.GetValue("Escudeiro") is string s && Comando(s) != s) k.SetValue("Escudeiro", Comando(s));
+            if (k?.GetValue("Escudeiro") is string s && Inicio(s, Environment.ProcessPath!) is var novo && novo != s) k.SetValue("Escudeiro", novo);
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException) { } // só abriria a janela junto com o Windows
     }
 
-    void AoApagarAntigos(object s, RoutedEventArgs e)
+    void AoLimpeza(object s, RoutedEventArgs e)
     {
-        cfg.ApagarPrintsAntigos = ApagarAntigos.IsChecked == true;
+        cfg.LimpezaAutomatica = Limpeza.IsChecked == true;
         cfg.Salvar();
-        if (!cfg.ApagarPrintsAntigos || ponte() is not { } p) return;
+        if (!cfg.LimpezaAutomatica || ponte() is not { } p) return;
         int n = App.LimparPrints(p);
-        ListarJogos(n == 0 ? "Nenhum print com mais de 30 dias por enquanto." : $"{n} {(n == 1 ? "print foi" : "prints foram")} para a Lixeira.");
+        ListarJogos(n == 0 ? Tr("Nada para limpar por enquanto.") : Trf($"{n} {(n == 1 ? Tr("print foi") : Tr("prints foram"))} para a Lixeira."));
+    }
+
+    void AoNomear(object s, TextChangedEventArgs e)
+    {
+        var nome = CampoEscudeiro.Text.Trim();
+        if (nome == cfg.NomeEscudeiro) return;
+        cfg.NomeEscudeiro = nome;
+        cfg.Salvar();
     }
 
     void AoFechar(object s, RoutedEventArgs e) => Close();

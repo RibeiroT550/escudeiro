@@ -64,6 +64,8 @@ public class DesenhoPlanta : FrameworkElement
     static readonly Pen Grade = Caneta(Pincel(0xFF, 0xFF, 0xFF, 0x16), 1), Contorno = Caneta(Porta, 2.5),
         Limite = Tracejada(Pincel(0xFF, 0xFF, 0xFF, 0x90), 1.2), Quina = Caneta(Pincel(0x0B, 0x0D, 0x10, 0xB0), 1), Casco = Caneta(Parede, 1.6);
 
+    public static Color CorDoTipo(int n) => Cores[Math.Max(0, n) % Cores.Length];
+
     const double Passo = 1.25;
 
     readonly Planta p;
@@ -188,7 +190,7 @@ public class DesenhoPlanta : FrameworkElement
         var tipos = areas.Select(a => a.Tipo ?? a.Nome).Distinct().ToList();
         Rect E(double x, double y, double l, double a) => new((x - ox) * q, (y - oy) * q, Math.Max(0, l) * q, Math.Max(0, a) * q);
         Rect R(Area a) => E(a.X, a.Y, a.Largura, a.Altura);
-        SolidColorBrush Tinta(Area a, double opaco) => new(Cores[tipos.IndexOf(a.Tipo ?? a.Nome) % Cores.Length]) { Opacity = opaco };
+        SolidColorBrush Tinta(Area a, double opaco) => new(Planta.LerCor(a.Volume?.Cor) ?? CorDoTipo(tipos.IndexOf(a.Tipo ?? a.Nome))) { Opacity = opaco };
 
         var refs = (p.Referencias ?? []).Select(r => (r, p.NoQuadro(r))).ToList();
         foreach (var (r, (onde, longe)) in refs)
@@ -253,7 +255,8 @@ public class DesenhoPlanta : FrameworkElement
             if (r.IsEmpty || !lente.Tudo && (r.Width < 14 || r.Height < 14)) continue;
             var t = Texto($"{n + 1}. {areas[n].Nome}", 12);
             if (meio != null || t.Width > r.Width - borda - 4 || t.Height > r.Height - borda) t = Texto($"{n + 1}", 12);
-            var o = meio is { } k ? new Point(k.X - t.Width / 2, k.Y - t.Height / 2) : Centro(r, t);
+            var o = meio is { } k ? new Point(k.X - t.Width / 2, k.Y - t.Height / 2)
+                : p.Ordem != null ? Centro(r, t) : LugarDoNome(r, new(t.Width + 8, t.Height + 2), borda / 2 + 3, (p.Itens ?? []).Select(R)) + new Vector(4, 1);
             // Fundo próprio: o nome continua legível sobre itens e grade.
             dc.DrawRoundedRectangle(FundoNome, null, new Rect(o.X - 4, o.Y - 1, t.Width + 8, t.Height + 2), 3, 3);
             dc.DrawText(t, o);
@@ -280,6 +283,16 @@ public class DesenhoPlanta : FrameworkElement
             Balao.Desenhar(dc, this, tudo, ra.Nome, string.IsNullOrWhiteSpace(ra.Detalhe) ? [Frase(frase)] : [Frase(frase), ra.Detalhe.Trim()], cursor, E(o.X, o.Y, o.Width, o.Height));
         }
         if (apontada is { } ap && ap < areas.Count) Cartao(dc, tudo, areas[ap], R(areas[ap]));
+    }
+
+    /// No meio, se couber sem tapar um item; senão em cima ou embaixo. Sem lugar livre, onde tapar menos.
+    public static Point LugarDoNome(Rect area, Size nome, double folga, IEnumerable<Rect> itens)
+    {
+        double x = area.X + (area.Width - nome.Width) / 2, meio = area.Y + (area.Height - nome.Height) / 2;
+        double alto = Math.Min(meio, area.Y + folga), baixo = Math.Max(meio, area.Bottom - folga - nome.Height);
+        var l = itens.ToList();
+        double Tapa(double y) => l.Sum(i => { var c = Rect.Intersect(i, new(new(x, y), nome)); return c.IsEmpty ? 0 : c.Width * c.Height; });
+        return new(x, new[] { meio, alto, baixo }.MinBy(Tapa));
     }
 
     static string Frase(string s) => char.ToUpper(s[0]) + s[1..];
@@ -328,7 +341,7 @@ public class DesenhoPlanta : FrameworkElement
     void Cartao(DrawingContext dc, Rect tudo, Area a, Rect r)
     {
         var linhas = p.Medidas(a);
-        if (itemApontado != null) linhas.Add("Aqui: " + itemApontado);
+        if (itemApontado != null) linhas.Add(Tr("Aqui: ") + itemApontado);
         Balao.Desenhar(dc, this, tudo, a.Nome, linhas, cursor, r);
     }
 

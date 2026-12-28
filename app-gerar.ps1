@@ -1,4 +1,4 @@
-# Gera app\Escudeiro.exe (arquivo único, não precisa instalar o .NET). Exige o SDK do .NET 10.
+# Gera app\HudMate.exe (arquivo único, não precisa instalar o .NET). Exige o SDK do .NET 10.
 # Se o SDK não estiver no PATH, aponte a pasta dele em DOTNET_ROOT.
 $ErrorActionPreference = 'Stop'
 $dotnet = if ($env:DOTNET_ROOT -and (Test-Path "$env:DOTNET_ROOT\dotnet.exe")) { "$env:DOTNET_ROOT\dotnet.exe" } else { 'dotnet' }

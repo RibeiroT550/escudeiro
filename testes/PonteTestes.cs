@@ -67,7 +67,7 @@ public class PonteTestes : IDisposable
         boa.Areas![1].X = 8;
         boa.Areas[1].Largura = 15;
         boa.Portas!.Clear();
-        Assert.Equal(4, boa.Problemas().Count);
+        Assert.Equal(["A está sem porta", "B passa do limite da planta", "B está sem porta", "A e B se sobrepõem"], boa.Problemas());
     }
 
     [Fact]
@@ -167,6 +167,245 @@ public class PonteTestes : IDisposable
         Assert.False(p.Valida);
     }
 
+    static Planta Pecas(params Volume[] v) => new() { Unidade = "cubos", Volumes = [.. v] };
+
+    [Fact]
+    public void Montagem_sobe_encostando_e_junta_as_gemeas()
+    {
+        var p = Pecas(
+            new() { Nome = "Cabeça", X = 4, Y = 1, Z = 11, Largura = 2, Profundidade = 2, Altura = 2 },
+            new() { Nome = "Tronco", X = 1, Y = 0, Z = 5, Largura = 8, Profundidade = 4, Altura = 6 },
+            new() { Nome = "Perna direita", X = 6, Y = 1, Z = 1, Largura = 2, Profundidade = 2, Altura = 4 },
+            new() { Nome = "Perna esquerda", X = 2, Y = 1, Z = 1, Largura = 2, Profundidade = 2, Altura = 4 },
+            new() { Nome = "Base", Largura = 10, Profundidade = 4, Altura = 1 },
+            // Começa mais baixo que o tronco, mas só encosta nele: espera a vez.
+            new() { Nome = "Capa", X = 1, Y = -1, Z = 3, Largura = 8, Profundidade = 1, Altura = 8 });
+        Assert.True(p.Montavel);
+        Assert.Equal(["Base", "Perna direita+Perna esquerda", "Tronco", "Capa", "Cabeça"], p.Etapas().Select(e => string.Join("+", e.Select(i => p.Volumes![i].Nome))));
+        Assert.Empty(p.Niveis()[0].Planta.Problemas());
+        Assert.Equal(["Comece por aqui, na base"], p.Encaixe(0, 4));
+        Assert.Equal(["Em cima de Base, na altura 1", "2 para dentro da borda direita", "No meio: sobram 1 na frente e atrás"], p.Encaixe(1, 2));
+        Assert.Equal(["Em cima de Tronco, na altura 11", "No meio: sobram 3 de cada lado", "No meio: sobram 1 na frente e atrás"], p.Encaixe(4, 0));
+        Assert.Equal(["Atrás de Tronco, na altura 3", "Mesma largura"], p.Encaixe(3, 5));
+        Assert.Equal(16 * 2, p.Blocos(p.Etapas()[1]));
+    }
+
+    [Fact]
+    public void Montagem_avisa_peca_solta_e_nao_trava()
+    {
+        var p = Pecas(new() { Nome = "Base" }, new() { Nome = "Quina", X = 1, Y = 1 , Z = 1 }, new() { Nome = "Topo", X = 1, Y = 1, Z = 2 });
+        Assert.Equal(3, p.Etapas().Count);
+        Assert.Equal(["Quina não encosta em nada", "Topo não encosta em nada"], p.Niveis()[0].Planta.Problemas());
+        // Dentro de um casco oco, a peça está presa a ele, e o casco conta só a casca.
+        p = Pecas(new() { Nome = "Casco", Oco = true, Largura = 5, Profundidade = 5, Altura = 5, Cor = "#E9ECEE", Material = "blindagem" }, new() { Nome = "Reator", X = 2, Y = 2, Z = 2, Cor = "vermelho" });
+        Assert.Empty(p.Niveis()[0].Planta.Problemas());
+        Assert.Equal([("Blindagem", 98.0), ("Reator", 1.0)], p.Materiais().Select(m => (m.Nome, m.Quantos)));
+        Assert.Equal(System.Windows.Media.Color.FromRgb(0xE9, 0xEC, 0xEE), p.CorDe(p.Volumes![0]));
+        Assert.Null(Planta.LerCor("vermelho"));
+        Assert.StartsWith("Dentro de Casco", p.Encaixe(1, 1)[0]);
+        p = Pecas([.. Enumerable.Range(0, 300).Select(i => new Volume { Nome = $"P{i}", Z = i })]);
+        Assert.Equal(300, p.Etapas().Count);
+    }
+
+    [Fact]
+    public void Build_anda_com_o_nivel()
+    {
+        var r = JsonSerializer.Deserialize<Resposta>("""
+        {"texto":"ok","build":{"titulo":"Blizzard","nivel":"8","etapas":[
+          {"nivel":13,"curto":"Blizzard","faca":"Troque","barra":[{"nome":"Blizzard"},{"nome":"Hydra"}]},
+          {"nivel":3,"faca":"Pegue Fireball","barra":[{"tecla":"1","nome":"Fireball"},null,{"nome":" "}]},
+          {"nivel":5,"faca":"Suba"}, {"nivel":9,"faca":""}, null],
+          "equipamento":[{"espaco":"Arma","tem":true},{"espaco":""},null]},
+         "veredito":{"trocar":false,"resumo":"O seu é melhor","a_favor":["a",null]}}
+        """, Ponte.Json)!.Limitar();
+        var b = r.Build!;
+        Assert.True(b.Valida && b.PorNivel);
+        Assert.Equal([3, 5, 13], b.Etapas!.Select(e => (int)e.Nivel!));
+        Assert.Equal((8, 1, -1, 2), (b.Inicio, b.EtapaEm(8), b.EtapaEm(2), b.EtapaEm(60)));
+        Assert.Equal("Fireball", Assert.Single(b.BarraEm(1).Barra).Nome); // sem barra própria, vale a anterior
+        Assert.Empty(b.BarraEm(1).Novas);
+        Assert.Equal(["Blizzard", "Hydra"], b.BarraEm(2).Novas.Order());
+        Assert.Single(b.Equipamento!);
+        Assert.Equal("Fique com o seu. O seu é melhor", r.Aviso);
+        Assert.Single(r.Veredito!.AFavor!);
+
+        // Jogo sem nível: anda por etapa.
+        b = new Build { Etapas = [new() { Nome = "Antes de Margit", Faca = "a" }, new() { Faca = "b" }] };
+        Assert.Equal((1, 0, 1, 2), (b.Inicio, b.EtapaEm(1), b.EtapaEm(99), b.OndeFica(1)));
+        Assert.Equal(("Antes de Margit", "etapa 2"), (b.NomeDa(0), b.NomeDa(1)));
+        Assert.False(new Build { Etapas = [] }.Valida);
+    }
+
+    static List<string> Conferir(string json, double? q = null) => Conferidor.Conferir(json, _ => q);
+
+    [Fact]
+    public void Conferidor_aponta_o_que_o_jogador_nao_veria()
+    {
+        Assert.Contains("quebrado", Assert.Single(Conferir("{\"texto\": ")));
+        Assert.Contains("quebrado", Assert.Single(Conferir("""{"texto":"a","texto":"b"}""")));
+        Assert.Single(Conferir("[1]"));
+        Assert.Empty(Conferir("""{"texto":"só texto, sem sugestões"}"""));
+        void Tem(string json, string parte) => Assert.Contains(Conferir(json), s => s.Contains(parte));
+        Tem("""{"texto":"a","veredito":{"trocar":true,"aFavor":["x"]}}""", "\"aFavor\" não existe");
+        Tem("""{"texto":"a","tabela":{"colunas":["A","B"],"linhas":[["1"]]}}""", "células");
+        Tem("""{"texto":"a","planta":{"titulo":"x"}}""", "não vai aparecer");
+        Tem("""{"texto":"a","build":{"etapas":[{"nivel":1,"faca":"x"},{"nivel":2}]}}""", "1 de etapas");
+        Tem("""{"texto":"a","build":{"etapas":[{"nivel":1,"faca":"x"},{"faca":"y"}]}}""", "em nenhuma");
+        Tem("""{"texto":"a","mapa":{"pontos":[{"nome":"Baú","print_x":120,"print_y":5}]}}""", "Baú está sem posição");
+        // Detalhe só vai junto quando já há o que corrigir.
+        Assert.Contains(Conferir("""{"texto":"a","planta":{}}"""), s => s.StartsWith("sugestoes"));
+    }
+
+    [Fact]
+    public void Conferidor_mede_plantas()
+    {
+        string P(string portas, string itens) => $$$"""{"texto":"a","planta":{"parede":1,"largura":10,"altura":8,"areas":[{"nome":"Sala","largura":10,"altura":8}],"portas":[{{{portas}}}],"itens":[{{{itens}}}]}}""";
+        const string porta = """{"x":5,"y":7}""", mesa = """{"nome":"Mesa","x":2,"y":2,"largura":2,"altura":1}""";
+        Assert.Empty(Conferir(P(porta, mesa)));
+        Assert.Contains("planta: Sala está sem porta", Conferir(P("", mesa)));
+        Assert.Contains(Conferir(P(porta + "," + """{"x":5,"y":4}""", mesa)), s => s.Contains("(5, 4) não está em nenhuma parede"));
+        Assert.Contains(Conferir(P(porta, """{"nome":"Cama","x":8,"y":2,"largura":2,"altura":1}""")), s => s.Contains("atravessa a parede de Sala"));
+        Assert.Contains(Conferir(P(porta, """{"nome":"Cama","x":9,"y":2,"largura":2,"altura":1}""")), s => s.Contains("passa do limite"));
+        // Em 3D, cada problema uma vez só, e não uma por vista.
+        var l = Conferir("""{"texto":"a","planta":{"volumes":[{"nome":"Base"},{"nome":"Topo","z":3}]}}""");
+        Assert.Single(l, s => s.Contains("Topo não encosta em nada"));
+        Assert.Contains(l, s => s.Contains("sem cor"));
+    }
+
+    [Fact]
+    public void Conferidor_mede_o_alinhamento_do_mapa()
+    {
+        string M(double erro) => FormattableString.Invariant($$$$"""{"texto":"a","mapa":{"pontos":[{"nome":"A","x":0,"y":0,"print_x":10,"print_y":20},{"nome":"B","x":80,"y":0,"print_x":90,"print_y":20},{"nome":"C","x":0,"y":30,"print_x":{{{{10 + erro}}}},"print_y":80}]}}""");
+        Assert.Empty(Conferir(M(0), 0.5));
+        Assert.Contains("não batem", Conferir(M(20), 0.5)[0]);
+        Assert.Empty(Conferir(M(20))); // sem o print não há o que medir
+    }
+
+    static string D(string formas) => $$$"""{"texto":"a","desenho":{"formas":[{{{formas}}}]}}""";
+
+    [Fact]
+    public void Desenho_e_medido_com_a_letra_de_verdade()
+    {
+        const string a = """{"tipo":"caixa","texto":"Bomba","x":5,"y":20,"largura":25,"altura":15}""", b = """{"tipo":"Círculo","texto":"Tanque","x":65,"y":17,"largura":25,"altura":20,"cor":"azul"}""";
+        Assert.Empty(Conferir(D(a + "," + b + "," + """{"tipo":"seta","texto":"água","pontos":[[30,27],[65,27]]}""")));
+        void Tem(string formas, string parte) => Assert.Contains(Conferir(D(formas)), s => s.Contains(parte));
+        Tem(a + "," + """{"tipo":"seta","pontos":[[60,27],[10,27]]}""", "por cima do texto \"Bomba\"");
+        Tem("""{"tipo":"caixa","texto":"Um nome comprido demais","x":5,"y":5,"largura":8,"altura":5}""", "não cabe");
+        Tem("""{"tipo":"texto","texto":"Entrada","x":50,"y":30},{"tipo":"texto","texto":"Saída","x":51,"y":31}""", "um sobre o outro");
+        Tem("""{"tipo":"caixa","x":90,"y":5,"largura":20,"altura":5}""", "passa do quadro");
+        Tem(a + "," + """{"tipo":"estrela","x":1}""", "1 de formas");
+        Tem("""{"tipo":"caixa","cor":"furta-cor","x":1,"y":5,"largura":20,"altura":5}""", "furta-cor");
+        // Nome de uma área com coisas dentro sobe, para não ficar em cima delas.
+        Assert.Empty(Conferir(D("""{"tipo":"caixa","texto":"Sala","x":5,"y":5,"largura":80,"altura":50},{"tipo":"caixa","texto":"Chefe","x":35,"y":20,"largura":20,"altura":20}""")));
+    }
+
+    string Entregar(bool comApp = true)
+    {
+        var i = new ProcessStartInfo("powershell") { RedirectStandardOutput = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
+        foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(dir, ".escudeiro", "entregar.ps1") }) i.ArgumentList.Add(a);
+        using var x = Process.Start(i)!;
+        var s = x.StandardOutput.ReadToEndAsync();
+        while (!x.WaitForExit(50)) if (comApp) p.AtenderPedido();
+        return s.Result;
+    }
+
+    [Fact]
+    public void Rascunho_volta_para_corrigir_e_depois_chega_ao_jogador()
+    {
+        var id = p.Perguntar("Jogo X", "planta?", "planta", null);
+        string r = Path.Combine(dir, "Jogo X", "respostas", id);
+        Assert.StartsWith("SEM_RASCUNHO", Entregar());
+        void Rascunho(string s) => File.WriteAllText(r + ".rascunho", s);
+        Rascunho("""{"texto":"ção","tabela":{"colunas":["A","B"],"linhas":[["1"]]}}""");
+        var s = Entregar();
+        Assert.StartsWith("CORRIJA", s);
+        Assert.Contains("células", s); // acentos inteiros na ida e na volta
+        Assert.Null(p.LerResposta("Jogo X", id)); // o jogador ainda não vê nada
+        Rascunho("""{"texto":"ção","tabela":{"colunas":["A"],"linhas":[["1"]]}}""");
+        Assert.Equal("ENTREGUE", Entregar().Trim());
+        Assert.Equal("ção", p.LerResposta("Jogo X", id)!.Texto);
+        Assert.False(File.Exists(r + ".rascunho"));
+
+        // Teimosia não deixa o jogador esperando para sempre.
+        id = p.Perguntar("Jogo X", "outra", "geral", null);
+        r = Path.Combine(dir, "Jogo X", "respostas", id);
+        Rascunho("""{"texto":"x","planta":{}}""");
+        Assert.StartsWith("CORRIJA", Entregar());
+        Assert.StartsWith("CORRIJA", Entregar());
+        Assert.StartsWith("ENTREGUE COM AVISOS", Entregar());
+        Assert.NotNull(p.LerResposta("Jogo X", id));
+    }
+
+    [Fact]
+    public void Rascunho_sem_o_app_ou_sem_a_pergunta()
+    {
+        var id = p.Perguntar("Jogo X", "a", "geral", null);
+        var r = Path.Combine(dir, "Jogo X", "respostas", id);
+        File.WriteAllText(r + ".rascunho", """{"texto":"x","planta":{}}""");
+        Assert.StartsWith("ENTREGUE SEM CONFERIR", Entregar(false));
+        Assert.True(File.Exists(r + ".json"));
+        id = p.Perguntar("Jogo X", "b", "geral", null);
+        File.WriteAllText(Path.Combine(dir, "Jogo X", "respostas", id + ".rascunho"), "{}");
+        p.Cancelar("Jogo X", id);
+        Assert.StartsWith("CANCELADA", Entregar());
+        Assert.Empty(Directory.GetFiles(Path.Combine(dir, "Jogo X", "respostas"), "*.rascunho"));
+        // Pedido que aponta para fora não é atendido.
+        File.WriteAllText(Path.Combine(dir, "segredo.rascunho"), "{}");
+        foreach (var alvo in new[] { "../respostas/a.rascunho", "Jogo X/respostas/../../segredo.rascunho", "Jogo X/perguntas/a.rascunho", "segredo.rascunho" })
+        {
+            File.Delete(Path.Combine(dir, ".escudeiro", "conferido.txt"));
+            File.WriteAllText(Path.Combine(dir, ".escudeiro", "conferir.txt"), "1\n" + alvo);
+            p.AtenderPedido();
+            Assert.False(File.Exists(Path.Combine(dir, ".escudeiro", "conferido.txt")));
+        }
+    }
+
+    [Theory]
+    [InlineData("Há 4 fontes. A **nascente** não seca.\n\n- A bica é fácil.\n- O lago serve para pescar.", "Há 4 fontes. A nascente não seca. A bica é fácil. O lago serve para pescar.")]
+    [InlineData("Leve:\n- madeira\n- pedra", "Leve: madeira; pedra")]
+    [InlineData("Vida 10 - 20", "Vida 10 - 20")]
+    [InlineData("", "")]
+    public void Aviso_nao_deixa_traco_solto(string texto, string aviso) => Assert.Equal(aviso, App.NumaLinha(texto));
+
+    [Fact]
+    public void Nome_do_comodo_nao_tapa_o_movel()
+    {
+        var sala = new System.Windows.Rect(0, 0, 100, 100);
+        var nome = new System.Windows.Size(40, 16);
+        System.Windows.Point Em(params System.Windows.Rect[] itens) => DesenhoPlanta.LugarDoNome(sala, nome, 5, itens);
+        Assert.Equal(new(30, 42), Em());
+        Assert.Equal(new(30, 5), Em(new System.Windows.Rect(20, 40, 60, 20)));
+        Assert.Equal(new(30, 79), Em(new System.Windows.Rect(0, 0, 100, 60)));
+        Assert.Equal(new(30, 42), Em(new System.Windows.Rect(0, 0, 100, 100))); // sem lugar livre: fica no meio
+    }
+
+    [Fact]
+    public async Task Conferidor_responde_mesmo_com_o_script_lendo_a_resposta_antiga()
+    {
+        // Partida de 2026-12-26: o app conferiu, mas não conseguiu trocar o arquivo que o script lia sem parar.
+        var id = p.Perguntar("Jogo X", "planta?", "planta", null);
+        File.WriteAllText(Path.Combine(dir, "Jogo X", "respostas", id + ".rascunho"), """{"texto":"a"}""");
+        var volta = Path.Combine(dir, ".escudeiro", "conferido.txt");
+        File.WriteAllText(volta, "antiga");
+        File.WriteAllText(Path.Combine(dir, ".escudeiro", "conferir.txt"), $"senha\nJogo X/respostas/{id}.rascunho");
+        var lendo = File.Open(volta, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var solta = Task.Run(async () => { await Task.Delay(80); lendo.Dispose(); });
+        p.AtenderPedido();
+        await solta;
+        Assert.StartsWith("senha", File.ReadAllText(volta));
+    }
+
+    [Fact]
+    public void Exemplo_das_instrucoes_passa_no_conferidor()
+    {
+        // A IA copia o exemplo: ele não pode ensinar um erro.
+        var json = p.Prompt.Split("```json")[1].Split("```")[0];
+        Assert.Empty(Conferir(json));
+        Assert.Empty(Conferir(json, 1071.0 / 2560)); // as posições do mapa batem de verdade com o print de onde saíram
+        Assert.Contains(p.Prompt.Split('\n'), l => l.Contains("entregar.ps1"));
+        Assert.Contains(".escudeiro/entregar.ps1)", File.ReadAllText(Path.Combine(dir, ".claude", "settings.json")));
+    }
+
     [Fact]
     public void Texto_colado_na_IA_e_curto_e_aponta_para_as_instrucoes()
     {
@@ -209,12 +448,12 @@ public class PonteTestes : IDisposable
         var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo(frente, IntPtr.Zero, null), Fotografar = _ => { fotos++; return tela; }, Agora = () => agora };
         m.Comentou += (_, _, r, no) => ditos.Add((r.Texto, no));
         string[] Perguntas() => Directory.Exists(Path.Combine(dir, "Jogo X", "perguntas")) ? Directory.GetFiles(Path.Combine(dir, "Jogo X", "perguntas")) : [];
-        void Jogar(int min, bool aberta = false, bool perguntou = false) { for (int i = 0; i < min * 12; i++) { Ouvir(); m.Passo(5, aberta, perguntou); } }
+        void Jogar(int min, bool perguntou = false) { for (int i = 0; i < min * 12; i++) { Ouvir(); m.Passo(5, perguntou); } }
         void Responder(string texto)
         {
             var id = Path.GetFileNameWithoutExtension(Perguntas().Max()!);
             File.WriteAllText(Path.Combine(dir, "Jogo X", "respostas", id + ".json"), JsonSerializer.Serialize(new { texto }));
-            m.Passo(5, false, false);
+            m.Passo(5, false);
         }
 
         Jogar(20);
@@ -225,12 +464,18 @@ public class PonteTestes : IDisposable
         Assert.Equal(0, fotos); // ligado, mas outra janela está na frente
         frente = "Jogo X";
         Jogar(4);
-        Jogar(10, aberta: true);
-        Assert.Equal(0, fotos); // telinha aberta não conta
+        Assert.Contains("1:00", m.Situacao("Jogo X"));
+        int vistas = fotos;
+        frente = "HudMate"; // mexendo na telinha
+        Jogar(10);
+        Assert.Equal(vistas, fotos);
+        frente = "Jogo X"; // de volta ao jogo, com a telinha aberta ou não
         Jogar(1);
-        Assert.Equal((1, 1), (fotos, Perguntas().Length));
+        Assert.Contains("já vem", m.Situacao("Jogo X"));
+        Assert.Single(Perguntas());
         var q = JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Perguntas()[0]), Ponte.Json)!;
         Assert.Equal(("participativo", "humor"), (q.Tipo, q.Estilo));
+        Assert.Null(q.QuadrosAntes); // nada mudou: vai só um print
         Assert.True(File.Exists(Path.Combine(dir, q.Print!)));
 
         Responder("Que muro torto!");
@@ -239,7 +484,8 @@ public class PonteTestes : IDisposable
         Assert.Equal(0, Assert.Single(ponte.Jogos()).Perguntas); // nem conta como pergunta do jogador
 
         Jogar(5);
-        Assert.Equal((2, 1), (fotos, Perguntas().Length)); // tela igual: jogo pausado
+        Assert.Single(Perguntas()); // tela igual: jogo pausado
+        Assert.Contains("não mudou", m.Situacao("Jogo X"));
         tela = Cena(System.Drawing.Color.Red);
         Jogar(5, perguntou: true);
         Jogar(4);
@@ -260,13 +506,27 @@ public class PonteTestes : IDisposable
         Jogar(5);
         int n = Perguntas().Length;
         agora = agora.AddMinutes(9);
-        m.Passo(5, false, false);
+        m.Passo(5, false);
         Assert.Equal(n - 1, Perguntas().Length); // atrasado: desiste
         File.Delete(Path.Combine(dir, ".escudeiro", "ia.txt"));
         int antes = fotos;
         tela = Cena(System.Drawing.Color.Yellow);
-        for (int i = 0; i < 100; i++) m.Passo(5, false, false);
+        for (int i = 0; i < 100; i++) m.Passo(5, false);
         Assert.Equal(antes, fotos); // sem IA ouvindo, não fotografa
+        Assert.Contains("se conectar", m.Situacao("Jogo X"));
+
+        // Comentar agora: não espera o tempo nem a cena mudar, mas respeita o resto.
+        var jogo = new Jogo("Jogo X", IntPtr.Zero, null);
+        Assert.Contains("não está ouvindo", m.Comentar(jogo));
+        Ouvir();
+        tela = null;
+        Assert.Contains("ver o jogo", m.Comentar(jogo));
+        tela = Cena(System.Drawing.Color.White);
+        cfg.NomeEscudeiro = "Sancho";
+        Assert.Null(m.Comentar(jogo));
+        Assert.DoesNotContain("Sancho", File.ReadAllText(Perguntas().Max()!)); // a IA chamava o jogador pelo nome do escudeiro
+        Assert.Contains("a caminho", m.Comentar(jogo));
+        Assert.NotNull(m.Comentar(jogo with { Nome = "Outro" }));
     }
 
     [Fact]
@@ -279,7 +539,7 @@ public class PonteTestes : IDisposable
         Par("20260101-000000-000", """{"texto":"planta"}""");
         for (int i = 0; i < 80; i++) Par($"20260102-0000{i:00}-000-c", """{"texto":"oi"}""");
         var h = p.Historico("Jogo X");
-        Assert.Equal(("planta", 11), (h[0].Resposta.Texto, h.Count));
+        Assert.Equal(("planta", 31), (h[0].Resposta.Texto, h.Count));
     }
 
     string Partida1(Ponte p, string texto = "base antiga")
@@ -367,6 +627,11 @@ public class PonteTestes : IDisposable
         p.NovaPartida("Outro"); // os dois têm "Partida 1" guardada
         p.Renomear("Jogo X", "Outro");
         Assert.Equal(2, p.Partidas("Outro").Count);
+        // Com o conteúdo, e não só a contagem: a colisão de nomes não pode apagar uma delas.
+        var guardadas = Path.Combine(dir, "Outro", "partidas");
+        Assert.Contains("base antiga", File.ReadAllText(Assert.Single(Directory.GetFiles(guardadas, "*.json", SearchOption.AllDirectories), f => f.Contains("respostas"))));
+        Assert.Equal(2, Directory.GetFiles(guardadas, "*.json", SearchOption.AllDirectories).Count(f => f.Contains("perguntas")));
+        Assert.Equal(2, Directory.GetFiles(guardadas, "tarefas.json", SearchOption.AllDirectories).Length);
         Assert.False(Directory.Exists(Path.Combine(dir, "Jogo X")));
     }
 
@@ -388,7 +653,11 @@ public class PonteTestes : IDisposable
         var f = Path.Combine(dir, ".claude", "settings.json");
         var novo = File.ReadAllText(f);
         Assert.Contains("partidas/**", novo);
-        var v11 = System.Text.RegularExpressions.Regex.Replace(novo.Replace("\r", ""), @",\n      ""WebFetch[^\n,]*", "");
+        var v15 = System.Text.RegularExpressions.Regex.Replace(novo.Replace("\r", ""), @"\n[^\n]*entregar\.ps1[^\n]*", "");
+        File.WriteAllText(f, v15);
+        _ = new Ponte(dir);
+        Assert.Equal(novo, File.ReadAllText(f));
+        var v11 = System.Text.RegularExpressions.Regex.Replace(v15, @",\n      ""WebFetch[^\n,]*", "");
         File.WriteAllText(f, v11);
         _ = new Ponte(dir);
         Assert.Equal(novo, File.ReadAllText(f));
@@ -424,9 +693,18 @@ public class PonteTestes : IDisposable
     [Fact]
     public void Inicio_com_o_Windows_ganha_o_argumento_uma_vez_so()
     {
-        var novo = Ajustes.Comando("\"C:\\Meus jogos\\Escudeiro.exe\"");
-        Assert.Equal("\"C:\\Meus jogos\\Escudeiro.exe\" --quieto", novo);
+        var novo = Ajustes.Comando("\"C:\\Meus jogos\\HudMate.exe\"");
+        Assert.Equal("\"C:\\Meus jogos\\HudMate.exe\" --quieto", novo);
         Assert.Equal(novo, Ajustes.Comando(novo));
+    }
+
+    [Fact]
+    public void Inicio_com_o_Windows_acompanha_o_exe_de_nome_novo()
+    {
+        string velho = Path.Combine(dir, "Escudeiro.exe"), exe = Path.Combine(dir, "HudMate.exe");
+        Assert.Equal($"\"{exe}\" --quieto", Ajustes.Inicio($"\"{velho}\" --quieto", exe));
+        File.WriteAllText(velho, "");
+        Assert.Equal($"\"{velho}\" --quieto", Ajustes.Inicio($"\"{velho}\"", exe)); // ainda existe: foi escolha do jogador
     }
 
     [Fact]
@@ -465,7 +743,7 @@ public class PonteTestes : IDisposable
         Assert.True(Participativo.Navegador(cfg, "Meu jogo"));
         int fotos = 0;
         var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo("Meu jogo", IntPtr.Zero, null), Fotografar = _ => { fotos++; return null; } };
-        for (int i = 0; i < 60; i++) m.Passo(5, false, false);
+        for (int i = 0; i < 60; i++) m.Passo(5, false);
         Assert.Equal(0, fotos);
         Assert.False(Participativo.Navegador(cfg, "RimWorld"));
     }
@@ -485,7 +763,24 @@ public class PonteTestes : IDisposable
         var outra = Directory.CreateDirectory(Path.Combine(dir, "Documentos")).FullName;
         Assert.Equal(outra, Ponte.PastaDeTrabalho(outra));
         File.WriteAllText(Path.Combine(outra, "a.txt"), "");
-        Assert.Equal(Path.Combine(outra, "Escudeiro"), Ponte.PastaDeTrabalho(outra));
+        Assert.Equal(Path.Combine(outra, "HudMate"), Ponte.PastaDeTrabalho(outra));
+    }
+
+    [Fact]
+    public void Quem_usava_o_nome_antigo_continua_na_mesma_pasta()
+    {
+        string antiga = Path.Combine(dir, "Escudeiro"), nova = Path.Combine(dir, "HudMate");
+        Directory.CreateDirectory(antiga);
+        Assert.Equal(nova, Ponte.Propria(dir, "config.json")); // uma pasta qualquer com esse nome não é nossa
+        File.WriteAllText(Path.Combine(antiga, "config.json"), "{}");
+        Assert.Equal(antiga, Ponte.Propria(dir, "config.json"));
+        Directory.CreateDirectory(nova);
+        File.WriteAllText(Path.Combine(nova, "config.json"), "{}");
+        Assert.Equal(nova, Ponte.Propria(dir, "config.json"));
+
+        var docs = Path.Combine(dir, "Documentos");
+        new Ponte(Path.Combine(docs, "Escudeiro"));
+        Assert.Equal(Path.Combine(docs, "Escudeiro"), Ponte.PastaDeTrabalho(docs));
     }
 
     [Fact]
@@ -720,7 +1015,7 @@ public class PonteTestes : IDisposable
     {
         Assert.Equal("3a09424f-7d7c-437e-a66a-9ac87b8001da", Apoio.ChavePix);
         Assert.Equal("Thiago Augusto Ribeiro", Apoio.Recebedor);
-        using var s = System.Windows.Application.GetResourceStream(new Uri("/Escudeiro;component/Imagens/pix.png", UriKind.Relative)).Stream;
+        using var s = System.Windows.Application.GetResourceStream(new Uri("/HudMate;component/Imagens/pix.png", UriKind.Relative)).Stream;
         var img = new System.Windows.Media.Imaging.FormatConvertedBitmap(System.Windows.Media.Imaging.BitmapFrame.Create(s), System.Windows.Media.PixelFormats.Gray8, null, 0);
         var px = new byte[img.PixelWidth * img.PixelHeight];
         img.CopyPixels(px, img.PixelWidth, 0);
@@ -783,7 +1078,7 @@ public class PonteTestes : IDisposable
     public void Nome_reservado_nao_vira_pasta(string nome, string pasta) => Assert.Equal(pasta, Ponte.NomeDePasta(nome));
 
     [Theory]
-    [InlineData(@"C:\Users\x\Escudeiro", false), InlineData(@"C:\Users\x\OneDrive - Casa\Escudeiro", true), InlineData(@"\\servidor\jogos", true), InlineData(@"G:\Meu Drive\Escudeiro", true)]
+    [InlineData(@"C:\Users\x\HudMate", false), InlineData(@"C:\Users\x\OneDrive - Casa\HudMate", true), InlineData(@"\\servidor\jogos", true), InlineData(@"G:\Meu Drive\HudMate", true)]
     public void Avisa_pasta_na_nuvem_ou_na_rede(string pasta, bool sim) => Assert.Equal(sim, Ponte.Compartilhada(pasta));
 
     [Fact]
@@ -798,6 +1093,154 @@ public class PonteTestes : IDisposable
         var alheio = Path.Combine(dir, "Fotos", "prints", "ferias.jpg");
         File.WriteAllText(alheio, "x");
         File.SetLastWriteTime(alheio, DateTime.Now.AddDays(-90));
-        Assert.Equal([f], p.PrintsAntigos(30));
+        Assert.Equal([f], p.PrintsDemais(30, 1000));
+        // Passou do limite: sai o mais antigo, fica o mais novo.
+        File.SetLastWriteTime(f, DateTime.Now.AddDays(-2));
+        Assert.Empty(p.PrintsDemais(30, 2));
+        Assert.Equal([f], p.PrintsDemais(30, 1));
+
+        var resto = p.PrintDe("Jogo X", p.Perguntar("Jogo X", "", "participativo", [1]))!;
+        p.ApagarRestos();
+        Assert.True(File.Exists(resto)); // pode ser o que a IA está vendo
+        File.SetLastWriteTime(resto, DateTime.Now.AddHours(-2));
+        File.SetLastWriteTime(f, DateTime.Now.AddHours(-2));
+        p.ApagarRestos();
+        Assert.Equal((false, true), (File.Exists(resto), File.Exists(f)));
+        Assert.True(new Config().LimpezaAutomatica);
     }
+
+    static byte[] Liso(int l, int a, System.Drawing.Color c)
+    {
+        using var b = new System.Drawing.Bitmap(l, a);
+        using (var g = System.Drawing.Graphics.FromImage(b)) g.Clear(c);
+        using var m = new MemoryStream();
+        b.Save(m, System.Drawing.Imaging.ImageFormat.Jpeg);
+        return m.ToArray();
+    }
+
+    [Theory]
+    [InlineData(2560, 1071), InlineData(2560, 1440), InlineData(1280, 720), InlineData(1080, 1920), InlineData(1024, 768)]
+    public void Tira_cabe_na_IA_e_poe_agora_embaixo(int l, int a)
+    {
+        var h = DateTime.Now;
+        var q = Enumerable.Range(1, 5).Select(i => new PrintGuardado(Tira.Reduzir(Liso(l, a, System.Drawing.Color.Red)), h.AddSeconds(-30 + i * 5))).ToList();
+        using var m = new MemoryStream(Tira.Montar(q, Liso(l, a, System.Drawing.Color.Blue), h));
+        using var t = new System.Drawing.Bitmap(m);
+        Assert.InRange(Math.Max(t.Width, t.Height), 700, Tira.Lado);
+        var (cima, baixo) = (t.GetPixel(t.Width / 6, t.Height / 10), t.GetPixel(t.Width / 2, t.Height - 20));
+        Assert.True(cima.R > 200 && cima.B < 60 && baixo.B > 200 && baixo.R < 60);
+    }
+
+    [Theory]
+    [InlineData(2), InlineData(10), InlineData(60)]
+    public void Participativo_escolhe_os_momentos_da_partida_inteira(int minutos)
+    {
+        var cfg = new Config { ParticipaMinutos = minutos, ParticipaEm = ["Jogo X"] };
+        var agora = DateTime.Now;
+        int olhadas = 0, tom = 0, passo = 0;
+        double movimento = 0;
+        string frente = "Jogo X";
+        var ditos = new List<DateTime>();
+        var m = new Participativo(cfg, () => p) { NaFrente = () => new Jogo(frente, IntPtr.Zero, null), Agora = () => agora,
+            Fotografar = _ => Liso(64, 36, System.Drawing.Color.FromArgb(tom, tom, tom)),
+            Quadro = _ => { olhadas++; return Liso(64, 36, System.Drawing.Color.FromArgb(tom, tom, tom)); } };
+        m.Comentou += (_, _, _, _) => ditos.Add(agora);
+        void Passar(int seg) { for (int i = 0; i < seg; i += 5) { File.WriteAllText(Path.Combine(dir, ".escudeiro", "ia.txt"), "ouvindo"); agora = agora.AddSeconds(5); if (movimento > 0) { passo++; tom = passo % 2 * (int)movimento + passo * 7 % 97; } m.Passo(5, false); } }
+        Pergunta Ultima() => JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Directory.GetFiles(Path.Combine(dir, "Jogo X", "perguntas")).Max()!), Ponte.Json)!;
+        void Responder() => File.WriteAllText(Path.Combine(dir, Ultima().ResponderEm), """{"texto":"Boa!"}""");
+
+        movimento = 120; // ação sem parar
+        Passar(minutos * 60);
+        Assert.Equal(6, Ultima().QuadrosAntes); // um de cada pedaço, do começo ao fim
+        Assert.InRange(olhadas, 20, minutos * 60 / 5);
+        if (minutos >= 10) Assert.True(olhadas <= minutos * 60 / 20); // não fica capturando à toa
+        Assert.Single(Directory.GetFiles(Path.Combine(dir, "Jogo X", "prints"))); // tudo numa imagem
+
+        // A resposta chega no meio da ação: espera baixar.
+        Passar(15);
+        Responder();
+        Passar(5);
+        Assert.Empty(ditos);
+        Assert.Contains("quando a ação baixar", m.Situacao("Jogo X"));
+        Assert.Contains("a caminho", m.Comentar(new Jogo("Jogo X", IntPtr.Zero, null)));
+        movimento = 0;
+        Passar(5);
+        Assert.Single(ditos);
+        Assert.Empty(Directory.GetFiles(Path.Combine(dir, "Jogo X", "prints")));
+
+        // Ação que não acaba: no máximo 20 segundos.
+        movimento = 120;
+        Passar(minutos * 60);
+        Passar(15);
+        Responder();
+        Passar(5);
+        var chegou = agora;
+        Passar(30);
+        Assert.Equal(2, ditos.Count);
+        Assert.InRange((ditos[1] - chegou).TotalSeconds, 5, 20);
+
+        // Pediu na hora: mostra na hora, com o que já viu.
+        Passar(30);
+        Assert.Null(m.Comentar(new Jogo("Jogo X", IntPtr.Zero, null)));
+        Assert.True(Ultima().QuadrosAntes >= 1);
+        Responder();
+        Passar(5);
+        Assert.Equal(3, ditos.Count);
+    }
+
+    [Fact]
+    public void Participativo_esquece_o_que_viu_antes_de_sair_do_jogo()
+    {
+        var cfg = new Config { ParticipaMinutos = 2, ParticipaEm = ["Jogo X"] };
+        var agora = DateTime.Now;
+        int tom = 0;
+        var m = new Participativo(cfg, () => p) { NaFrente = () => new Jogo("Jogo X", IntPtr.Zero, null), Agora = () => agora, Fotografar = _ => Liso(64, 36, System.Drawing.Color.FromArgb(tom, tom, tom)) };
+        File.WriteAllText(Path.Combine(dir, ".escudeiro", "ia.txt"), "ouvindo");
+        void Passar(int seg) { for (int i = 0; i < seg; i += 5) { agora = agora.AddSeconds(5); tom = tom == 0 ? 90 : 0; m.Passo(5, false); } }
+        Passar(100);
+        agora = agora.AddHours(1);
+        Passar(20);
+        var q = JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Directory.GetFiles(Path.Combine(dir, "Jogo X", "perguntas")).Single()), Ponte.Json)!;
+        Assert.Equal(1, q.QuadrosAntes);
+    }
+
+    [Theory]
+    [InlineData("Ctrl+A", "selecionar tudo"), InlineData("Ctrl+S", "salvar"), InlineData("Ctrl+K", "um comando de vários programas"), InlineData("Shift+G", "digitar com Shift"), InlineData("Alt+F4", "fechar janelas")]
+    [InlineData("Ctrl+Alt+G", null), InlineData("Ctrl+Alt+Shift+G", null), InlineData("F8", null), InlineData("Shift+F8", null), InlineData("Ctrl+F8", null), InlineData(null, null)]
+    public void Atalho_que_atrapalha_os_outros_programas(string? atalho, string? uso) => Assert.Equal(uso, Nativo.UsoComum(atalho));
+
+    [Fact]
+    public void Print_da_vez_fica_num_lugar_fixo_e_some_depois()
+    {
+        var copia = Path.Combine(dir, ".escudeiro", "print.jpg");
+        var id = p.Perguntar("Jogo X", "a", "participativo", [1, 2, 3]);
+        Assert.Contains(id, Esperar(5));
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(copia));
+        p.ApagarPrint("Jogo X", "outra-pergunta");
+        Assert.True(File.Exists(copia)); // ainda é a que a IA está vendo
+        File.WriteAllText(Path.Combine(dir, "Jogo X", "respostas", id + ".json"), """{"texto":"x"}""");
+        p.ApagarPrint("Jogo X", id);
+        Assert.False(File.Exists(copia));
+        // Pergunta sem print não pode herdar a imagem da anterior.
+        File.WriteAllBytes(copia, [9]);
+        var b = p.Perguntar("Jogo X", "b", "geral", null);
+        Assert.Contains(b, Esperar(5));
+        Assert.False(File.Exists(copia));
+    }
+
+    [Fact]
+    public void Claude_leve_so_procura_em_pastas_completas()
+    {
+        Assert.Null(Claude.Achar(["", ".", "bin", dir]));
+        var exe = Path.Combine(dir, "claude.exe");
+        File.WriteAllText(exe, "");
+        Assert.Equal(exe, Claude.Achar([".", $"\"{dir}\""]));
+        // Exatas: sem uma delas ele volta a carregar tudo; com uma a mais, as permissões da pasta podem deixar de valer.
+        Assert.Equal(["--model", "sonnet", "--setting-sources", "project,local", "--strict-mcp-config", "--tools", "Bash,PowerShell,Read,Write,Edit,WebSearch,WebFetch"], Claude.Opcoes[1..]);
+        Assert.False(Claude.Opcoes[0].StartsWith('-'));
+    }
+
+    [Theory]
+    [InlineData(0, "1 s antes"), InlineData(45, "45 s antes"), InlineData(120, "2 min antes"), InlineData(100, "1 min 40 s antes")]
+    public void Tempo_escrito_no_quadro(double s, string texto) => Assert.Equal(texto, Tira.Ha(s));
 }

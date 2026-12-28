@@ -10,7 +10,8 @@ namespace Escudeiro;
 public record Pergunta(string Id, string Jogo, [property: JsonPropertyName("pergunta")] string Texto, string Tipo,
     string? Print, string ResponderEm, string Tarefas, string Memoria, string? PlantaAtual = null, string? MapaAtual = null,
     List<PrintEnviado>? PrintsGuardados = null, string? Instrucoes = null,
-    string? Estilo = null, List<string>? ComentariosAnteriores = null, PartidaDaPergunta? Partida = null, string? MemoriaDoJogo = null);
+    string? Estilo = null, List<string>? ComentariosAnteriores = null, PartidaDaPergunta? Partida = null, string? MemoriaDoJogo = null,
+    string? BuildAtual = null, List<string>? Andamento = null, string? DesenhoAtual = null, int? QuadrosAntes = null, string? ImagemDoJogador = null);
 
 public record PrintEnviado(string Arquivo, string Hora);
 /// Fica só na memória até a pergunta sair.
@@ -76,14 +77,14 @@ public partial class Planta
         double g = Grossura, li = a.Largura - 2 * g, ai = a.Altura - 2 * g;
         if (a.Paredes && g > 0 && li > 0 && ai > 0)
         {
-            l.Add($"{li:0.#} x {ai:0.#} livres ({li * ai:0.#} {un})");
-            l.Add($"{a.Largura:0.#} x {a.Altura:0.#} com paredes");
+            l.Add(Trf($"{li:0.#} x {ai:0.#} livres ({li * ai:0.#} {un})"));
+            l.Add(Trf($"{a.Largura:0.#} x {a.Altura:0.#} com paredes"));
         }
         else l.Add($"{a.Largura:0.#} x {a.Altura:0.#} ({a.Largura * a.Altura:0.#} {un})");
         if (!string.IsNullOrWhiteSpace(a.Detalhe)) l.Add(a.Detalhe.Trim());
         var dentro = (Itens ?? []).Where(i => AreaEm(i.X + i.Largura / 2, i.Y + i.Altura / 2) is { } n && Areas![n] == a)
             .GroupBy(i => i.Nome.TrimEnd(' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9')).Select(g => g.Count() == 1 ? g.Key : $"{g.Count()}x {g.Key}").ToList();
-        if (dentro.Count > 0) l.Add("Tem: " + string.Join(", ", dentro));
+        if (dentro.Count > 0) l.Add(Tr("Tem: ") + string.Join(", ", dentro));
         return l;
     }
 
@@ -111,9 +112,9 @@ public partial class Planta
         foreach (var a in areas)
         {
             if (a.X < 0 || a.Y < 0 || a.X + a.Largura > Largura || a.Y + a.Altura > Altura)
-                p.Add($"{a.Nome} passa do limite da planta");
+                p.Add(Trf($"{a.Nome} passa do limite da planta"));
             bool porta = (Portas ?? []).Any(d => PortaEm(a, d));
-            if (!porta && a.Paredes) p.Add($"{a.Nome} está sem porta");
+            if (!porta && a.Paredes) p.Add(Trf($"{a.Nome} está sem porta"));
         }
         for (int i = 0; i < areas.Count; i++)
             for (int j = i + 1; j < areas.Count; j++)
@@ -121,7 +122,7 @@ public partial class Planta
                 Area a = areas[i], b = areas[j];
                 double l = Math.Min(a.X + a.Largura, b.X + b.Largura) - Math.Max(a.X, b.X);
                 double h = Math.Min(a.Y + a.Altura, b.Y + b.Altura) - Math.Max(a.Y, b.Y);
-                if (l > Grossura + 0.01 && h > Grossura + 0.01) p.Add($"{a.Nome} e {b.Nome} se sobrepõem");
+                if (l > Grossura + 0.01 && h > Grossura + 0.01) p.Add(Trf($"{a.Nome} e {b.Nome} se sobrepõem"));
             }
         return p;
     }
@@ -137,6 +138,11 @@ public class Resposta
     public Tabela? Tabela { get; set; }
     public Mapa? Mapa { get; set; }
     public Codigo? Codigo { get; set; }
+    public Build? Build { get; set; }
+    public Desenho? Desenho { get; set; }
+    public Veredito? Veredito { get; set; }
+    /// O que o aviso sobre o jogo diz: num "vale trocar?", a decisão vem antes de tudo.
+    [JsonIgnore] public string Aviso => Veredito is { } v ? $"{v.Palavra}. {v.Resumo}".Trim() : Texto;
     /// A IA notou no print que o jogador recomeçou.
     public bool PareceNovaPartida { get; set; }
     /// Próximas perguntas que fazem sentido neste jogo; viram os botões da telinha.
@@ -164,6 +170,9 @@ public class Resposta
             foreach (var a in p.Andares ?? []) (a.Areas, a.Itens, a.Portas) = (A(a.Areas, 300), A(a.Itens, 1000), P(a.Portas));
         }
         if (Tabela is { } t) { t.Colunas = L(t.Colunas, 6); t.Linhas = L(t.Linhas, 200); }
+        Build?.Arrumar();
+        Desenho?.Arrumar();
+        if (Veredito is { } x) (x.Resumo, x.AFavor, x.Contra) = (x.Resumo ?? "", L(x.AFavor, 5), L(x.Contra, 5));
         if (Codigo is { } c) c.Linhas = L(c.Linhas, 1000);
         if (Mapa is { } m) m.Pontos = L(m.Pontos?.Where(k => k != null && k.Nome != null && Math.Abs(k.X ?? 0) < 1e9 && Math.Abs(k.Y ?? 0) < 1e9).ToList(), 200);
         return this;
@@ -172,7 +181,10 @@ public class Resposta
 
 public record ResumoJogo(string Nome, int Perguntas, DateTime Ultima, int Prints, long BytesPrints, int Partidas = 1);
 
-public record Conversa(string Id, string Pergunta, Resposta Resposta);
+public record Conversa(string Id, string Pergunta, Resposta Resposta, string? Estilo = null)
+{
+    public bool Comentario => Ponte.EhComentario(Id);
+}
 
 public class Tarefa { public string Texto { get; set; } = ""; public bool Feita { get; set; } }
 
@@ -200,31 +212,37 @@ public partial class Ponte
         Raiz = raiz;
         Directory.CreateDirectory(Path.Combine(raiz, ".escudeiro"));
         Gravar(Path.Combine(raiz, ".escudeiro", "esperar.ps1"), Recurso("esperar.ps1"));
+        Gravar(Path.Combine(raiz, ".escudeiro", "entregar.ps1"), Recurso("entregar.ps1"));
         Gravar(Path.Combine(raiz, "PROMPT.md"), Prompt);
         // Permissões mínimas para o Claude Code. Se já houver um arquivo ali, é do usuário: não mexe.
         // Se for o nosso de uma versão anterior, sem mudanças, atualiza.
-        if (!File.Exists(Permissoes) || Marca(File.ReadAllText(Permissoes)) is "e8d7fadd31584a36" or "f0241258ecbcdd7b") Gravar(Permissoes, Recurso("claude-settings.json"));
+        if (!File.Exists(Permissoes) || Marca(File.ReadAllText(Permissoes)) is "e8d7fadd31584a36" or "f0241258ecbcdd7b" or "4ab65a422ac22ba4") Gravar(Permissoes, Recurso("claude-settings.json"));
     }
 
     string Permissoes => Path.Combine(Raiz, ".claude", "settings.json");
 
     /// As instruções completas, que ficam na pasta.
-    public string Prompt => Recurso("PROMPT.md").Replace("{{PASTA}}", Raiz).Replace("{{VERSAO}}", Versao);
+    public string Prompt => Recurso("PROMPT.md").Replace("{{PASTA}}", Raiz).Replace("{{VERSAO}}", Versao).Replace("{{IDIOMA}}", Escrita);
 
-    /// Muda sozinha quando o texto muda. Vai em cada pergunta, para a IA saber que precisa reler.
-    public static string Versao { get; } = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(Recurso("PROMPT.md").Replace("\r", ""))))[..8].ToLowerInvariant();
+    /// Em que idioma a IA escreve. As instruções são uma só, em português: qualquer IA lê, e não há duas versões para manter iguais.
+    static string Escrita => Idioma.Atual == "en"
+        ? "**Write everything I read in English:** `texto`, titles, names, steps, tasks, suggestions, `unidade`, map and gear labels, comments and what you save in the memories. If I ask in another language, answer in that one. HudMate keeps these instructions in Portuguese; do not translate field names, file names, or the fixed values listed here for `tipo`, `cor`, `lado` and `estilo`, nor the memory heading \"Como se constrói\". Start the source line with \"Source:\"."
+        : "Escreva em português do Brasil. Se eu perguntar em outro idioma, responda nele.";
+
+    /// Muda sozinha quando o texto ou o idioma muda. Vai em cada pergunta, para a IA saber que precisa reler.
+    public static string Versao => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes((Recurso("PROMPT.md") + Escrita).Replace("\r", ""))))[..8].ToLowerInvariant();
 
     /// O texto curto que o jogador cola na IA. O arquivo para onde ele aponta é regravado, caso tenha sido apagado ou mexido.
     public string Convite()
     {
         try { Gravar(Path.Combine(Raiz, "PROMPT.md"), Prompt); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // aberto em outro programa: vale o que já está lá
-        return Recurso("CONVITE.md").Replace("{{PASTA}}", Raiz);
+        return Recurso(Idioma.Atual == "en" ? "CONVITE.en.md" : "CONVITE.md").Replace("{{PASTA}}", Raiz);
     }
 
     static string Marca(string s) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(s.Replace("\r", ""))))[..16].ToLowerInvariant();
 
-    static string Recurso(string nome)
+    internal static string Recurso(string nome)
     {
         using var s = typeof(Ponte).Assembly.GetManifestResourceStream(nome)!;
         return new StreamReader(s).ReadToEnd();
@@ -235,7 +253,10 @@ public partial class Ponte
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
         File.WriteAllText(destino + ".tmp", texto, new UTF8Encoding(false));
-        File.Move(destino + ".tmp", destino, true);
+        // Quem estiver lendo o arquivo nesse instante impede a troca; é coisa de milissegundos.
+        for (int i = 0; ; i++)
+            try { File.Move(destino + ".tmp", destino, true); return; }
+            catch (Exception e) when (i < 8 && (e is IOException or UnauthorizedAccessException)) { Thread.Sleep(25); }
     }
 
     public static string NomeDePasta(string nome)
@@ -244,11 +265,18 @@ public partial class Ponte
         if (limpo.Length > 60) limpo = limpo[..60].Trim(' ', '.');
         // CON, NUL e companhia são dispositivos no Windows, com ou sem extensão.
         if (System.Text.RegularExpressions.Regex.IsMatch(limpo, @"^(con|prn|aux|nul|com\d|lpt\d)\s*(\.|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) limpo = "_" + limpo;
-        return limpo.Length == 0 ? "Jogo" : limpo;
+        return limpo.Length == 0 ? Tr("Jogo") : limpo;
     }
 
     /// Fora de Documentos de propósito: lá ficam saves de jogos e, em muitos PCs, tudo vai para a nuvem.
-    public static string PastaPadrao => PastaDeTrabalho(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Escudeiro"));
+    public static string PastaPadrao => PastaDeTrabalho(Propria(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".escudeiro"));
+
+    /// Até a 0.21 o app se chamava Escudeiro. Quem já tem a pasta com esse nome continua nela; "marca" é o que prova que ela é nossa.
+    public static string Propria(string onde, string marca)
+    {
+        string nova = Path.Combine(onde, "HudMate"), antiga = Path.Combine(onde, "Escudeiro");
+        return !Path.Exists(Path.Combine(nova, marca)) && Path.Exists(Path.Combine(antiga, marca)) ? antiga : nova;
+    }
 
     /// Pasta de jogo é a que tem "perguntas": as outras não são nossas e nunca são tocadas.
     public List<ResumoJogo> Jogos()
@@ -307,14 +335,14 @@ public partial class Ponte
             if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
     }
 
-    /// Leva os jogos para outra pasta e tira daqui só o que é do Escudeiro.
+    /// Leva os jogos para outra pasta e tira daqui só o que é do HudMate.
     public Ponte MudarPara(string nova)
     {
         var destino = new Ponte(nova);
         if (Path.GetFullPath(nova).TrimEnd('\\').Equals(Path.GetFullPath(Raiz).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return destino;
         var jogos = Jogos();
         var repetido = jogos.Find(j => Directory.Exists(destino.Do(j.Nome)));
-        if (repetido != null) throw new IOException($"Já existe {repetido.Nome} na pasta nova.");
+        if (repetido != null) throw new IOException(Trf($"Já existe {repetido.Nome} na pasta nova."));
         var levados = new List<string>();
         try
         {
@@ -356,7 +384,7 @@ public partial class Ponte
     /// Pasta com outras coisas ganha uma subpasta própria, para não misturar com saves e documentos.
     public static string PastaDeTrabalho(string escolhida) =>
         !Directory.Exists(escolhida) || Directory.Exists(Path.Combine(escolhida, ".escudeiro")) || !Directory.EnumerateFileSystemEntries(escolhida).Any()
-            ? escolhida : Path.Combine(escolhida, "Escudeiro");
+            ? escolhida : Propria(escolhida, ".escudeiro");
 
     /// Quem mais grava na pasta também manda nela: na nuvem ou na rede, os prints saem do PC e o script de espera pode ser trocado.
     public static bool Compartilhada(string pasta)
@@ -367,12 +395,25 @@ public partial class Ponte
         return p.Split('\\').Any(d => new[] { "OneDrive", "Dropbox", "Google Drive", "Meu Drive", "My Drive", "iCloudDrive" }.Any(n => d.StartsWith(n, StringComparison.OrdinalIgnoreCase)));
     }
 
-    public List<string> PrintsAntigos(int dias) =>
-        [.. Jogos().SelectMany(j => PastasDePrints(j.Nome)).SelectMany(d => Directory.GetFiles(d, "*.jpg")).Where(f => File.GetLastWriteTime(f) < DateTime.Now.AddDays(-dias))];
+    IEnumerable<FileInfo> TodosOsPrints() => Jogos().SelectMany(j => PastasDePrints(j.Nome)).SelectMany(d => new DirectoryInfo(d).GetFiles("*.jpg"));
+
+    /// Os com mais de tantos dias e, se o resto ainda passar do limite, os mais antigos dele.
+    public List<string> PrintsDemais(int dias, long maximo)
+    {
+        long soma = 0;
+        return [.. TodosOsPrints().OrderByDescending(f => f.LastWriteTime).Where(f => (soma += f.Length) > maximo || f.LastWriteTime < DateTime.Now.AddDays(-dias)).Select(f => f.FullName)];
+    }
+
+    /// Imagem de comentário automático que sobrou porque o app fechou antes da resposta.
+    public void ApagarRestos()
+    {
+        foreach (var f in TodosOsPrints().Where(f => EhComentario(f.Name) && f.LastWriteTime < DateTime.Now.AddHours(-1)).ToList())
+            try { f.Delete(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 
     string Do(string jogo, params string[] resto) => Path.Combine([Raiz, NomeDePasta(jogo), .. resto]);
 
-    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null)
+    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? idDaBuild = null, List<string>? andamento = null, string? idDoDesenho = null, int quadros = 0, byte[]? imagem = null)
     {
         var id = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + (tipo == "participativo" ? Comentario : "");
         var g = NomeDePasta(jogo);
@@ -380,20 +421,22 @@ public partial class Ponte
         bool nova = PerguntasEm(Do(jogo)).Length == 0;
         Directory.CreateDirectory(Do(jogo, "respostas"));
         guardados ??= [];
-        if (jpg != null || guardados.Count > 0) Directory.CreateDirectory(Do(jogo, "prints"));
+        if (jpg != null || imagem != null || guardados.Count > 0) Directory.CreateDirectory(Do(jogo, "prints"));
         if (jpg != null) File.WriteAllBytes(Do(jogo, "prints", id + ".jpg"), jpg);
+        if (imagem != null) File.WriteAllBytes(Do(jogo, "prints", id + "-imagem.jpg"), imagem);
         for (int i = 0; i < guardados.Count; i++) File.WriteAllBytes(Do(jogo, "prints", $"{id}-{i + 1}.jpg"), guardados[i].Jpg);
         Gravar(Do(jogo, "perguntas", id + ".json"), JsonSerializer.Serialize(new Pergunta(id, jogo, texto, tipo,
             jpg == null ? null : $"{g}/prints/{id}.jpg", $"{g}/respostas/{id}.json",
             $"{g}/tarefas.json", $"{g}/memoria.md", idDaPlanta == null ? null : $"{g}/respostas/{idDaPlanta}.json",
             idDoMapa == null ? null : $"{g}/respostas/{idDoMapa}.json",
-            guardados.Count == 0 ? null : [.. guardados.Select((x, i) => new PrintEnviado($"{g}/prints/{id}-{i + 1}.jpg", x.Quando.ToString("HH:mm:ss")))], Versao, estilo, comentarios, new PartidaDaPergunta(partida.Id, partida.Nome, nova), $"{g}/jogo.md"), Json));
+            guardados.Count == 0 ? null : [.. guardados.Select((x, i) => new PrintEnviado($"{g}/prints/{id}-{i + 1}.jpg", x.Quando.ToString("HH:mm:ss")))], Versao, estilo, comentarios, new PartidaDaPergunta(partida.Id, partida.Nome, nova), $"{g}/jogo.md",
+            idDaBuild == null ? null : $"{g}/respostas/{idDaBuild}.json", andamento is { Count: > 0 } ? andamento : null, idDoDesenho == null ? null : $"{g}/respostas/{idDoDesenho}.json", quadros == 0 ? null : quadros, imagem == null ? null : $"{g}/prints/{id}-imagem.jpg"), Json));
         return id;
     }
 
     /// Fim do id dos comentários automáticos: não podem empurrar plantas e respostas para fora do histórico.
     const string Comentario = "-c";
-    static bool EhComentario(string arquivo) => Path.GetFileNameWithoutExtension(arquivo).EndsWith(Comentario);
+    internal static bool EhComentario(string arquivo) => Path.GetFileNameWithoutExtension(arquivo).EndsWith(Comentario);
 
     public void Cancelar(string jogo, string id)
     {
@@ -403,6 +446,9 @@ public partial class Ponte
 
     public void ApagarPrint(string jogo, string id)
     {
+        // A cópia que a IA abre sai junto, se ainda for desta pergunta.
+        try { if (File.ReadAllText(Path.Combine(Raiz, ".escudeiro", "ia.txt")).Trim() == id) File.Delete(Path.Combine(Raiz, ".escudeiro", "print.jpg")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         if (!Directory.Exists(Do(jogo, "prints"))) return;
         try { foreach (var f in Directory.GetFiles(Do(jogo, "prints"), id + "*.jpg")) File.Delete(f); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // a IA pode estar lendo; sobra só a imagem
@@ -427,7 +473,7 @@ public partial class Ponte
                 catch (JsonException) { ruins.Add(nome); o.Remove(nome); }
             }
             if (ruins.Contains("texto") || o.Deserialize<Resposta>(Json) is not { } r) return null;
-            r.Texto = (r.Texto + $"\n\nNão consegui mostrar: {string.Join(", ", ruins)}. Peça de novo para sua IA.").Trim();
+            r.Texto = (r.Texto + Trf($"\n\nNão consegui mostrar: {string.Join(", ", ruins)}. Peça de novo para sua IA.")).Trim();
             return r;
         }
         catch (JsonException) { return null; }
@@ -439,7 +485,7 @@ public partial class Ponte
         var f = Do(jogo, "respostas", id + ".json");
         if (!File.Exists(f)) return null;
         // Resposta de verdade tem poucos KB. Arquivo enorme travaria a telinha no meio do jogo.
-        if (new FileInfo(f).Length > 512 * 1024) return new Resposta { Texto = "A resposta veio grande demais para mostrar. Peça uma versão mais curta para sua IA." };
+        if (new FileInfo(f).Length > 512 * 1024) return new Resposta { Texto = Tr("A resposta veio grande demais para mostrar. Peça uma versão mais curta para sua IA.") };
         string bruto;
         try { bruto = File.ReadAllText(f); }
         catch (IOException) { return null; }
@@ -451,7 +497,7 @@ public partial class Ponte
         catch (JsonException) { }
         if (Aproveitar(bruto) is { } parte) return parte.Limitar();
         if (DateTime.UtcNow - File.GetLastWriteTimeUtc(f) < TimeSpan.FromSeconds(4)) return null;
-        return new Resposta { Texto = "A IA respondeu fora do formato combinado. O que ela escreveu:\n\n" + bruto }.Limitar();
+        return new Resposta { Texto = Tr("A IA respondeu fora do formato combinado. O que ela escreveu:\n\n") + bruto }.Limitar();
     }
 
     /// Da mais antiga para a mais nova.
@@ -461,20 +507,25 @@ public partial class Ponte
         var lista = new List<Conversa>();
         if (!Directory.Exists(dir)) return lista;
         var todos = Directory.GetFiles(dir, "*.json").Order().ToList();
-        foreach (var f in todos.Where(f => !EhComentario(f)).TakeLast(max).Concat(todos.Where(EhComentario).TakeLast(10)).Order())
+        foreach (var f in todos.Where(f => !EhComentario(f)).TakeLast(max).Concat(todos.Where(EhComentario).TakeLast(30)).Order())
         {
             var id = Path.GetFileNameWithoutExtension(f);
             // Resposta que chegou depois de cancelada ou de trocar de partida: ninguém mais a espera.
             if (!File.Exists(Do(jogo, "perguntas", id + ".json"))) continue;
-            if (LerResposta(jogo, id) is { } r) lista.Add(new Conversa(id, TextoDaPergunta(jogo, id), r));
+            if (LerResposta(jogo, id) is { } r) lista.Add(new Conversa(id, TextoDaPergunta(jogo, id), r, EstiloDaPergunta(jogo, id)));
         }
         return lista;
     }
 
-    public string TextoDaPergunta(string jogo, string id)
+    public string TextoDaPergunta(string jogo, string id) => LerPergunta(Do(jogo, "perguntas", id + ".json"))?.Texto ?? "";
+
+    /// Só nos comentários do Participativo.
+    public string? EstiloDaPergunta(string jogo, string id) => EhComentario(id) ? LerPergunta(Do(jogo, "perguntas", id + ".json"))?.Estilo : null;
+
+    static Pergunta? LerPergunta(string arquivo)
     {
-        try { return JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Do(jogo, "perguntas", id + ".json")), Json)?.Texto ?? ""; }
-        catch (Exception e) when (e is IOException or JsonException) { return ""; }
+        try { return JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(arquivo), Json); }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return null; }
     }
 
     public List<Tarefa> Tarefas(string jogo)

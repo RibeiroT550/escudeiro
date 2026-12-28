@@ -3,8 +3,10 @@
     "allow": [
       "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .escudeiro/esperar.ps1)",
       "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .escudeiro/esperar.ps1 -Limite 500)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .escudeiro/entregar.ps1)",
       "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .escudeiro/esperar.ps1)",
       "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .escudeiro/esperar.ps1 -Limite 500)",
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File .escudeiro/entregar.ps1)",
       "Edit(/*/respostas/**)",
       "Edit(/*/memoria.md)",
       "Edit(/*/jogo.md)",

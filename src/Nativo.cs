@@ -196,6 +196,7 @@ public static class Nativo
 
     /// null também quando outra janela cobre o jogo: o print é da tela, e sairia o que estiver por cima.
     public static byte[]? Fotografar(IntPtr h) => Coberto(h) ? null : Capturar(h);
+    public static byte[]? FotografarPequeno(IntPtr h) => Coberto(h) ? null : Capturar(h, Tira.LadoDoQuadro);
 
     static bool Coberto(IntPtr jogo)
     {
@@ -214,6 +215,22 @@ public static class Nativo
         return false;
     }
 
+    /// O que deixa de funcionar nos outros programas se o HudMate pegar essa combinação; null = nada conhecido.
+    public static string? UsoComum(string? s)
+    {
+        if (s == null) return null;
+        int i = s.LastIndexOf('+') + 1;
+        var (mods, k) = (s[..i], s[i..]);
+        if (mods == "Shift+" && !(k.Length > 1 && k[0] == 'F' && char.IsDigit(k[1]))) return Tr("digitar com Shift");
+        if (s == "Alt+F4") return Tr("fechar janelas");
+        if (mods != "Ctrl+" || k.Length != 1) return null;
+        return k switch
+        {
+            "A" => Tr("selecionar tudo"), "C" => Tr("copiar"), "V" => Tr("colar"), "X" => Tr("recortar"), "Z" => Tr("desfazer"), "Y" => Tr("refazer"), "S" => Tr("salvar"), "F" => Tr("procurar"),
+            "P" => Tr("imprimir"), "N" => Tr("abrir um novo"), "O" => Tr("abrir arquivos"), "W" => Tr("fechar abas"), "T" => Tr("abrir abas"), "R" => Tr("recarregar"), _ => Tr("um comando de vários programas"),
+        };
+    }
+
     /// O mesmo atalho com Shift (ou Alt, se já tiver Shift) guarda um print sem abrir a telinha.
     public static string? AtalhoDePrint(string s)
     {
@@ -222,7 +239,7 @@ public static class Nativo
         return !mods.Contains("Shift") ? $"{mods}Shift+{s[i..]}" : !mods.Contains("Alt") ? $"{mods}Alt+{s[i..]}" : null;
     }
 
-    static byte[]? Capturar(IntPtr h)
+    static byte[]? Capturar(IntPtr h, int max = 2560)
     {
         if (DwmGetWindowAttribute(h, 9, out var r, Marshal.SizeOf<RECT>()) != 0 && !GetWindowRect(h, out r)) return null;
         int l = r.R - r.L, a = r.B - r.T;
@@ -232,7 +249,6 @@ public static class Nativo
             using var tela = new Bitmap(l, a, PixelFormat.Format24bppRgb);
             using (var g = Graphics.FromImage(tela)) g.CopyFromScreen(r.L, r.T, 0, 0, tela.Size);
             if (TudoPreto(tela)) return null;
-            const int max = 2560;
             if (l <= max) return Jpeg(tela);
             using var menor = new Bitmap(max, a * max / l, PixelFormat.Format24bppRgb);
             using (var g = Graphics.FromImage(menor))
@@ -257,7 +273,7 @@ public static class Nativo
         return true;
     }
 
-    static byte[] Jpeg(Bitmap b)
+    internal static byte[] Jpeg(Bitmap b)
     {
         using var m = new MemoryStream();
         using var p = new EncoderParameters(1);
