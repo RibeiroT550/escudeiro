@@ -55,7 +55,7 @@ public partial class Planta
         while (fila.TryDequeue(out var j))
             for (int i = 0; i < v.Count; i++)
                 if (!preso[i] && Toca(v[i], v[j])) { preso[i] = true; fila.Enqueue(i); }
-        return [.. v.Where((_, i) => !preso[i]).Select(k => $"{k.Nome} não encosta em nada")];
+        return [.. v.Where((_, i) => !preso[i]).Select(k => Trf($"{k.Nome} não encosta em nada"))];
     }
 
     /// Em relação à peça vizinha, que é de onde o jogador conta no jogo.
@@ -65,7 +65,7 @@ public partial class Planta
         var a = v[peca];
         double altura = a.Z - Caixa.Z;
         var antes = Etapas().Take(etapa).SelectMany(e => e).Select(i => v[i]).Where(b => Toca(a, b)).ToList();
-        if (antes.Count == 0) return [altura <= Folga ? "Comece por aqui, na base" : $"Na altura {altura:0.#}, sem encostar em nada"];
+        if (antes.Count == 0) return [altura <= Folga ? Tr("Comece por aqui, na base") : Trf($"Na altura {altura:0.#}, sem encostar em nada")];
         bool Embaixo(Volume b) => Math.Abs(b.Z + b.Altura - a.Z) <= Folga;
         double Area(Volume b) => Math.Max(0, Math.Min(a.X + a.Largura, b.X + b.Largura) - Math.Max(a.X, b.X)) * Math.Max(0, Math.Min(a.Y + a.Profundidade, b.Y + b.Profundidade) - Math.Max(a.Y, b.Y));
         var r = antes.OrderByDescending(Embaixo).ThenBy(b => b.Oco).ThenByDescending(Area).First();
@@ -74,7 +74,7 @@ public partial class Planta
         string lugar = Embaixo(r) ? "Em cima de" : Math.Abs(a.Z + a.Altura - r.Z) <= Folga ? "Embaixo de"
             : esq >= r.Largura - Folga ? "À direita de" : dir >= r.Largura - Folga ? "À esquerda de"
             : tras >= r.Profundidade - Folga ? "Na frente de" : frente >= r.Profundidade - Folga ? "Atrás de" : "Dentro de";
-        var l = new List<string> { $"{lugar} {r.Nome}, " + (altura <= Folga ? "na base" : $"na altura {altura:0.#}") };
+        var l = new List<string> { $"{Tr(lugar)} {r.Nome}, " + (altura <= Folga ? Tr("na base") : Trf($"na altura {altura:0.#}")) };
         if (lugar is not ("À direita de" or "À esquerda de")) l.Add(Bordas(esq, dir, "esquerda", "direita", "Mesma largura"));
         if (lugar is not ("Na frente de" or "Atrás de")) l.Add(Bordas(tras, frente, "de trás", "da frente", "Mesma profundidade"));
         return l;
@@ -84,9 +84,9 @@ public partial class Planta
     static string Bordas(double a, double b, string la, string lb, string igual)
     {
         static bool Zero(double n) => Math.Abs(n) <= Folga;
-        string Um(double n, string lado) => Zero(n) ? $"rente à borda {lado}" : n > 0 ? $"{n:0.#} para dentro da borda {lado}" : $"passa {-n:0.#} da borda {lado}";
-        var s = Zero(a) && Zero(b) ? igual
-            : Zero(a - b) ? a > 0 ? $"No meio: sobram {a:0.#} {(la == "esquerda" ? "de cada lado" : "na frente e atrás")}" : $"No meio: passa {-a:0.#} {(la == "esquerda" ? "de cada lado" : "na frente e atrás")}"
+        string Um(double n, string lado) => Zero(n) ? Trf($"rente à borda {Tr(lado)}") : n > 0 ? Trf($"{n:0.#} para dentro da borda {Tr(lado)}") : Trf($"passa {-n:0.#} da borda {Tr(lado)}");
+        var s = Zero(a) && Zero(b) ? Tr(igual)
+            : Zero(a - b) ? a > 0 ? Trf($"No meio: sobram {a:0.#} {(la == "esquerda" ? Tr("de cada lado") : Tr("na frente e atrás"))}") : Trf($"No meio: passa {-a:0.#} {(la == "esquerda" ? Tr("de cada lado") : Tr("na frente e atrás"))}")
             : Zero(b) || !Zero(a) && Math.Abs(b) < Math.Abs(a) ? Um(b, lb) : Um(a, la);
         return char.ToUpper(s[0]) + s[1..];
     }
@@ -105,7 +105,7 @@ public partial class Planta
     public List<(string Nome, Color Cor, double Quantos)> Materiais() =>
         [.. Volumes!.GroupBy(Rotulo).Select(g => (g.Key, CorDe(g.First()), g.Sum(Quantos))).OrderByDescending(t => t.Item3)];
 
-    static string Rotulo(Volume v) => new[] { v.Material, v.Tipo, v.Nome }.First(s => !string.IsNullOrWhiteSpace(s) || s == v.Nome)!.Trim() is { Length: > 0 } s ? char.ToUpper(s[0]) + s[1..] : "Peça";
+    static string Rotulo(Volume v) => new[] { v.Material, v.Tipo, v.Nome }.First(s => !string.IsNullOrWhiteSpace(s) || s == v.Nome)!.Trim() is { Length: > 0 } s ? char.ToUpper(s[0]) + s[1..] : Tr("Peça");
 
     /// A cor do jogo, se a IA disse; senão, uma por tipo.
     public Color CorDe(Volume v) => LerCor(v.Cor) ?? DesenhoPlanta.CorDoTipo(Volumes!.Select(k => k.Tipo ?? k.Nome).Distinct().ToList().IndexOf(v.Tipo ?? v.Nome));
@@ -135,12 +135,12 @@ public class DesenhoMontagem : FrameworkElement
         (this.p, this.etapa) = (p, etapa);
         var c = p.Caixa;
         double topo = c.Z + c.A, frente = c.Y + c.P;
-        var f = new Face("Frente", c.L, c.A, v => new(v.X - c.X, topo - v.Z - v.Altura, v.Largura, v.Altura), v => v.Y + v.Profundidade, true);
+        var f = new Face(Tr("Frente"), c.L, c.A, v => new(v.X - c.X, topo - v.Z - v.Altura, v.Largura, v.Altura), v => v.Y + v.Profundidade, true);
         // Baixo e largo (nave, base): de cima se entende melhor do que de lado.
         empilhadas = c.A < Math.Min(c.L, c.P);
-        faces = empilhadas ? [new("De cima, a frente embaixo", c.L, c.P, v => new(v.X - c.X, v.Y - c.Y, v.Largura, v.Profundidade), v => v.Z + v.Altura, false), f]
-            : [f, new("Lado, a frente à esquerda", c.P, c.A, v => new(frente - v.Y - v.Profundidade, topo - v.Z - v.Altura, v.Profundidade, v.Altura), v => v.X + v.Largura, true)];
-        System.Windows.Automation.AutomationProperties.SetName(this, etapa == 0 ? "Como fica pronto" : $"Etapa {etapa}");
+        faces = empilhadas ? [new(Tr("De cima, a frente embaixo"), c.L, c.P, v => new(v.X - c.X, v.Y - c.Y, v.Largura, v.Profundidade), v => v.Z + v.Altura, false), f]
+            : [f, new(Tr("Lado, a frente à esquerda"), c.P, c.A, v => new(frente - v.Y - v.Profundidade, topo - v.Z - v.Altura, v.Profundidade, v.Altura), v => v.X + v.Largura, true)];
+        System.Windows.Automation.AutomationProperties.SetName(this, etapa == 0 ? Tr("Como fica pronto") : Trf($"Etapa {etapa}"));
     }
 
     double Escala(double largura) => empilhadas

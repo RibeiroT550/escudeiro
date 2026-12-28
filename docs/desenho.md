@@ -199,3 +199,11 @@ Veio de uma revisão das 23 telas e de uma partida real de Space Haven.
 
 - **Análise e dica: até 220 letras** (eram 100), em uma ou duas frases, para caber o porquê ou o como. A piada continua em 100: comprida, perde a graça.
 - **O aviso só corta o comentário depois de 320 letras,** com folga para a IA que passa um pouco. O resumo de uma resposta continua em 220, porque ela abre inteira na telinha.
+
+## Versão 0.24 (2026-12-28): inglês
+
+- **Português se o Windows estiver em português, inglês para o resto.** Os botões PT e EN, no alto das configurações, trocam na hora: as janelas são refeitas, para nada ficar no idioma anterior.
+- **O texto em português é a chave da tradução** (`src/Idiomas/en.json`). O código continua legível e um idioma novo é um arquivo a mais. O que faltar aparece em português, e um teste acusa.
+- **Um `PROMPT.md` só, em português,** com uma linha que manda a IA escrever no idioma do app. Duas versões das instruções acabariam diferentes. O idioma entra na versão das instruções, e a IA relê quando ele muda. O convite, que o jogador lê e cola, tem versão em inglês.
+- **Continuam em português:** o conferidor e os scripts, que só a IA lê, os nomes de campos e o cabeçalho "Como se constrói" da memória.
+- **Página do GitHub:** `README.md` em inglês e `README.pt-BR.md` em português. As imagens em inglês usam as mesmas respostas reais, traduzidas, e a legenda diz isso.

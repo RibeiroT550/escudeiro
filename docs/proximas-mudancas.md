@@ -1,6 +1,6 @@
 # Próximas mudanças
 
-- Idiomas: português (Brasil), espanhol e inglês, com seletor de idioma. Vale para as telas e avisos do app e também para o prompt, as instruções e as sugestões, para a IA responder no idioma escolhido.
+- Espanhol: o app já troca de idioma (0.24); falta `src/Idiomas/es.json`, o convite e o texto de `Escrita` em `Ponte.cs`.
 - Nome HudMate: antes de publicar, conferir a marca (INPI e USPTO, classes 9 e 42) e renomear o repositório no GitHub, trocando `Apoio.Repositorio` e os links do README.
 - Zoom também na aba Mapa.
 - Ko-fi, para apoio de outros países.

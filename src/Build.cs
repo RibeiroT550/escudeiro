@@ -41,7 +41,7 @@ public class Build
 
     [JsonIgnore] public bool Valida => Etapas is { Count: > 0 } || Equipamento is { Count: > 0 };
     [JsonIgnore] public bool PorNivel => Etapas is { Count: > 0 } l && l.All(e => e.Nivel != null);
-    [JsonIgnore] public string Un => string.IsNullOrWhiteSpace(Unidade) ? "nível" : Unidade.Trim().ToLower();
+    [JsonIgnore] public string Un => string.IsNullOrWhiteSpace(Unidade) ? Tr("nível") : Unidade.Trim().ToLower();
     /// Onde o jogador está: o nível ou, sem níveis, o número da etapa.
     [JsonIgnore] public int Inicio => Limitar((int)(Nivel ?? (PorNivel ? Etapas![0].Nivel! : 1)));
 
@@ -53,7 +53,7 @@ public class Build
     /// O contrário: onde é preciso estar para esta etapa.
     public int OndeFica(int etapa) => PorNivel ? (int)Math.Ceiling(Etapas![etapa].Nivel!.Value) : etapa + 1;
 
-    public string NomeDa(int etapa) => PorNivel ? $"{Un} {Etapas![etapa].Nivel:0.#}" : Etapas![etapa].Nome is { Length: > 0 } n ? n.Trim() : $"etapa {etapa + 1}";
+    public string NomeDa(int etapa) => PorNivel ? $"{Un} {Etapas![etapa].Nivel:0.#}" : Etapas![etapa].Nome is { Length: > 0 } n ? n.Trim() : Trf($"etapa {etapa + 1}");
 
     public (List<Habilidade> Barra, HashSet<string> Novas) BarraEm(int etapa)
     {
@@ -85,5 +85,5 @@ public class Veredito
     /// O que fazer com a peça que sobrou.
     public string? Depois { get; set; }
 
-    [JsonIgnore] public string Palavra => Trocar switch { true => "Troque", false => "Fique com o seu", _ => "Depende" };
+    [JsonIgnore] public string Palavra => Trocar switch { true => Tr("Troque"), false => Tr("Fique com o seu"), _ => Tr("Depende") };
 }

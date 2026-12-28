@@ -6,7 +6,7 @@ namespace Escudeiro;
 public class Participativo(Config cfg, Func<Ponte?> ponte)
 {
     public static readonly int[] Minutos = [2, 3, 5, 10, 15, 20, 30, 45, 60];
-    public static readonly (string Id, string Nome)[] Estilos = [("analise", "Análise"), ("dica", "Dica"), ("humor", "Humor")];
+    public static (string Id, string Nome)[] Estilos => [("analise", Tr("Análise")), ("dica", Tr("Dica")), ("humor", Tr("Humor"))];
     /// Ligado num navegador, mandaria qualquer página aberta para a IA.
     static readonly string[] navegadores = ["browser", "navegador", "chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "iexplore", "chromium", "waterfox", "librewolf", "yandex", "duckduckgo", "floorp", "thorium"];
     public static bool Navegador(string nome) => nome.ToLowerInvariant().Split(' ', '-', '_').Any(navegadores.Contains);
@@ -100,12 +100,12 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     public string Situacao(string jogo)
     {
         if (ponte() is not { } p) return "";
-        if (pronto != null) return "O comentário chegou. Vou mostrar quando a ação baixar.";
-        if (esperando is { } e) return e.Jogo == jogo ? "Olhando a partida. O comentário já vem." : $"Olhando {e.Jogo} primeiro.";
+        if (pronto != null) return Tr("O comentário chegou. Vou mostrar quando a ação baixar.");
+        if (esperando is { } e) return e.Jogo == jogo ? Tr("Olhando a partida. O comentário já vem.") : Trf($"Olhando {e.Jogo} primeiro.");
         var estado = p.Estado(null);
-        if (estado == EstadoIA.Desconectada) return "Começa quando sua IA se conectar.";
+        if (estado == EstadoIA.Desconectada) return Tr("Começa quando sua IA se conectar.");
         int s = (int)Math.Ceiling(Alvo - (atual == jogo ? jogado : 0));
-        return nota + (s <= 0 ? "Esperando sua IA terminar o que está fazendo." : $"Próximo comentário em {s / 60}:{s % 60:00}. O tempo só conta enquanto você joga.");
+        return nota + (s <= 0 ? Tr("Esperando sua IA terminar o que está fazendo.") : Trf($"Próximo comentário em {s / 60}:{s % 60:00}. O tempo só conta enquanto você joga."));
     }
 
     /// perguntou = o jogador espera uma resposta, e ela vem primeiro.
@@ -146,9 +146,9 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     /// O jogador pediu um comentário já. null = pedido feito; senão, o motivo.
     public string? Comentar(Jogo j)
     {
-        if (ponte() is not { } p || !cfg.ParticipaEm.Contains(j.Nome) || Navegador(cfg, j.Nome)) return "Ligue o Participativo neste jogo primeiro.";
-        if (esperando != null || pronto != null) return "Já pedi um comentário. Ele está a caminho.";
-        if (p.Estado(null) != EstadoIA.Ouvindo) return "Sua IA não está ouvindo agora. Confira se ela está aberta na pasta e se terminou a resposta anterior.";
+        if (ponte() is not { } p || !cfg.ParticipaEm.Contains(j.Nome) || Navegador(cfg, j.Nome)) return Tr("Ligue o Participativo neste jogo primeiro.");
+        if (esperando != null || pronto != null) return Tr("Já pedi um comentário. Ele está a caminho.");
+        if (p.Estado(null) != EstadoIA.Ouvindo) return Tr("Sua IA não está ouvindo agora. Confira se ela está aberta na pasta e se terminou a resposta anterior.");
         if (j.Nome != atual) { (atual, anterior) = (j.Nome, null); Zerar(); }
         return Pedir(p, j, true) ? null : nota.Trim();
     }
@@ -159,13 +159,13 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         if (jpg == null) // coberto ou preto: tenta daqui a um minuto
         {
             jogado = Alvo - 60;
-            nota = "Não consegui ver o jogo. Deixe-o em tela cheia sem bordas e sem janelas na frente. ";
+            nota = Tr("Não consegui ver o jogo. Deixe-o em tela cheia sem bordas e sem janelas na frente. ");
             return false;
         }
         jogado = 0;
         var marca = Nativo.Assinatura(jpg);
         // Pausado ou parado no menu: não há nada novo para comentar, e cada comentário gasta da IA do jogador.
-        if (!pedido && anterior != null && Nativo.Diferenca(anterior, marca) < 1) { nota = "A cena não mudou, então pulei uma vez. "; Zerar(); return false; }
+        if (!pedido && anterior != null && Nativo.Diferenca(anterior, marca) < 1) { nota = Tr("A cena não mudou, então pulei uma vez. "); Zerar(); return false; }
         anterior = marca;
         var antes = Momentos(marca);
         Array.Clear(pedacos);
@@ -174,13 +174,13 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         try
         {
             var estilo = Proximo(cfg.ParticipaEstilos, ultimoEstilo);
-            var id = p.Perguntar(j.Nome, $"Comentário automático das {Agora():HH:mm}", "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome), quadros: antes.Count);
+            var id = p.Perguntar(j.Nome, Trf($"Comentário automático das {Agora():HH:mm}"), "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome), quadros: antes.Count);
             ultimoEstilo = estilo;
             esperando = (j.Nome, id, Agora(), pedido);
             nota = "";
             return true;
         }
-        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { nota = "Não consegui gravar na pasta. "; return false; } // tenta no próximo intervalo
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { nota = Tr("Não consegui gravar na pasta. "); return false; } // tenta no próximo intervalo
     }
 
     void Receber(Ponte p, (string Jogo, string Id, DateTime Desde, bool Pedido) e)
@@ -191,12 +191,12 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         if (p.LerResposta(e.Jogo, e.Id) is not { } r)
         {
             // Comentário atrasado não serve: a cena já mudou.
-            if ((Agora() - e.Desde).TotalMinutes > 8) { esperando = null; p.Cancelar(e.Jogo, e.Id); nota = "Sua IA não respondeu a tempo da última vez. "; }
+            if ((Agora() - e.Desde).TotalMinutes > 8) { esperando = null; p.Cancelar(e.Jogo, e.Id); nota = Tr("Sua IA não respondeu a tempo da última vez. "); }
             return;
         }
         esperando = null;
         p.ApagarPrint(e.Jogo, e.Id); // já foi visto; não acumula no disco
-        if (string.IsNullOrWhiteSpace(r.Texto)) { nota = "Da última vez, sua IA achou melhor ficar quieta. "; return; } // a IA achou melhor ficar quieta
+        if (string.IsNullOrWhiteSpace(r.Texto)) { nota = Tr("Da última vez, sua IA achou melhor ficar quieta. "); return; } // a IA achou melhor ficar quieta
         if (!ditos.TryGetValue(e.Jogo, out var l)) ditos[e.Jogo] = l = [];
         l.Add(r.Texto.Length > 200 ? r.Texto[..200] : r.Texto);
         if (l.Count > 6) l.RemoveAt(0);

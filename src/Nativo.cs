@@ -221,13 +221,13 @@ public static class Nativo
         if (s == null) return null;
         int i = s.LastIndexOf('+') + 1;
         var (mods, k) = (s[..i], s[i..]);
-        if (mods == "Shift+" && !(k.Length > 1 && k[0] == 'F' && char.IsDigit(k[1]))) return "digitar com Shift";
-        if (s == "Alt+F4") return "fechar janelas";
+        if (mods == "Shift+" && !(k.Length > 1 && k[0] == 'F' && char.IsDigit(k[1]))) return Tr("digitar com Shift");
+        if (s == "Alt+F4") return Tr("fechar janelas");
         if (mods != "Ctrl+" || k.Length != 1) return null;
         return k switch
         {
-            "A" => "selecionar tudo", "C" => "copiar", "V" => "colar", "X" => "recortar", "Z" => "desfazer", "Y" => "refazer", "S" => "salvar", "F" => "procurar",
-            "P" => "imprimir", "N" => "abrir um novo", "O" => "abrir arquivos", "W" => "fechar abas", "T" => "abrir abas", "R" => "recarregar", _ => "um comando de vários programas",
+            "A" => Tr("selecionar tudo"), "C" => Tr("copiar"), "V" => Tr("colar"), "X" => Tr("recortar"), "Z" => Tr("desfazer"), "Y" => Tr("refazer"), "S" => Tr("salvar"), "F" => Tr("procurar"),
+            "P" => Tr("imprimir"), "N" => Tr("abrir um novo"), "O" => Tr("abrir arquivos"), "W" => Tr("fechar abas"), "T" => Tr("abrir abas"), "R" => Tr("recarregar"), _ => Tr("um comando de vários programas"),
         };
     }
 

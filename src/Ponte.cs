@@ -77,14 +77,14 @@ public partial class Planta
         double g = Grossura, li = a.Largura - 2 * g, ai = a.Altura - 2 * g;
         if (a.Paredes && g > 0 && li > 0 && ai > 0)
         {
-            l.Add($"{li:0.#} x {ai:0.#} livres ({li * ai:0.#} {un})");
-            l.Add($"{a.Largura:0.#} x {a.Altura:0.#} com paredes");
+            l.Add(Trf($"{li:0.#} x {ai:0.#} livres ({li * ai:0.#} {un})"));
+            l.Add(Trf($"{a.Largura:0.#} x {a.Altura:0.#} com paredes"));
         }
         else l.Add($"{a.Largura:0.#} x {a.Altura:0.#} ({a.Largura * a.Altura:0.#} {un})");
         if (!string.IsNullOrWhiteSpace(a.Detalhe)) l.Add(a.Detalhe.Trim());
         var dentro = (Itens ?? []).Where(i => AreaEm(i.X + i.Largura / 2, i.Y + i.Altura / 2) is { } n && Areas![n] == a)
             .GroupBy(i => i.Nome.TrimEnd(' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9')).Select(g => g.Count() == 1 ? g.Key : $"{g.Count()}x {g.Key}").ToList();
-        if (dentro.Count > 0) l.Add("Tem: " + string.Join(", ", dentro));
+        if (dentro.Count > 0) l.Add(Tr("Tem: ") + string.Join(", ", dentro));
         return l;
     }
 
@@ -112,9 +112,9 @@ public partial class Planta
         foreach (var a in areas)
         {
             if (a.X < 0 || a.Y < 0 || a.X + a.Largura > Largura || a.Y + a.Altura > Altura)
-                p.Add($"{a.Nome} passa do limite da planta");
+                p.Add(Trf($"{a.Nome} passa do limite da planta"));
             bool porta = (Portas ?? []).Any(d => PortaEm(a, d));
-            if (!porta && a.Paredes) p.Add($"{a.Nome} está sem porta");
+            if (!porta && a.Paredes) p.Add(Trf($"{a.Nome} está sem porta"));
         }
         for (int i = 0; i < areas.Count; i++)
             for (int j = i + 1; j < areas.Count; j++)
@@ -122,7 +122,7 @@ public partial class Planta
                 Area a = areas[i], b = areas[j];
                 double l = Math.Min(a.X + a.Largura, b.X + b.Largura) - Math.Max(a.X, b.X);
                 double h = Math.Min(a.Y + a.Altura, b.Y + b.Altura) - Math.Max(a.Y, b.Y);
-                if (l > Grossura + 0.01 && h > Grossura + 0.01) p.Add($"{a.Nome} e {b.Nome} se sobrepõem");
+                if (l > Grossura + 0.01 && h > Grossura + 0.01) p.Add(Trf($"{a.Nome} e {b.Nome} se sobrepõem"));
             }
         return p;
     }
@@ -222,22 +222,27 @@ public partial class Ponte
     string Permissoes => Path.Combine(Raiz, ".claude", "settings.json");
 
     /// As instruções completas, que ficam na pasta.
-    public string Prompt => Recurso("PROMPT.md").Replace("{{PASTA}}", Raiz).Replace("{{VERSAO}}", Versao);
+    public string Prompt => Recurso("PROMPT.md").Replace("{{PASTA}}", Raiz).Replace("{{VERSAO}}", Versao).Replace("{{IDIOMA}}", Escrita);
 
-    /// Muda sozinha quando o texto muda. Vai em cada pergunta, para a IA saber que precisa reler.
-    public static string Versao { get; } = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(Recurso("PROMPT.md").Replace("\r", ""))))[..8].ToLowerInvariant();
+    /// Em que idioma a IA escreve. As instruções são uma só, em português: qualquer IA lê, e não há duas versões para manter iguais.
+    static string Escrita => Idioma.Atual == "en"
+        ? "**Write everything I read in English:** `texto`, titles, names, steps, tasks, suggestions, `unidade`, map and gear labels, comments and what you save in the memories. If I ask in another language, answer in that one. HudMate keeps these instructions in Portuguese; do not translate field names, file names, or the fixed values listed here for `tipo`, `cor`, `lado` and `estilo`, nor the memory heading \"Como se constrói\". Start the source line with \"Source:\"."
+        : "Escreva em português do Brasil. Se eu perguntar em outro idioma, responda nele.";
+
+    /// Muda sozinha quando o texto ou o idioma muda. Vai em cada pergunta, para a IA saber que precisa reler.
+    public static string Versao => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes((Recurso("PROMPT.md") + Escrita).Replace("\r", ""))))[..8].ToLowerInvariant();
 
     /// O texto curto que o jogador cola na IA. O arquivo para onde ele aponta é regravado, caso tenha sido apagado ou mexido.
     public string Convite()
     {
         try { Gravar(Path.Combine(Raiz, "PROMPT.md"), Prompt); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // aberto em outro programa: vale o que já está lá
-        return Recurso("CONVITE.md").Replace("{{PASTA}}", Raiz);
+        return Recurso(Idioma.Atual == "en" ? "CONVITE.en.md" : "CONVITE.md").Replace("{{PASTA}}", Raiz);
     }
 
     static string Marca(string s) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(s.Replace("\r", ""))))[..16].ToLowerInvariant();
 
-    static string Recurso(string nome)
+    internal static string Recurso(string nome)
     {
         using var s = typeof(Ponte).Assembly.GetManifestResourceStream(nome)!;
         return new StreamReader(s).ReadToEnd();
@@ -260,7 +265,7 @@ public partial class Ponte
         if (limpo.Length > 60) limpo = limpo[..60].Trim(' ', '.');
         // CON, NUL e companhia são dispositivos no Windows, com ou sem extensão.
         if (System.Text.RegularExpressions.Regex.IsMatch(limpo, @"^(con|prn|aux|nul|com\d|lpt\d)\s*(\.|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) limpo = "_" + limpo;
-        return limpo.Length == 0 ? "Jogo" : limpo;
+        return limpo.Length == 0 ? Tr("Jogo") : limpo;
     }
 
     /// Fora de Documentos de propósito: lá ficam saves de jogos e, em muitos PCs, tudo vai para a nuvem.
@@ -337,7 +342,7 @@ public partial class Ponte
         if (Path.GetFullPath(nova).TrimEnd('\\').Equals(Path.GetFullPath(Raiz).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return destino;
         var jogos = Jogos();
         var repetido = jogos.Find(j => Directory.Exists(destino.Do(j.Nome)));
-        if (repetido != null) throw new IOException($"Já existe {repetido.Nome} na pasta nova.");
+        if (repetido != null) throw new IOException(Trf($"Já existe {repetido.Nome} na pasta nova."));
         var levados = new List<string>();
         try
         {
@@ -468,7 +473,7 @@ public partial class Ponte
                 catch (JsonException) { ruins.Add(nome); o.Remove(nome); }
             }
             if (ruins.Contains("texto") || o.Deserialize<Resposta>(Json) is not { } r) return null;
-            r.Texto = (r.Texto + $"\n\nNão consegui mostrar: {string.Join(", ", ruins)}. Peça de novo para sua IA.").Trim();
+            r.Texto = (r.Texto + Trf($"\n\nNão consegui mostrar: {string.Join(", ", ruins)}. Peça de novo para sua IA.")).Trim();
             return r;
         }
         catch (JsonException) { return null; }
@@ -480,7 +485,7 @@ public partial class Ponte
         var f = Do(jogo, "respostas", id + ".json");
         if (!File.Exists(f)) return null;
         // Resposta de verdade tem poucos KB. Arquivo enorme travaria a telinha no meio do jogo.
-        if (new FileInfo(f).Length > 512 * 1024) return new Resposta { Texto = "A resposta veio grande demais para mostrar. Peça uma versão mais curta para sua IA." };
+        if (new FileInfo(f).Length > 512 * 1024) return new Resposta { Texto = Tr("A resposta veio grande demais para mostrar. Peça uma versão mais curta para sua IA.") };
         string bruto;
         try { bruto = File.ReadAllText(f); }
         catch (IOException) { return null; }
@@ -492,7 +497,7 @@ public partial class Ponte
         catch (JsonException) { }
         if (Aproveitar(bruto) is { } parte) return parte.Limitar();
         if (DateTime.UtcNow - File.GetLastWriteTimeUtc(f) < TimeSpan.FromSeconds(4)) return null;
-        return new Resposta { Texto = "A IA respondeu fora do formato combinado. O que ela escreveu:\n\n" + bruto }.Limitar();
+        return new Resposta { Texto = Tr("A IA respondeu fora do formato combinado. O que ela escreveu:\n\n") + bruto }.Limitar();
     }
 
     /// Da mais antiga para a mais nova.

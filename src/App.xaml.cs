@@ -33,6 +33,7 @@ public partial class App : Application
             x.Handled = true; // um erro na telinha não pode derrubar o app no meio do jogo
         };
         cfg = Config.Abrir(dados);
+        Usar(cfg.Idioma);
         Directory.CreateDirectory(dados);
 
         if (Arg("--amostras") is { } saida) { Amostras.Gerar(cfg.Pasta!, saida, dados); Shutdown(); return; }
@@ -43,7 +44,7 @@ public partial class App : Application
         if (!primeiro && Arg("--dados") == null)
         {
             // Quem abriu de novo quer ver a janela: pede ao que já está rodando.
-            if (!quieto && !Chamar(NomeDoChamado)) MessageBox.Show("O HudMate já está aberto. Procure o ícone perto do relógio.", "HudMate");
+            if (!quieto && !Chamar(NomeDoChamado)) MessageBox.Show(Tr("O HudMate já está aberto. Procure o ícone perto do relógio."), "HudMate");
             Shutdown();
             return;
         }
@@ -185,9 +186,9 @@ public partial class App : Application
     {
         para = Ponte.NomeDePasta(para);
         if (para == de) return null;
-        if (overlay!.Esperando) return "Espere a resposta chegar para renomear.";
+        if (overlay!.Esperando) return Tr("Espere a resposta chegar para renomear.");
         try { ponte!.Renomear(de, para); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "Não consegui renomear. Feche arquivos abertos desse jogo e tente de novo."; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Tr("Não consegui renomear. Feche arquivos abertos desse jogo e tente de novo."); }
         cfg.Corrigir(de, para);
         cfg.Salvar();
         participativo?.Renomeado(de, para);
@@ -198,11 +199,11 @@ public partial class App : Application
     /// Troca de pasta levando os jogos junto.
     string? LevarPara(string nova)
     {
-        if (ponte == null) return MudarPasta(nova) ? null : "Não consegui gravar nessa pasta. Escolha outra.";
-        if (overlay!.Esperando) return "Espere a resposta chegar para trocar de pasta.";
+        if (ponte == null) return MudarPasta(nova) ? null : Tr("Não consegui gravar nessa pasta. Escolha outra.");
+        if (overlay!.Esperando) return Tr("Espere a resposta chegar para trocar de pasta.");
         try { ponte.MudarPara(nova); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "Não consegui mover tudo. Feche a sua IA e tente de novo. " + e.Message; }
-        return MudarPasta(nova) ? null : "Não consegui gravar nessa pasta. Escolha outra.";
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Tr("Não consegui mover tudo. Feche a sua IA e tente de novo. ") + e.Message; }
+        return MudarPasta(nova) ? null : Tr("Não consegui gravar nessa pasta. Escolha outra.");
     }
 
     void AoAtalho()
@@ -222,7 +223,7 @@ public partial class App : Application
     {
         if (ajustes == null)
         {
-            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso("seu jogo", "Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado.", Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "HudMate" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); } };
+            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso(Tr("seu jogo"), Tr("Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado."), Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "HudMate" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); }, MudarIdioma = MudarIdioma };
             ajustes.Closed += (_, _) => ajustes = null;
             ajustes.Show();
         }
@@ -230,12 +231,33 @@ public partial class App : Application
         ajustes.Activate();
     }
 
+    /// Refaz as janelas: é raro, e assim nada fica com texto do idioma anterior.
+    string? MudarIdioma(string id)
+    {
+        if (overlay?.Esperando == true) return Tr("Espere a resposta chegar para trocar de idioma.");
+        cfg.Idioma = id;
+        cfg.Salvar();
+        Usar(id);
+        CriarBandeja();
+        if (overlay is { } antiga)
+        {
+            overlay = null;
+            antiga.Ocultar();
+            if (MudarPasta(cfg.Pasta!)) antiga.Close(); // também regrava o PROMPT.md
+            else overlay = antiga;
+        }
+        ajustes?.Close();
+        AbrirAjustes();
+        return null;
+    }
+
     void CriarBandeja()
     {
+        bandeja?.Dispose();
         var menu = new WF.ContextMenuStrip();
-        menu.Items.Add("Configurações", null, (_, _) => AbrirAjustes());
-        menu.Items.Add("Abrir a pasta", null, (_, _) => { if (cfg.Pasta != null) Ajustes.AbrirNoExplorer(cfg.Pasta); });
-        menu.Items.Add("Sair", null, (_, _) => { bandeja!.Visible = false; Shutdown(); });
+        menu.Items.Add(Tr("Configurações"), null, (_, _) => AbrirAjustes());
+        menu.Items.Add(Tr("Abrir a pasta"), null, (_, _) => { if (cfg.Pasta != null) Ajustes.AbrirNoExplorer(cfg.Pasta); });
+        menu.Items.Add(Tr("Sair"), null, (_, _) => { bandeja!.Visible = false; Shutdown(); });
         bandeja = new WF.NotifyIcon { Text = $"HudMate {Apoio.Versao}", Icon = Icone(), ContextMenuStrip = menu, Visible = true };
         bandeja.DoubleClick += (_, _) => AbrirAjustes();
     }
@@ -291,9 +313,9 @@ public partial class App : Application
         int maximo = comentarista == null ? 220 : 320;
         if (texto.Length > maximo) texto = texto[..maximo].TrimEnd() + "...";
         var p = new StackPanel();
-        p.Children.Add(new TextBlock { Text = comentarista != null ? $"{comentarista} em {jogo}" : $"Resposta sobre {jogo}", FontSize = Math.Max(13, letra * 0.72), FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
+        p.Children.Add(new TextBlock { Text = comentarista != null ? Trf($"{comentarista} em {jogo}") : Trf($"Resposta sobre {jogo}"), FontSize = Math.Max(13, letra * 0.72), FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
         p.Children.Add(new TextBlock { Text = texto, FontSize = letra, LineHeight = Math.Round(letra * 1.42), FontWeight = letra > 14 ? FontWeights.Medium : FontWeights.Normal, Foreground = C("Texto"), Margin = new Thickness(0, 5, 0, 8) });
-        p.Children.Add(new TextBlock { Text = aberta ? $"Fica guardado na aba {comentarista}" : comentarista != null ? $"{atalho} para ver na aba e responder" : $"{atalho} para ver tudo", FontSize = 12.5, Foreground = C("Texto2") });
+        p.Children.Add(new TextBlock { Text = aberta ? Trf($"Fica guardado na aba {comentarista}") : comentarista != null ? Trf($"{atalho} para ver na aba e responder") : Trf($"{atalho} para ver tudo"), FontSize = 12.5, Foreground = C("Texto2") });
         return Cartao(p, largura, cfg.AvisoFundo);
     }
 
@@ -323,7 +345,7 @@ public partial class App : Application
         if (opaco < 1) p.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 5, ShadowDepth = 0, Opacity = 1 };
         return new Window
         {
-            Title = "HudMate: aviso", WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true,
+            Title = Tr("HudMate: aviso"), WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true,
             ShowInTaskbar = false, ShowActivated = false, Width = largura, SizeToContent = SizeToContent.Height, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"),
             Content = new Border { Background = fundo, BorderBrush = C("Linha"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 13, 16, 13), Child = p }
         };
@@ -363,7 +385,7 @@ static class Amostras
         o.SituacaoParticipa = teste.Situacao;
         o.PrepararParticipa(true);
         Foto(o.Raiz, Path.Combine(saida, "participativo-vazio.png"));
-        foreach (var (estilo, dito) in new[] { ("analise", "A horta cobre o verão, mas o depósito enche em dois dias. O inverno é o seu maior risco."), ("humor", "Três canteiros plantados e nenhuma cerca. Os coelhos do vale agradecem o banquete.") })
+        foreach (var (estilo, dito) in new[] { ("analise", Tr("A horta cobre o verão, mas o depósito enche em dois dias. O inverno é o seu maior risco.")), ("humor", Tr("Três canteiros plantados e nenhuma cerca. Os coelhos do vale agradecem o banquete.")) })
             o.Comentario(nome, ponte.Perguntar(nome, "", "participativo", null, estilo: estilo), new Resposta { Texto = dito });
         Foto(o.Raiz, Path.Combine(saida, "participativo.png"));
         o.PrepararParticipa(false);
@@ -403,12 +425,12 @@ static class Amostras
         v.Left = -9000;
         v.Show();
         Foto((FrameworkElement)v.Content, Path.Combine(saida, "aviso.png"));
-        v = App.CriarAviso(nome, "Três canteiros plantados e nenhuma cerca. Os coelhos do vale agradecem o banquete.", cfg.Atalho, "Sancho");
+        v = App.CriarAviso(nome, Tr("Três canteiros plantados e nenhuma cerca. Os coelhos do vale agradecem o banquete."), cfg.Atalho, "Sancho");
         v.Left = -9000;
         v.Show();
         Foto((FrameworkElement)v.Content, Path.Combine(saida, "aviso-participativo.png"));
         // O pior caso: a análise mais comprida, com a letra maior.
-        v = App.CriarAviso(nome, "A horta cobre o verão, mas o depósito enche em dois dias e o que sobra estraga no sol. Faça um segundo depósito coberto ao lado da cozinha antes do outono: a colheita grande chega junto com o frio, e ali ninguém anda à toa.", cfg.Atalho, "Sancho", cfg: new Config { AvisoTamanho = 2 });
+        v = App.CriarAviso(nome, Tr("A horta cobre o verão, mas o depósito enche em dois dias e o que sobra estraga no sol. Faça um segundo depósito coberto ao lado da cozinha antes do outono: a colheita grande chega junto com o frio, e ali ninguém anda à toa."), cfg.Atalho, "Sancho", cfg: new Config { AvisoTamanho = 2 });
         v.Left = -9000;
         v.Show();
         Foto((FrameworkElement)v.Content, Path.Combine(saida, "aviso-participativo-grande.png"));

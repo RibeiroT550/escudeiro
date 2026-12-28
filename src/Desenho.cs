@@ -165,7 +165,7 @@ public class DesenhoLivre : FrameworkElement
     {
         this.d = d;
         ClipToBounds = true;
-        System.Windows.Automation.AutomationProperties.SetName(this, d.Titulo ?? "Desenho");
+        System.Windows.Automation.AutomationProperties.SetName(this, d.Titulo ?? Tr("Desenho"));
         // Quem usa leitor de tela recebe os textos, na ordem.
         System.Windows.Automation.AutomationProperties.SetHelpText(this, string.Join("; ", d.Formas!.Where(f => !string.IsNullOrWhiteSpace(f.Texto)).Select(f => f.Texto!.Trim())));
     }

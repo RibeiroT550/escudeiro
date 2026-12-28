@@ -53,7 +53,7 @@ public partial class Overlay
         if (modo == Modo.Fixado) { Faixa(c, b, onde, etapa); return; }
 
         var titulo = new TextBlock { FontSize = 15, Foreground = Cor("Texto") };
-        titulo.Inlines.Add(new Run(b.Titulo ?? "Build") { FontWeight = FontWeights.SemiBold });
+        titulo.Inlines.Add(new Run(b.Titulo ?? Tr("Build")) { FontWeight = FontWeights.SemiBold });
         if (!string.IsNullOrWhiteSpace(b.Versao)) titulo.Inlines.Add(new Run("  " + b.Versao.Trim()) { Foreground = Cor("Texto2"), FontSize = 13 });
         Topo(titulo, AbaBuild);
 
@@ -76,19 +76,19 @@ public partial class Overlay
                 Conteudo.Children.RemoveRange(fixos, Conteudo.Children.Count - fixos);
                 Resto();
             }
-            menos = Passo("\uE738", b.PorNivel ? $"Diminuir {b.Un} (Ctrl e -)" : "Etapa anterior (Ctrl e -)", () => Ir(onde - 1));
-            mais = Passo("\uE710", b.PorNivel ? $"Aumentar {b.Un} (Ctrl e +)" : "Próxima etapa (Ctrl e +)", () => Ir(onde + 1));
+            menos = Passo("\uE738", b.PorNivel ? Trf($"Diminuir {b.Un} (Ctrl e -)") : Tr("Etapa anterior (Ctrl e -)"), () => Ir(onde - 1));
+            mais = Passo("\uE710", b.PorNivel ? Trf($"Aumentar {b.Un} (Ctrl e +)") : Tr("Próxima etapa (Ctrl e +)"), () => Ir(onde + 1));
             valor = new TextBlock { FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Cor("Texto"), MinWidth = 46, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
             void Valor()
             {
-                valor.Text = b.PorNivel ? $"{onde}" : $"{onde} de {etapas.Count}";
+                valor.Text = b.PorNivel ? $"{onde}" : Trf($"{onde} de {etapas.Count}");
                 menos.IsEnabled = b.Limitar(onde - 1) != onde;
                 mais.IsEnabled = b.Limitar(onde + 1) != onde;
             }
             Valor();
             foreach (var x in new UIElement[] { menos, valor, mais }) botoes.Children.Add(x);
             passo.Children.Add(botoes);
-            var rotulo = Linha(b.PorNivel ? char.ToUpper(b.Un[0]) + b.Un[1..] : "Onde estou", 14, "Texto");
+            var rotulo = Linha(b.PorNivel ? char.ToUpper(b.Un[0]) + b.Un[1..] : Tr("Onde estou"), 14, "Texto");
             rotulo.VerticalAlignment = VerticalAlignment.Center;
             passo.Children.Add(rotulo);
             Conteudo.Children.Add(passo);
@@ -109,11 +109,11 @@ public partial class Overlay
             var depois = etapas.Skip(etapa + 1).Take(3).Select((e, i) => $"{(b.PorNivel ? $"{e.Nivel:0.#}" : b.NomeDa(etapa + 1 + i))}: {e.Resumo.TrimEnd('.')}").ToList();
             if (depois.Count > 0)
             {
-                Conteudo.Children.Add(Linha("Depois", 14, "Texto", true, 16));
+                Conteudo.Children.Add(Linha(Tr("Depois"), 14, "Texto", true, 16));
                 foreach (var d in depois) Conteudo.Children.Add(Linha(d, 13, "Texto2", false, 3));
             }
             if (!string.IsNullOrWhiteSpace(b.Notas)) Rico(b.Notas, 12);
-            Conteudo.Children.Add(Linha(string.IsNullOrWhiteSpace(b.Fonte) ? "Sem fonte: sugestão da sua IA. Confira antes de gastar recursos raros." : $"Fonte: {b.Fonte.Trim()}", 12.5, "Texto2", false, 12));
+            Conteudo.Children.Add(Linha(string.IsNullOrWhiteSpace(b.Fonte) ? Tr("Sem fonte: sugestão da sua IA. Confira antes de gastar recursos raros.") : Trf($"Fonte: {b.Fonte.Trim()}"), 12.5, "Texto2", false, 12));
         }
     }
 
@@ -177,10 +177,10 @@ public partial class Overlay
 
     Border CartaoAgora(Build b, int onde, int etapa)
     {
-        if (etapa < 0) return Destaque(Linha($"A build começa no {b.NomeDa(0)}", 12.5, "SobreAcento"), Linha(b.Etapas![0].Faca, 16, "SobreAcento", true, 1));
+        if (etapa < 0) return Destaque(Linha(Trf($"A build começa no {b.NomeDa(0)}"), 12.5, "SobreAcento"), Linha(b.Etapas![0].Faca, 16, "SobreAcento", true, 1));
         var e = b.Etapas![etapa];
         bool certo = !b.PorNivel || onde == b.OndeFica(etapa);
-        var l = new List<UIElement> { Linha(certo ? $"Agora: {b.NomeDa(etapa)}" : $"{char.ToUpper(b.Un[0]) + b.Un[1..]} {onde}: continue com o do {b.NomeDa(etapa)}", 12.5, "SobreAcento"), Linha(e.Faca, 16, "SobreAcento", true, 1) };
+        var l = new List<UIElement> { Linha(certo ? Trf($"Agora: {b.NomeDa(etapa)}") : Trf($"{char.ToUpper(b.Un[0]) + b.Un[1..]} {onde}: continue com o do {b.NomeDa(etapa)}"), 12.5, "SobreAcento"), Linha(e.Faca, 16, "SobreAcento", true, 1) };
         if (!string.IsNullOrWhiteSpace(e.Detalhe)) l.Add(Linha(e.Detalhe.Trim(), 13.5, "SobreAcento", false, 2));
         return Destaque([.. l]);
     }
@@ -189,7 +189,7 @@ public partial class Overlay
     {
         var (barra, novas) = b.BarraEm(etapa);
         if (barra.Count == 0) return;
-        Conteudo.Children.Add(Linha("Sua barra", 14, "Texto", true, 16));
+        Conteudo.Children.Add(Linha(Tr("Sua barra"), 14, "Texto", true, 16));
         var g = new UniformGrid { Columns = barra.Count > 6 ? 5 : Math.Max(4, barra.Count), Margin = new Thickness(-3, 5, -3, 0) };
         foreach (var h in barra)
         {
@@ -200,18 +200,18 @@ public partial class Overlay
             DockPanel.SetDock(tecla, Dock.Top);
             if (tecla.Text != "") dentro.Children.Add(tecla);
             dentro.Children.Add(nome);
-            g.Children.Add(new Border { Background = Cor("Campo"), BorderBrush = Cor(nova ? "Acento" : "Linha"), BorderThickness = new Thickness(nova ? 2 : 1), CornerRadius = new CornerRadius(6), Padding = new Thickness(5, 2, 5, 4), Margin = new Thickness(3), ToolTip = h.Nome + (nova ? " (novo nesta etapa)" : ""), Child = dentro });
+            g.Children.Add(new Border { Background = Cor("Campo"), BorderBrush = Cor(nova ? "Acento" : "Linha"), BorderThickness = new Thickness(nova ? 2 : 1), CornerRadius = new CornerRadius(6), Padding = new Thickness(5, 2, 5, 4), Margin = new Thickness(3), ToolTip = h.Nome + (nova ? Tr(" (novo nesta etapa)") : ""), Child = dentro });
         }
         Conteudo.Children.Add(g);
-        if (novas.Count > 0) Conteudo.Children.Add(Linha("Contorno claro: o que mudou nesta etapa.", 12.5, "Texto2", false, 3));
+        if (novas.Count > 0) Conteudo.Children.Add(Linha(Tr("Contorno claro: o que mudou nesta etapa."), 12.5, "Texto2", false, 3));
     }
 
     void MostrarEquipamento(string id, List<Equipamento> eq)
     {
         var conta = new TextBlock { FontSize = 13, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Bottom };
         DockPanel.SetDock(conta, Dock.Right);
-        Conteudo.Children.Add(new DockPanel { Margin = new Thickness(0, 16, 0, 6), Children = { conta, Linha("Equipamento", 14, "Texto", true) } });
-        void Contar() => conta.Text = $"{Prontos(id, eq).Count} de {eq.Count} prontos";
+        Conteudo.Children.Add(new DockPanel { Margin = new Thickness(0, 16, 0, 6), Children = { conta, Linha(Tr("Equipamento"), 14, "Texto", true) } });
+        void Contar() => conta.Text = Trf($"{Prontos(id, eq).Count} de {eq.Count} prontos");
         Contar();
         for (int i = 0; i < eq.Count; i++)
         {
@@ -219,7 +219,7 @@ public partial class Overlay
             var t = new TextBlock { FontSize = 13.5, LineHeight = 19 };
             t.Inlines.Add(new Run(eq[i].Espaco.Trim()) { FontWeight = FontWeights.SemiBold });
             if (!string.IsNullOrWhiteSpace(eq[i].Procure)) t.Inlines.Add(new Run("  " + eq[i].Procure!.Trim()) { Foreground = Cor("Texto2") });
-            var c = new CheckBox { Content = t, IsChecked = (Marcados(id, eq) & 1 << n) != 0, Margin = new Thickness(0, 0, 0, 7), ToolTip = "Marque quando já tiver" };
+            var c = new CheckBox { Content = t, IsChecked = (Marcados(id, eq) & 1 << n) != 0, Margin = new Thickness(0, 0, 0, 7), ToolTip = Tr("Marque quando já tiver") };
             System.Windows.Automation.AutomationProperties.SetName(c, $"{eq[i].Espaco}: {eq[i].Procure}");
             c.Click += (_, _) =>
             {
@@ -239,17 +239,17 @@ public partial class Overlay
         if (b.Etapas is { Count: > 0 } etapas)
         {
             var agora = new DockPanel();
-            var selo = new Border { Background = Cor("Acento"), CornerRadius = new CornerRadius(5), Padding = new Thickness(9, 2, 9, 3), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = b.PorNivel ? $"{char.ToUpper(b.Un[0]) + b.Un[1..]} {onde}" : $"{onde} de {etapas.Count}", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Cor("SobreAcento"), TextWrapping = TextWrapping.NoWrap } };
+            var selo = new Border { Background = Cor("Acento"), CornerRadius = new CornerRadius(5), Padding = new Thickness(9, 2, 9, 3), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = b.PorNivel ? $"{char.ToUpper(b.Un[0]) + b.Un[1..]} {onde}" : Trf($"{onde} de {etapas.Count}"), FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Cor("SobreAcento"), TextWrapping = TextWrapping.NoWrap } };
             DockPanel.SetDock(selo, Dock.Left);
             agora.Children.Add(selo);
             agora.Children.Add(Linha(etapas[Math.Max(0, etapa)].Faca, 14.5, "Texto", true, 1));
             l.Children.Add(agora);
         }
         var resto = new List<string>();
-        if (b.Etapas is { } todas && etapa + 1 < todas.Count) resto.Add($"Próximo: {b.NomeDa(etapa + 1)}, {todas[etapa + 1].Resumo.TrimEnd('.')}");
-        if (falta != null) resto.Add($"Procure: {falta.Espaco}{(string.IsNullOrWhiteSpace(falta.Procure) ? "" : ", " + falta.Procure.Trim())}");
+        if (b.Etapas is { } todas && etapa + 1 < todas.Count) resto.Add(Trf($"Próximo: {b.NomeDa(etapa + 1)}, {todas[etapa + 1].Resumo.TrimEnd('.')}"));
+        if (falta != null) resto.Add(Trf($"Procure: {falta.Espaco}{(string.IsNullOrWhiteSpace(falta.Procure) ? "" : ", " + falta.Procure.Trim())}"));
         foreach (var r in resto) l.Children.Add(Linha(r, 13, "Texto2", false, 5));
-        l.Children.Add(Linha($"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer", 12, "Texto2", false, 5));
+        l.Children.Add(Linha(Trf($"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer"), 12, "Texto2", false, 5));
         Conteudo.Children.Add(l);
     }
 
@@ -275,7 +275,7 @@ public partial class Overlay
                 d.Children.Add(Paragrafo(s));
                 Conteudo.Children.Add(d);
             }
-        if (!string.IsNullOrWhiteSpace(v.Depois)) { Conteudo.Children.Add(Linha("O que fazer com o outro", 13, "Texto2", false, 4)); Rico(v.Depois, 1); }
+        if (!string.IsNullOrWhiteSpace(v.Depois)) { Conteudo.Children.Add(Linha(Tr("O que fazer com o outro"), 13, "Texto2", false, 4)); Rico(v.Depois, 1); }
     }
 
     // --- Montar ---
@@ -283,7 +283,7 @@ public partial class Overlay
     static string NomesDa(Planta p, int etapa)
     {
         var l = p.Etapas()[etapa - 1].Select(i => p.Volumes![i].Nome).ToList();
-        return l.Count > 3 ? $"{l[0]} e mais {l.Count - 1} iguais" : l.Count == 1 ? l[0] : string.Join(", ", l.SkipLast(1)) + " e " + l[^1];
+        return l.Count > 3 ? Trf($"{l[0]} e mais {l.Count - 1} iguais") : l.Count == 1 ? l[0] : string.Join(", ", l.SkipLast(1)) + Tr(" e ") + l[^1];
     }
 
     void MostrarMontagem(Planta p, string id)
@@ -293,17 +293,17 @@ public partial class Overlay
         void T(string s, double tam, bool forte) => texto.Children.Add(new TextBlock { Text = s, FontSize = tam, FontWeight = forte ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Cor("SobreAcento"), TextAlignment = TextAlignment.Center });
         if (e == 0)
         {
-            T("Antes de começar", 12.5, false);
-            T(p.ContaBlocos ? $"Separe {p.Blocos(Enumerable.Range(0, p.Volumes!.Count)):#,0} {p.Un}" : "Assim fica pronto", 16, true);
-            T($"São {total} etapas", 12.5, false);
+            T(Tr("Antes de começar"), 12.5, false);
+            T(p.ContaBlocos ? Trf($"Separe {p.Blocos(Enumerable.Range(0, p.Volumes!.Count)):#,0} {p.Un}") : Tr("Assim fica pronto"), 16, true);
+            T(Trf($"São {total} etapas"), 12.5, false);
         }
         else
         {
             var agora = p.Etapas()[e - 1];
             var v = p.Volumes![agora[0]];
-            T($"Etapa {e} de {total}", 12.5, false);
+            T(Trf($"Etapa {e} de {total}"), 12.5, false);
             T(NomesDa(p, e), 16, true);
-            T($"{v.Largura:0.#} de largura, {v.Profundidade:0.#} de profundidade, {v.Altura:0.#} de altura" + (agora.Count > 1 ? ", cada" : ""), 12.5, false);
+            T(Trf($"{v.Largura:0.#} de largura, {v.Profundidade:0.#} de profundidade, {v.Altura:0.#} de altura") + (agora.Count > 1 ? Tr(", cada") : ""), 12.5, false);
         }
         var cartao = new DockPanel();
         if (modo != Modo.Fixado)
@@ -317,8 +317,8 @@ public partial class Overlay
                 DockPanel.SetDock(b, lado);
                 return b;
             }
-            cartao.Children.Add(Seta("\uE76B", "Etapa anterior (Ctrl e seta para a esquerda)", e > 0, e - 1, Dock.Left));
-            cartao.Children.Add(Seta("\uE76C", e == 0 ? "Começar a montar (Ctrl e seta para a direita)" : "Próxima etapa (Ctrl e seta para a direita)", e < total, e + 1, Dock.Right));
+            cartao.Children.Add(Seta("\uE76B", Tr("Etapa anterior (Ctrl e seta para a esquerda)"), e > 0, e - 1, Dock.Left));
+            cartao.Children.Add(Seta("\uE76C", e == 0 ? Tr("Começar a montar (Ctrl e seta para a direita)") : Tr("Próxima etapa (Ctrl e seta para a direita)"), e < total, e + 1, Dock.Right));
         }
         cartao.Children.Add(texto);
         Conteudo.Children.Add(new Border { Background = Cor("Acento"), CornerRadius = new CornerRadius(8), Padding = new Thickness(2, 7, 2, 8), Margin = new Thickness(0, 6, 0, 10), MinHeight = 74, Child = cartao });
@@ -326,7 +326,7 @@ public partial class Overlay
 
         if (e == 0) { MostrarMateriais(p); return; }
         var pecas = p.Etapas()[e - 1];
-        Conteudo.Children.Add(Linha("Onde encaixar", 14, "Texto", true, 10));
+        Conteudo.Children.Add(Linha(Tr("Onde encaixar"), 14, "Texto", true, 10));
         // Com muitas peças iguais, o desenho explica melhor que uma lista.
         foreach (var i in pecas.Take(3))
         {
@@ -334,25 +334,25 @@ public partial class Overlay
             Conteudo.Children.Add(Linha((pecas.Count > 1 ? p.Volumes![i].Nome + ": " + char.ToLower(l[0][0]) + l[0][1..] : l[0]), 14, "Texto", false, 3));
             foreach (var s in l.Skip(1)) Conteudo.Children.Add(Linha(s, 13, "Texto2", false, 1));
         }
-        if (pecas.Count > 3) Conteudo.Children.Add(Linha("As outras são iguais: veja o lugar de cada uma no desenho.", 13, "Texto2", false, 3));
+        if (pecas.Count > 3) Conteudo.Children.Add(Linha(Tr("As outras são iguais: veja o lugar de cada uma no desenho."), 13, "Texto2", false, 3));
         var k = p.Volumes![pecas[0]];
         var oque = new List<string>();
         if (p.ContaBlocos) oque.Add($"{p.Blocos(pecas):#,0} {p.Un}");
         if (!string.IsNullOrWhiteSpace(k.Material)) oque.Add(k.Material.Trim());
-        if (k.Oco) oque.Add("deixe oco por dentro");
+        if (k.Oco) oque.Add(Tr("deixe oco por dentro"));
         if (oque.Count > 0) Conteudo.Children.Add(Amostra(p.CorDe(k), string.Join(", ", oque), null, 8));
         if (!string.IsNullOrWhiteSpace(k.Detalhe)) Conteudo.Children.Add(Linha(k.Detalhe.Trim(), 13, "Texto2", false, 4));
         if (modo == Modo.Fixado) return;
-        var mudar = new Button { Content = "Pedir mudança nesta peça", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
-        mudar.Click += (_, _) => Completar($"Na planta, mude {NomesDa(p, e)}: ", "planta");
+        var mudar = new Button { Content = Tr("Pedir mudança nesta peça"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
+        mudar.Click += (_, _) => Completar(Trf($"Na planta, mude {NomesDa(p, e)}: "), "planta");
         Conteudo.Children.Add(mudar);
     }
 
     void MostrarMateriais(Planta p)
     {
-        Conteudo.Children.Add(Linha(p.ContaBlocos ? "O que separar" : "Cores", 14, "Texto", true, 10));
+        Conteudo.Children.Add(Linha(p.ContaBlocos ? Tr("O que separar") : Tr("Cores"), 14, "Texto", true, 10));
         foreach (var (nome, cor, n) in p.Materiais()) Conteudo.Children.Add(Amostra(cor, nome, p.ContaBlocos ? $"{n:#,0}" : null, 5));
-        if (p.ContaBlocos && p.Volumes!.Any(v => v.Oco)) Conteudo.Children.Add(Linha("Peças ocas contam só a casca, com 1 de espessura.", 12.5, "Texto2", false, 5));
+        if (p.ContaBlocos && p.Volumes!.Any(v => v.Oco)) Conteudo.Children.Add(Linha(Tr("Peças ocas contam só a casca, com 1 de espessura."), 12.5, "Texto2", false, 5));
     }
 
     DockPanel Amostra(Color cor, string nome, string? n, double topo)

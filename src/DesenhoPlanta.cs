@@ -341,7 +341,7 @@ public class DesenhoPlanta : FrameworkElement
     void Cartao(DrawingContext dc, Rect tudo, Area a, Rect r)
     {
         var linhas = p.Medidas(a);
-        if (itemApontado != null) linhas.Add("Aqui: " + itemApontado);
+        if (itemApontado != null) linhas.Add(Tr("Aqui: ") + itemApontado);
         Balao.Desenhar(dc, this, tudo, a.Nome, linhas, cursor, r);
     }
 

@@ -25,6 +25,7 @@ HudMate.exe --dados <pasta> --amostras <saída>   # salva uma imagem de cada tel
 - `src/App.xaml.cs`: início, atalhos, ícone e avisos. `src/Overlay*.cs`: a telinha. `src/Ajustes.xaml*`: as configurações.
 - `src/Participativo.cs` e `src/Tira.cs`: comentários automáticos e a imagem única com os momentos.
 - `src/Desenho*.cs`, `Projeto.cs`, `Montagem.cs`, `Mapa.cs`, `Build.cs`: plantas, mapas e builds. `src/Conferidor.cs`: aponta erros de medida para a IA.
+- `src/Idioma.cs` e `src/Idiomas/en.json`: a tradução. O texto em português é a chave.
 - `src/Nativo.cs`: tudo que chama o Windows diretamente.
 - `docs/desenho.md`: decisões de cada versão e o porquê. `docs/proximas-mudancas.md`: o que está anotado, **não** autorizado.
 
@@ -38,6 +39,7 @@ O app é o **HudMate**; até a 0.21 era Escudeiro. "Escudeiro", em minúscula, �
 - **O que a IA grava não é confiável.** Limite tamanho, trate JSON quebrado e nunca execute nem abra o que veio dela. Links só de endereços fixos no código.
 - **Arquivos do jogador são dele.** Não sobrescreva o que ele mudou. O app só atualiza o `.claude/settings.json` da pasta quando a marca bate com uma versão antiga nossa. Se mudar `src/Pasta/claude-settings.json`, acrescente a marca da versão anterior em `Ponte.cs` e ajuste `Permissoes_antigas_sem_mudancas_sao_atualizadas`.
 - Mudar o texto do `PROMPT.md` muda a versão das instruções sozinho, e a IA relê. Cada linha nele é lida em toda partida: acrescente só o que muda a resposta.
+- Texto que o jogador lê passa por `Tr("...")` ou `Trf($"...")` e ganha a linha em `en.json`: um teste cobra. No XAML, basta a linha. Mudou o `README.pt-BR.md`? Mude o `README.md`, que é o inglês.
 - Os arquivos usam CRLF.
 - Mudança de comportamento leva teste. Mudança de tela leva uma olhada nas imagens de `--amostras`.
 - Cada versão ganha uma seção em `docs/desenho.md` e o número em `src/Escudeiro.csproj`.

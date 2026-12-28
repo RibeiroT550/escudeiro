@@ -134,7 +134,7 @@ public class DesenhoMapa : FrameworkElement
             var p = P(e.X, e.Y);
             dc.DrawEllipse(Balao.Letra, Azul, p, 6, 6);
             ocupado.Add(new Rect(p.X - 9, p.Y - 9, 18, 18));
-            Nome("Você", p, 12, Balao.Letra, 12.5);
+            Nome(Tr("Você"), p, 12, Balao.Letra, 12.5);
         }
         // Sobre o print, o próprio jogo já mostra as referências.
         if (img == null) foreach (var m in v.Marcas.Where(m => m.Numero == 0)) { var p = P(m.X, m.Y); dc.DrawRectangle(Ref, null, new Rect(p.X - 4, p.Y - 4, 8, 8)); }

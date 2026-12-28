@@ -7,6 +7,8 @@ namespace Escudeiro;
 public class Config
 {
     public string? Pasta { get; set; }
+    /// "pt" ou "en"; null = o do Windows.
+    public string? Idioma { get; set; }
     public string Atalho { get; set; } = "Ctrl+Alt+G";
     public double Transparencia { get; set; } = 0.2; // acima disso, texto sobre jogo claro perde leitura
     /// Manda para a Lixeira os prints antigos ou que passam do limite. Ligada de fábrica: quem não olha isso é quem mais precisa.

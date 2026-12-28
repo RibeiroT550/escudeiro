@@ -15,7 +15,7 @@ public static class Claude
     /// O pedido vem primeiro: --tools aceita vários valores e o engoliria.
     public static readonly string[] Opcoes =
     [
-        "Abra o arquivo PROMPT.md desta pasta, leia até o fim e siga: são as minhas instruções. Comece o ciclo e continue ouvindo até eu pedir para parar.",
+        Tr("Abra o arquivo PROMPT.md desta pasta, leia até o fim e siga: são as minhas instruções. Comece o ciclo e continue ouvindo até eu pedir para parar."),
         "--model", "sonnet",
         "--setting-sources", "project,local", // só as permissões que o HudMate deixou na pasta
         "--strict-mcp-config",

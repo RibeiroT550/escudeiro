@@ -51,7 +51,7 @@ public partial class Planta
     /// Só nas vistas de volumes: do mais distante ao mais próximo de quem olha.
     [JsonIgnore] public List<int>? Ordem { get; set; }
     [JsonIgnore] public string? Dica { get; set; }
-    [JsonIgnore] public string Un => string.IsNullOrWhiteSpace(Unidade) ? "quadrados" : Unidade.Trim();
+    [JsonIgnore] public string Un => string.IsNullOrWhiteSpace(Unidade) ? Tr("quadrados") : Unidade.Trim();
 
     [JsonIgnore] bool TemPiso => Largura is >= 1 and <= 500 && Altura is >= 1 and <= 500 && (Areas is { Count: > 0 } || Andares is { Count: > 0 } || Volumes is not { Count: > 0 });
     [JsonIgnore] public (double X, double Y, double Z, double L, double P, double A) Caixa
@@ -78,19 +78,19 @@ public partial class Planta
             if (Andares is { Count: > 0 } andares)
                 foreach (var a in andares)
                     l.Add((a.Nome, new Planta { Largura = Largura, Altura = Altura, Unidade = Unidade, Parede = Parede, Referencias = Referencias, Areas = a.Areas, Portas = a.Portas, Itens = a.Itens }));
-            else l.Add((TemVolumes ? "Planta" : "", this));
+            else l.Add((TemVolumes ? Tr("Planta") : "", this));
         }
         if (!TemVolumes) return l;
         var c = Caixa;
         if (l.Count == 0)
         {
-            var cima = Vista(c.L, c.P, "Vista de cima. A frente fica embaixo.", v => new Rect(v.X - c.X, v.Y - c.Y, v.Largura, v.Profundidade), v => v.Z + v.Altura);
+            var cima = Vista(c.L, c.P, Tr("Vista de cima. A frente fica embaixo."), v => new Rect(v.X - c.X, v.Y - c.Y, v.Largura, v.Profundidade), v => v.Z + v.Altura);
             cima.Referencias = Referencias?.Select(r => new Referencia { Nome = r.Nome, Tipo = r.Tipo, Detalhe = r.Detalhe, Aproximado = r.Aproximado, X = r.X - c.X, Y = r.Y - c.Y, Largura = r.Largura, Altura = r.Altura }).ToList();
-            l.Add(("Superior", cima));
+            l.Add((Tr("Superior"), cima));
         }
         double topo = c.Z + c.A, frente = c.Y + c.P;
-        l.Add(("Frontal", Vista(c.L, c.A, "Vista de frente.", v => new Rect(v.X - c.X, topo - v.Z - v.Altura, v.Largura, v.Altura), v => v.Y + v.Profundidade)));
-        l.Add(("Lateral", Vista(c.P, c.A, "Vista do lado direito. A frente fica à esquerda.", v => new Rect(frente - v.Y - v.Profundidade, topo - v.Z - v.Altura, v.Profundidade, v.Altura), v => v.X + v.Largura)));
+        l.Add((Tr("Frontal"), Vista(c.L, c.A, Tr("Vista de frente."), v => new Rect(v.X - c.X, topo - v.Z - v.Altura, v.Largura, v.Altura), v => v.Y + v.Profundidade)));
+        l.Add((Tr("Lateral"), Vista(c.P, c.A, Tr("Vista do lado direito. A frente fica à esquerda."), v => new Rect(frente - v.Y - v.Profundidade, topo - v.Z - v.Altura, v.Profundidade, v.Altura), v => v.X + v.Largura)));
         return l;
     }
 
@@ -104,9 +104,9 @@ public partial class Planta
 
     List<string> MedidasDoVolume(Area a, Volume v)
     {
-        var l = new List<string> { $"{v.Largura:0.#} x {v.Profundidade:0.#} x {v.Altura:0.#} {Un}", "Largura x profundidade x altura" };
+        var l = new List<string> { $"{v.Largura:0.#} x {v.Profundidade:0.#} x {v.Altura:0.#} {Un}", Tr("Largura x profundidade x altura") };
         double base_ = v.Z - Caixa.Z;
-        l.Add(base_ > 0 ? $"Começa {base_:0.#} acima da base" : "Começa na base");
+        l.Add(base_ > 0 ? Trf($"Começa {base_:0.#} acima da base") : Tr("Começa na base"));
         if (!string.IsNullOrWhiteSpace(a.Detalhe)) l.Add(a.Detalhe.Trim());
         return l;
     }
@@ -119,7 +119,7 @@ public partial class Planta
         for (int i = 0; i < s.Count; i++)
             for (int j = i + 1; j < s.Count; j++)
                 if (Comum(s[i].X, s[i].Largura, s[j].X, s[j].Largura) > 0.01 && Comum(s[i].Y, s[i].Profundidade, s[j].Y, s[j].Profundidade) > 0.01 && Comum(s[i].Z, s[i].Altura, s[j].Z, s[j].Altura) > 0.01)
-                    p.Add($"{s[i].Nome} e {s[j].Nome} ocupam o mesmo lugar");
+                    p.Add(Trf($"{s[i].Nome} e {s[j].Nome} ocupam o mesmo lugar"));
         p.AddRange(Soltas());
         return p;
     }
@@ -212,13 +212,13 @@ public partial class Planta
         double direita = r.X - x1, esquerda = x0 - r.X - r.Largura, baixo = r.Y - y1, cima = y0 - r.Y - r.Altura;
         double h = Math.Max(direita, esquerda), v = Math.Max(baixo, cima);
         // Ao contrário de onde está a referência: diz onde a construção fica em relação a ela.
-        string dv = baixo >= cima ? "acima" : "abaixo", dh = direita >= esquerda ? "à esquerda" : "à direita";
-        if (h < 0 && v < 0) return "fica dentro da área da construção";
-        if (h <= 0 && v <= 0) return $"a construção encosta, logo {(v == 0 ? dv : dh)}";
-        string N(double n) => (r.Aproximado ? "uns " : "") + $"{n:0.#}";
+        string dv = baixo >= cima ? Tr("acima") : Tr("abaixo"), dh = direita >= esquerda ? Tr("à esquerda") : Tr("à direita");
+        if (h < 0 && v < 0) return Tr("fica dentro da área da construção");
+        if (h <= 0 && v <= 0) return Trf($"a construção encosta, logo {(v == 0 ? dv : dh)}");
+        string N(double n) => (r.Aproximado ? Tr("uns ") : "") + $"{n:0.#}";
         var p = new List<string>();
         if (v > 0) p.Add($"{N(v)} {Un} {dv}");
         if (h > 0) p.Add($"{N(h)} {(v > 0 ? "" : Un + " ")}{dh}");
-        return "a construção fica " + string.Join(" e ", p);
+        return Tr("a construção fica ") + string.Join(Tr(" e "), p);
     }
 }

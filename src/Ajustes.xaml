@@ -6,6 +6,7 @@
   <Border x:Name="Raiz" Background="{StaticResource Fundo}"><ScrollViewer x:Name="Rolagem" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel Margin="28,14,28,26">
     <DockPanel Margin="0,0,0,18">
     <TextBlock x:Name="TextoVersao" DockPanel.Dock="Right" FontSize="13" Foreground="{StaticResource Texto2}" VerticalAlignment="Center"/>
+    <StackPanel x:Name="Idiomas" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center"/>
     <StackPanel x:Name="Abas" Orientation="Horizontal">
       <RadioButton x:Name="AbaConexao" Style="{StaticResource Aba}" FontSize="14" GroupName="x" Content="Conectar a IA" IsChecked="True" Checked="AoTrocarAba"/>
       <RadioButton x:Name="AbaJogos" Style="{StaticResource Aba}" FontSize="14" GroupName="x" Content="Meus jogos" Checked="AoTrocarAba"/>

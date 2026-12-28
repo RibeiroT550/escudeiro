@@ -15,7 +15,7 @@ public partial class Ponte
 {
     static readonly string[] DaPartida = ["perguntas", "respostas", "prints", "tarefas.json", "memoria.md", "partida.json"];
 
-    public Partida PartidaAtual(string jogo) => LerPartida(Do(jogo)) ?? new Partida("1", "Partida 1");
+    public Partida PartidaAtual(string jogo) => LerPartida(Do(jogo)) ?? new Partida("1", Tr("Partida 1"));
 
     static Partida? LerPartida(string pasta)
     {
@@ -46,8 +46,8 @@ public partial class Ponte
     {
         var nomes = Partidas(jogo).Select(p => p.Nome).Append(PartidaAtual(jogo).Nome).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
         int n = nomes.Count + 1;
-        while (nomes.Contains($"Partida {n}")) n++;
-        return $"Partida {n}";
+        while (nomes.Contains(Trf($"Partida {n}"))) n++;
+        return Trf($"Partida {n}");
     }
 
     /// Sem pergunta, tarefa nem memória, não há o que guardar.
@@ -87,7 +87,7 @@ public partial class Ponte
     public void ContinuarPartida(string jogo, string pasta)
     {
         var de = Do(jogo, "partidas", Path.GetFileName(pasta));
-        if (!Directory.Exists(de)) throw new IOException("Essa partida não está mais na pasta.");
+        if (!Directory.Exists(de)) throw new IOException(Tr("Essa partida não está mais na pasta."));
         bool vazia = PartidaVazia(jogo);
         var idas = Guardar(jogo);
         MoverTudo([.. idas, .. DaPartida.Select(x => (De: Path.Combine(de, x), Para: Do(jogo, x))).Where(m => Existe(m.De))]);

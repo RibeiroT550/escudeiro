@@ -43,10 +43,10 @@ public class VistaMapa
         if (Voce is { } v)
         {
             double dx = m.X - v.X, dy = m.Y - v.Y;
-            p.Add(Math.Sqrt(dx * dx + dy * dy) < lado * 0.04 ? "bem perto de você" : Rumos[((int)Math.Round(Math.Atan2(dy, dx) / (Math.PI / 4)) + 8) % 8] + " de você");
+            p.Add(Math.Sqrt(dx * dx + dy * dy) < lado * 0.04 ? Tr("bem perto de você") : Tr(Rumos[((int)Math.Round(Math.Atan2(dy, dx) / (Math.PI / 4)) + 8) % 8]) + Tr(" de você"));
         }
         double D(Marca k) => Math.Sqrt((k.X - m.X) * (k.X - m.X) + (k.Y - m.Y) * (k.Y - m.Y));
-        if (Marcas.Where(k => k.Ponto.Referencia && k != m).MinBy(D) is { } r && D(r) < lado * 0.2) p.Add("perto de " + r.Ponto.Nome);
+        if (Marcas.Where(k => k.Ponto.Referencia && k != m).MinBy(D) is { } r && D(r) < lado * 0.2) p.Add(Tr("perto de ") + r.Ponto.Nome);
         return string.Join(", ", p);
     }
 }

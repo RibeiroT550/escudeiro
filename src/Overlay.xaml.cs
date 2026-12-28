@@ -47,41 +47,43 @@ public partial class Overlay : Window
     /// Chegou resposta com a telinha fechada.
     public event Action<string, string>? RespostaEscondida;
 
-    static readonly (string Rotulo, string Texto, string Tipo)[] Fixas =
+    static (string Rotulo, string Texto, string Tipo)[] Fixas =>
     [
-        ("O que eu faço agora?", "O que eu faço agora?", "geral"),
-        ("Não entendi esta tela", "Não entendi o que devo fazer nesta tela. Me explique.", "geral"),
+        (Tr("O que eu faço agora?"), Tr("O que eu faço agora?"), "geral"),
+        (Tr("Não entendi esta tela"), Tr("Não entendi o que devo fazer nesta tela. Me explique."), "geral"),
     ];
     /// Só até a IA conhecer o jogo e sugerir as dela. "..." = o jogador completa a frase.
-    static readonly (string Rotulo, string Texto, string Tipo)[] Iniciais =
+    static (string Rotulo, string Texto, string Tipo)[] Iniciais =>
     [
-        ("Passo a passo", "Me dê um passo a passo do que fazer a partir daqui.", "passos"),
-        ("Lista de tarefas", "Monte uma lista de tarefas para esta fase do jogo.", "tarefas"),
-        ("Me ajude a planejar...", "Me ajude a planejar...", "geral"),
+        (Tr("Passo a passo"), Tr("Me dê um passo a passo do que fazer a partir daqui."), "passos"),
+        (Tr("Lista de tarefas"), Tr("Monte uma lista de tarefas para esta fase do jogo."), "tarefas"),
+        (Tr("Me ajude a planejar..."), Tr("Me ajude a planejar..."), "geral"),
     ];
     /// Aparece quando há uma build com equipamento.
-    static readonly (string Rotulo, string Texto, string Tipo) Trocar = ("Vale trocar este item?", "Vale trocar o que uso agora pelo item que aparece no print?", "troca");
+    static (string Rotulo, string Texto, string Tipo) Trocar => (Tr("Vale trocar este item?"), Tr("Vale trocar o que uso agora pelo item que aparece no print?"), "troca");
 
     public Overlay(Config cfg, Ponte ponte)
     {
         this.cfg = cfg;
         this.ponte = ponte;
         InitializeComponent();
+        Traduzir(this);
         hwnd = new WindowInteropHelper(this).EnsureHandle();
         Transparencia.Value = cfg.Transparencia;
         AplicarTransparencia();
         KeyDown += (_, e) => { if (e.Key != Key.Escape) return; if (NaAjuda) MostrarAjuda(false); else if (PainelPartidas.IsVisible) { AbrirPartidas(false, ""); Campo.Focus(); } else Ocultar(); };
         PreviewMouseDown += AoClicarFora;
         ChavePix.Text = Apoio.ChavePix;
-        Recebedor.Inlines.Add(new Run("Antes de pagar, confira o nome no banco: "));
+        Recebedor.Inlines.Add(new Run(Tr("Antes de pagar, confira o nome no banco: ")));
         Recebedor.Inlines.Add(new Run(Apoio.Recebedor) { FontWeight = FontWeights.SemiBold });
-        Recebedor.Inlines.Add(new Run(". Se aparecer outro, não pague."));
-        Sobre.Text = $"HudMate {Apoio.Versao}. Código aberto, licença GPL-3.0.";
+        Recebedor.Inlines.Add(new Run(Tr(". Se aparecer outro, não pague.")));
+        Sobre.Text = Trf($"HudMate {Apoio.Versao}. Código aberto, licença GPL-3.0.");
         PreviewKeyDown += AoTeclarJanela;
         Deactivated += (_, _) => { if (!escolhendo) saiu = modo == Modo.Aberto; };
         Activated += (_, _) => { if (!escolhendo && saiu && modo == Modo.Aberto) RenovarPrint(); };
         guarda.Tick += (_, _) => GuardarMouse();
         relogio.Tick += (_, _) => Verificar();
+        Closed += (_, _) => { relogio.Stop(); guarda.Stop(); };
         Rolagem.SizeChanged += (_, _) => AjustarImagem();
         AbaResposta.IsChecked = true;
     }
@@ -126,7 +128,7 @@ public partial class Overlay : Window
         }
         MaisSugestoes.Visibility = Ver(escondidas > 0);
         MaisSugestoes.Content = todasSugestoes ? "\uE70E" : "\uE70D";
-        var nome = todasSugestoes ? "Menos sugestões" : "Mais sugestões";
+        var nome = todasSugestoes ? Tr("Menos sugestões") : Tr("Mais sugestões");
         MaisSugestoes.ToolTip = nome;
         System.Windows.Automation.AutomationProperties.SetName(MaisSugestoes, nome);
     }
@@ -163,7 +165,7 @@ public partial class Overlay : Window
         if (veu != null) return;
         mouseAntes = (x, y);
         // Quase invisível, mas não totalmente: janela 100% transparente não recebe o mouse.
-        veu = new Window { Title = "HudMate: fundo", WindowStyle = WindowStyle.None, AllowsTransparency = true, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Cursor = Cursors.Arrow, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) };
+        veu = new Window { Title = Tr("HudMate: fundo"), WindowStyle = WindowStyle.None, AllowsTransparency = true, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Cursor = Cursors.Arrow, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) };
         veu.MouseLeftButtonUp += (_, _) => Ocultar();
         var h = new WindowInteropHelper(veu).EnsureHandle();
         Nativo.NuncaAtiva(h);
@@ -276,8 +278,8 @@ public partial class Overlay : Window
 
     void AoCopiarPix(object s, RoutedEventArgs e)
     {
-        try { Clipboard.SetText(Apoio.ChavePix); AvisoPix.Text = "Chave copiada. Cole na área Pix do seu banco e confira o nome. Obrigado!"; }
-        catch (System.Runtime.InteropServices.COMException) { ChavePix.Focus(); ChavePix.SelectAll(); AvisoPix.Text = "Não consegui copiar. A chave está selecionada: aperte Ctrl+C."; }
+        try { Clipboard.SetText(Apoio.ChavePix); AvisoPix.Text = Tr("Chave copiada. Cole na área Pix do seu banco e confira o nome. Obrigado!"); }
+        catch (System.Runtime.InteropServices.COMException) { ChavePix.Focus(); ChavePix.SelectAll(); AvisoPix.Text = Tr("Não consegui copiar. A chave está selecionada: aperte Ctrl+C."); }
     }
 
     /// O atalho captura a janela que estiver na frente; o jogador precisa ver o que vai junto.
@@ -285,10 +287,10 @@ public partial class Overlay : Window
     {
         var jpg = jogo.Print;
         ComPrint.IsEnabled = jpg != null;
-        ComPrint.Content = jpg != null ? "Enviar print" : "Sem print";
-        ComPrint.ToolTip = jpg != null ? "A IA vê a tela do jogo de quando você abriu ou voltou para a telinha" : "Não consegui ver o jogo. Deixe-o na frente, em tela cheia sem bordas ou janela.";
+        ComPrint.Content = jpg != null ? Tr("Enviar print") : Tr("Sem print");
+        ComPrint.ToolTip = jpg != null ? Tr("A IA vê a tela do jogo de quando você abriu ou voltou para a telinha") : Tr("Não consegui ver o jogo. Deixe-o na frente, em tela cheia sem bordas ou janela.");
         ToolTipService.SetShowOnDisabled(ComPrint, true);
-        Miniatura.Source = Previa(jpg, out var dica, "É isto que a sua IA vai receber. Desmarque para não enviar.");
+        Miniatura.Source = Previa(jpg, out var dica, Tr("É isto que a sua IA vai receber. Desmarque para não enviar."));
         CaixaPrint.ToolTip = dica;
         CaixaPrint.Visibility = Ver(Miniatura.Source != null);
         AoMarcarPrint(this, new RoutedEventArgs());
@@ -334,29 +336,29 @@ public partial class Overlay : Window
         NomePartida.Text = jogo.Nome == "" ? "" : ponte.PartidaAtual(jogo.Nome).Nome;
         if (PainelPartidas.Visibility != Visibility.Visible) return;
         bool vazia = ponte.PartidaVazia(jogo.Nome), espera = pendente != null;
-        if (aviso == "" && espera) aviso = "Espere a resposta chegar para trocar de partida.";
+        if (aviso == "" && espera) aviso = Tr("Espere a resposta chegar para trocar de partida.");
         AvisoPartidas.Text = aviso;
         AvisoPartidas.Visibility = Ver(aviso != "");
         ListaPartidas.Children.Clear();
         ListaPartidas.Children.Add(LinhaAtual(ponte.ResumoDaAtual(jogo.Nome), vazia));
         foreach (var p in ponte.Partidas(jogo.Nome))
         {
-            var b = new Button { Content = Descrever(p, false), IsEnabled = !espera, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Padding = new Thickness(34, 7, 8, 7), HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = $"Continuar {p.Nome}" };
-            System.Windows.Automation.AutomationProperties.SetName(b, "Continuar " + p.Nome);
+            var b = new Button { Content = Descrever(p, false), IsEnabled = !espera, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, Padding = new Thickness(34, 7, 8, 7), HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = Trf($"Continuar {p.Nome}") };
+            System.Windows.Automation.AutomationProperties.SetName(b, Tr("Continuar ") + p.Nome);
             b.Click += (_, _) => TrocarPartida(() => ponte.ContinuarPartida(jogo.Nome, p.Pasta));
             ListaPartidas.Children.Add(b);
         }
         AbrirNova.Visibility = Ver(!criando);
         FormNova.Visibility = Ver(criando);
         AbrirNova.IsEnabled = !vazia && !espera;
-        AbrirNova.ToolTip = vazia ? "A partida atual já está em branco" : null;
-        ExplicaNova.Text = $"Começa em branco: sem respostas, plantas nem tarefas. {NomePartida.Text} fica guardada aqui. O que a IA sabe sobre o jogo e os seus mods continua valendo.";
+        AbrirNova.ToolTip = vazia ? Tr("A partida atual já está em branco") : null;
+        ExplicaNova.Text = Trf($"Começa em branco: sem respostas, plantas nem tarefas. {NomePartida.Text} fica guardada aqui. O que a IA sabe sobre o jogo e os seus mods continua valendo.");
     }
 
     StackPanel Descrever(PartidaGuardada p, bool vazia)
     {
         TextBlock T(string s, double tamanho, string cor) => new() { Text = s, FontSize = tamanho, Foreground = Cor(cor), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
-        var l = new StackPanel { Children = { T(p.Nome, 14, "Texto"), T(vazia ? "Em branco" : p.Perguntas == 0 ? Ajustes.Quando(p.Ultima) : $"{p.Perguntas} {(p.Perguntas == 1 ? "pergunta" : "perguntas")}, {Ajustes.Quando(p.Ultima)}" + (p.UltimaPergunta == "" ? "" : $". Última: {p.UltimaPergunta.ReplaceLineEndings(" ")}"), 12.5, "Texto2") } };
+        var l = new StackPanel { Children = { T(p.Nome, 14, "Texto"), T(vazia ? Tr("Em branco") : p.Perguntas == 0 ? Ajustes.Quando(p.Ultima) : $"{p.Perguntas} {(p.Perguntas == 1 ? Tr("pergunta") : Tr("perguntas"))}, {Ajustes.Quando(p.Ultima)}" + (p.UltimaPergunta == "" ? "" : Trf($". Última: {p.UltimaPergunta.ReplaceLineEndings(" ")}")), 12.5, "Texto2") } };
         ((TextBlock)l.Children[0]).FontWeight = FontWeights.SemiBold;
         ((TextBlock)l.Children[1]).Margin = new Thickness(0, 2, 0, 0);
         return l;
@@ -365,12 +367,12 @@ public partial class Overlay : Window
     Border LinhaAtual(PartidaGuardada p, bool vazia)
     {
         var d = new DockPanel();
-        var marca = new TextBlock { Text = "\uE73E", FontFamily = (FontFamily)FindResource("Icones"), FontSize = 13, Foreground = Cor("Acento"), Width = 26, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Partida atual" };
+        var marca = new TextBlock { Text = "\uE73E", FontFamily = (FontFamily)FindResource("Icones"), FontSize = 13, Foreground = Cor("Acento"), Width = 26, VerticalAlignment = VerticalAlignment.Center, ToolTip = Tr("Partida atual") };
         d.Children.Add(marca);
         if (renomeando)
         {
-            var campo = new TextBox { Text = p.Nome, MaxLength = 40, ToolTip = "Enter salva, Esc cancela" };
-            System.Windows.Automation.AutomationProperties.SetName(campo, "Nome da partida atual");
+            var campo = new TextBox { Text = p.Nome, MaxLength = 40, ToolTip = Tr("Enter salva, Esc cancela") };
+            System.Windows.Automation.AutomationProperties.SetName(campo, Tr("Nome da partida atual"));
             void Fechar(bool salvar)
             {
                 if (!renomeando) return;
@@ -378,7 +380,7 @@ public partial class Overlay : Window
                 var erro = "";
                 if (salvar && campo.Text.Trim() is { Length: > 0 } novo && novo != p.Nome)
                     try { ponte.NomearPartida(jogo.Nome, novo); }
-                    catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException) { erro = "Não consegui salvar o nome. Tente de novo."; }
+                    catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException) { erro = Tr("Não consegui salvar o nome. Tente de novo."); }
                 MostrarPartidas(erro);
             }
             campo.PreviewKeyDown += (_, e) => { if (e.Key is not (Key.Enter or Key.Escape)) return; e.Handled = true; Fechar(e.Key == Key.Enter); };
@@ -388,7 +390,7 @@ public partial class Overlay : Window
         }
         else
         {
-            var lapis = Icone("\uE70F", "Mudar o nome desta partida", true, () => { renomeando = true; MostrarPartidas(""); });
+            var lapis = Icone("\uE70F", Tr("Mudar o nome desta partida"), true, () => { renomeando = true; MostrarPartidas(""); });
             DockPanel.SetDock(lapis, Dock.Right);
             d.Children.Add(lapis);
             d.Children.Add(Descrever(p, vazia));
@@ -414,7 +416,7 @@ public partial class Overlay : Window
         try { troca(); }
         catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException)
         {
-            MostrarPartidas("Não consegui trocar agora, e nada foi mudado. Feche arquivos abertos deste jogo e tente de novo.");
+            MostrarPartidas(Tr("Não consegui trocar agora, e nada foi mudado. Feche arquivos abertos deste jogo e tente de novo."));
             return;
         }
         // Os prints guardados eram da outra partida.
@@ -442,8 +444,8 @@ public partial class Overlay : Window
     public Func<Jogo, string?>? PedirComentario;
 
     /// Quem fala nos comentários.
-    public string NomeDoComentarista => cfg.NomeEscudeiro == "" ? "Participativo" : cfg.NomeEscudeiro;
-    string SuaIA => cfg.NomeEscudeiro == "" ? "Sua IA" : cfg.NomeEscudeiro;
+    public string NomeDoComentarista => cfg.NomeEscudeiro == "" ? Tr("Participativo") : cfg.NomeEscudeiro;
+    string SuaIA => cfg.NomeEscudeiro == "" ? Tr("Sua IA") : cfg.NomeEscudeiro;
     public bool VendoComentarios => modo != Modo.Oculto && !NaAjuda && AbaComentarios.IsChecked == true;
 
     void AoParticipa(object s, RoutedEventArgs e)
@@ -475,7 +477,7 @@ public partial class Overlay : Window
     {
         bool sim = cfg.ParticipaEm.Contains(jogo.Nome);
         if (!PainelParticipa.IsVisible || Participativo.Navegador(cfg, jogo.Nome) || (DateTime.Now - recado).TotalSeconds < 8) return;
-        var agora = sim ? SituacaoParticipa?.Invoke(jogo.Nome) ?? "" : "De tempos em tempos, sua IA vê o jogo e comenta sozinha.";
+        var agora = sim ? SituacaoParticipa?.Invoke(jogo.Nome) ?? "" : Tr("De tempos em tempos, sua IA vê o jogo e comenta sozinha.");
         if (TextoParticipa.Text != agora) TextoParticipa.Text = agora;
     }
 
@@ -494,7 +496,7 @@ public partial class Overlay : Window
         MostrarParticipa();
         if (comentarios.Count == 0)
         {
-            if (cfg.ParticipaEm.Contains(jogo.Nome)) Vazio("Os comentários desta partida aparecem aqui.");
+            if (cfg.ParticipaEm.Contains(jogo.Nome)) Vazio(Tr("Os comentários desta partida aparecem aqui."));
             return;
         }
         foreach (var c in Enumerable.Reverse(comentarios)) // o mais novo primeiro
@@ -502,7 +504,7 @@ public partial class Overlay : Window
             var t = new TextBlock { FontSize = 13, Margin = new Thickness(0, 0, 0, 3) };
             t.Inlines.Add(new Run(NomeDoComentarista) { FontWeight = FontWeights.SemiBold, Foreground = Cor("Acento") });
             var estilo = Participativo.Estilos.FirstOrDefault(e => e.Id == c.Estilo).Nome;
-            var hora = DateTime.TryParseExact(c.Id.Length >= 15 ? c.Id[..15] : "", "yyyyMMdd-HHmmss", null, System.Globalization.DateTimeStyles.None, out var q) ? (q.Date == DateTime.Today ? $"{q:HH:mm}" : $"{q:dd/MM HH:mm}") : null;
+            var hora = DateTime.TryParseExact(c.Id.Length >= 15 ? c.Id[..15] : "", "yyyyMMdd-HHmmss", null, System.Globalization.DateTimeStyles.None, out var q) ? (q.Date == DateTime.Today ? $"{q:HH:mm}" : Trf($"{q:dd/MM HH:mm}")) : null;
             t.Inlines.Add(new Run("  " + string.Join(", ", new[] { estilo, hora }.Where(x => x != null))) { Foreground = Cor("Texto2") });
             Conteudo.Children.Add(t);
             Rico(c.Resposta.Texto, 0);
@@ -517,8 +519,8 @@ public partial class Overlay : Window
         if (PainelParticipa.Visibility != Visibility.Visible) return;
         BotoesParticipa.Visibility = OpcoesParticipa.Visibility = CustoParticipa.Visibility = Ver(!navegador);
         ComentarAgora.Visibility = Ver(sim);
-        if (navegador) { TextoParticipa.Text = "O modo Participativo não funciona em navegadores, porque mandaria para a IA qualquer página aberta."; return; }
-        LigarParticipa.Content = sim ? "Desligar" : "Ligar neste jogo";
+        if (navegador) { TextoParticipa.Text = Tr("O modo Participativo não funciona em navegadores, porque mandaria para a IA qualquer página aberta."); return; }
+        LigarParticipa.Content = sim ? Tr("Desligar") : Tr("Ligar neste jogo");
         LigarParticipa.Style = (Style)FindResource(sim ? "Botao" : "Principal");
         recado = default;
         MostrarSituacao();
@@ -530,14 +532,14 @@ public partial class Overlay : Window
             Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0),
             Children =
             {
-                Icone("\uE738", "Comentar mais vezes", i > 0, () => Trocar(i - 1)),
-                new TextBlock { Text = $"a cada {min} min", FontSize = 13, Foreground = Cor("Texto"), VerticalAlignment = VerticalAlignment.Center, MinWidth = 86, TextAlignment = TextAlignment.Center },
-                Icone("\uE710", "Comentar menos vezes", i < Participativo.Minutos.Length - 1, () => Trocar(i + 1)),
+                Icone("\uE738", Tr("Comentar mais vezes"), i > 0, () => Trocar(i - 1)),
+                new TextBlock { Text = Trf($"a cada {min} min"), FontSize = 13, Foreground = Cor("Texto"), VerticalAlignment = VerticalAlignment.Center, MinWidth = 86, TextAlignment = TextAlignment.Center },
+                Icone("\uE710", Tr("Comentar menos vezes"), i < Participativo.Minutos.Length - 1, () => Trocar(i + 1)),
             }
         });
         foreach (var (id, nome) in Participativo.Estilos)
         {
-            var b = new CheckBox { Content = nome, FontSize = 13, IsChecked = cfg.ParticipaEstilos.Contains(id), Margin = new Thickness(0, 6, 16, 6), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Marque quantos quiser: a IA usa um em cada comentário" };
+            var b = new CheckBox { Content = nome, FontSize = 13, IsChecked = cfg.ParticipaEstilos.Contains(id), Margin = new Thickness(0, 6, 16, 6), VerticalAlignment = VerticalAlignment.Center, ToolTip = Tr("Marque quantos quiser: a IA usa um em cada comentário") };
             b.Click += (_, _) =>
             {
                 if (b.IsChecked == true) cfg.ParticipaEstilos.Add(id);
@@ -549,8 +551,8 @@ public partial class Overlay : Window
             OpcoesParticipa.Children.Add(b);
         }
         MostrarCusto();
-        void MostrarCusto() => CustoParticipa.Text = (cfg.ParticipaEstilos.Count > 1 ? "Os estilos marcados se revezam. " : "")
-            + $"Até {60.0 / min:0.#} por hora de jogo. Cada um envia uma imagem com os momentos mais movimentados de {jogo.Nome} e gasta um pouco da sua IA.";
+        void MostrarCusto() => CustoParticipa.Text = (cfg.ParticipaEstilos.Count > 1 ? Tr("Os estilos marcados se revezam. ") : "")
+            + Trf($"Até {60.0 / min:0.#} por hora de jogo. Cada um envia uma imagem com os momentos mais movimentados de {jogo.Nome} e gasta um pouco da sua IA.");
     }
 
     /// Entra no histórico sem tirar o jogador da aba em que ele estava.
@@ -612,12 +614,12 @@ public partial class Overlay : Window
     string Guarda(Jogo j)
     {
         var l = DoJogo(j.Nome);
-        if (j.Print == null) return "Não consegui ver o jogo. Use tela cheia sem bordas ou janela.";
+        if (j.Print == null) return Tr("Não consegui ver o jogo. Use tela cheia sem bordas ou janela.");
         l.Add(new PrintGuardado(j.Print, DateTime.Now));
         bool cheio = l.Count > MaxGuardados;
         if (cheio) l.RemoveRange(0, l.Count - MaxGuardados); // vale o mais recente: no meio do jogo não dá para escolher qual tirar
         if (j.Nome == jogo.Nome) MostrarGuardados();
-        return cheio ? $"Print guardado. O mais antigo saiu: ficam os {MaxGuardados} últimos." : $"Print {l.Count} de {MaxGuardados} guardado. Vai com a próxima pergunta.";
+        return cheio ? Trf($"Print guardado. O mais antigo saiu: ficam os {MaxGuardados} últimos.") : Trf($"Print {l.Count} de {MaxGuardados} guardado. Vai com a próxima pergunta.");
     }
 
     void MostrarGuardados()
@@ -627,17 +629,17 @@ public partial class Overlay : Window
         Guardados.Children.Clear();
         Guardados.Visibility = Ver(l.Count > 0 || minha != null);
         Guardar.IsEnabled = jogo.Print != null;
-        Guardar.ToolTip = (l.Count >= MaxGuardados ? $"Guardar este print. Já são {MaxGuardados}: o mais antigo sai"
-            : $"Guardar este print para enviar junto com outros, até {MaxGuardados}") + (cfg.AtalhoPrint is { } a ? $". No jogo: {Nativo.NomeAtalho(a)}" : "");
+        Guardar.ToolTip = (l.Count >= MaxGuardados ? Trf($"Guardar este print. Já são {MaxGuardados}: o mais antigo sai")
+            : Trf($"Guardar este print para enviar junto com outros, até {MaxGuardados}")) + (cfg.AtalhoPrint is { } a ? Trf($". No jogo: {Nativo.NomeAtalho(a)}") : "");
         if (l.Count == 0 && minha == null) return;
-        Guardados.Children.Add(new TextBlock { Text = l.Count + (minha == null ? 0 : 1) == 1 ? "Vai junto:" : "Vão juntos:", FontSize = 12.5, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        Guardados.Children.Add(new TextBlock { Text = l.Count + (minha == null ? 0 : 1) == 1 ? Tr("Vai junto:") : Tr("Vão juntos:"), FontSize = 12.5, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         for (int i = 0; i < l.Count; i++)
         {
             var g = l[i];
-            var img = Previa(g.Jpg, out var dica, $"Guardado às {g.Quando:HH:mm:ss}. Vai com a próxima pergunta.");
-            Junto(img, dica, $"Tirar o print {i + 1}", () => { l.Remove(g); MostrarGuardados(); Campo.Focus(); });
+            var img = Previa(g.Jpg, out var dica, Trf($"Guardado às {g.Quando:HH:mm:ss}. Vai com a próxima pergunta."));
+            Junto(img, dica, Trf($"Tirar o print {i + 1}"), () => { l.Remove(g); MostrarGuardados(); Campo.Focus(); });
         }
-        if (minha != null) Junto(minha.Img, $"{minha.Nome}. Vai com a próxima pergunta.", "Não enviar a imagem", () => { minha.Enviar = false; MostrarGuardados(); if (AbaImagem.IsChecked == true) Mostrar(); Campo.Focus(); });
+        if (minha != null) Junto(minha.Img, Trf($"{minha.Nome}. Vai com a próxima pergunta."), Tr("Não enviar a imagem"), () => { minha.Enviar = false; MostrarGuardados(); if (AbaImagem.IsChecked == true) Mostrar(); Campo.Focus(); });
 
         void Junto(ImageSource? img, object? dica, string nome, Action acao)
         {
@@ -669,7 +671,7 @@ public partial class Overlay : Window
         {
             var d = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "Abrir uma imagem", Filter = "Imagens JPG e PNG|*.jpg;*.jpeg;*.png|Todos os arquivos|*.*",
+                Title = Tr("Abrir uma imagem"), Filter = Tr("Imagens JPG e PNG|*.jpg;*.jpeg;*.png|Todos os arquivos|*.*"),
                 DefaultDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
             };
             if (d.ShowDialog(this) == true && AbrirImagem(d.FileName) is { } erro) MessageBox.Show(this, erro, "HudMate");
@@ -695,14 +697,14 @@ public partial class Overlay : Window
         if (modo != Modo.Fixado)
         {
             Topo(new TextBlock { Text = i.Nome, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto"), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = i.Nome }, AbaImagem,
-                Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? "Ampliar" : "Voltar ao tamanho normal", true, Ampliar),
-                Icone("\uE711", "Tirar a imagem", true, () => { imagens.Remove(jogo.Nome); AbaResposta.IsChecked = true; MostrarGuardados(); Campo.Focus(); }));
-            var menos = Icone("\uE71F", "Afastar (Ctrl e -)", true, () => visao.Aproximar(false));
-            var mais = Icone("\uE8A3", "Aproximar (Ctrl e +, ou a roda do mouse)", true, () => visao.Aproximar(true));
-            var tudo = Icone("\uE9A6", "Ver tudo (Ctrl e 0)", true, visao.VerTudo);
+                Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? Tr("Ampliar") : Tr("Voltar ao tamanho normal"), true, Ampliar),
+                Icone("\uE711", Tr("Tirar a imagem"), true, () => { imagens.Remove(jogo.Nome); AbaResposta.IsChecked = true; MostrarGuardados(); Campo.Focus(); }));
+            var menos = Icone("\uE71F", Tr("Afastar (Ctrl e -)"), true, () => visao.Aproximar(false));
+            var mais = Icone("\uE8A3", Tr("Aproximar (Ctrl e +, ou a roda do mouse)"), true, () => visao.Aproximar(true));
+            var tudo = Icone("\uE9A6", Tr("Ver tudo (Ctrl e 0)"), true, visao.VerTudo);
             var lupa = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, -6, 0), Children = { menos, mais, tudo } };
             DockPanel.SetDock(lupa, Dock.Right);
-            var enviar = new CheckBox { Content = "Enviar junto com a próxima pergunta", FontSize = 12.5, IsChecked = i.Enviar, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Desmarcado, só você vê esta imagem" };
+            var enviar = new CheckBox { Content = Tr("Enviar junto com a próxima pergunta"), FontSize = 12.5, IsChecked = i.Enviar, VerticalAlignment = VerticalAlignment.Center, ToolTip = Tr("Desmarcado, só você vê esta imagem") };
             enviar.Click += (_, _) => { i.Enviar = enviar.IsChecked == true; MostrarGuardados(); };
             Conteudo.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 6), Children = { lupa, enviar } });
             visao.Mudou += () => { menos.IsEnabled = tudo.IsEnabled = !visao.Inteira; mais.IsEnabled = !visao.NoMaximo; };
@@ -764,7 +766,7 @@ public partial class Overlay : Window
         // A faixa da build já diz como voltar, e precisa ocupar pouco.
         Cabecalho.Visibility = Ver(!(fixo && AbaBuild.IsChecked == true));
         TextoEstado.Visibility = Visibility.Visible;
-        if (fixo) TextoEstado.Text = $"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer";
+        if (fixo) TextoEstado.Text = Trf($"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer");
         if (fixo) Andamento.Visibility = Visibility.Collapsed;
         Mostrar();
         // Fixado encolhe até o conteúdo; o resto da janela fica invisível e atravessável.
@@ -929,7 +931,7 @@ public partial class Overlay : Window
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
         {
-            historico.Add(new Conversa("", texto, new Resposta { Texto = $"Não consegui gravar na pasta **{ponte.Raiz}**. Confira se ela existe e se você pode gravar nela.\n\n{e.Message}" }));
+            historico.Add(new Conversa("", texto, new Resposta { Texto = Trf($"Não consegui gravar na pasta **{ponte.Raiz}**. Confira se ela existe e se você pode gravar nela.\n\n{e.Message}") }));
             recuo = 0;
             AbaResposta.IsChecked = true;
             Mostrar();
@@ -942,7 +944,7 @@ public partial class Overlay : Window
 
     void AoAcaoAndamento(object s, RoutedEventArgs e)
     {
-        if (pendente is not { } p) { Clipboard.SetText(ponte.Convite()); TextoAndamento.Text = "Prompt copiado. Cole na sua IA, aberta na pasta escolhida."; return; }
+        if (pendente is not { } p) { Clipboard.SetText(ponte.Convite()); TextoAndamento.Text = Tr("Prompt copiado. Cole na sua IA, aberta na pasta escolhida."); return; }
         ponte.Cancelar(p.Jogo, p.Id);
         pendente = null;
         // Quem cancela quer perguntar de outro jeito: os prints voltam.
@@ -961,7 +963,7 @@ public partial class Overlay : Window
             ponte.Mesclar(p.Jogo, r);
             if (p.Jogo == jogo.Nome)
             {
-                if (r.PareceNovaPartida) AbrirPartidas(true, "Parece que você recomeçou o jogo. Quer guardar a partida anterior e começar outra?", nova: true);
+                if (r.PareceNovaPartida) AbrirPartidas(true, Tr("Parece que você recomeçou o jogo. Quer guardar a partida anterior e começar outra?"), nova: true);
                 else MostrarPartidas("");
                 historico.Add(new Conversa(p.Id, ponte.TextoDaPergunta(p.Jogo, p.Id), r));
                 recuo = andar = 0;
@@ -982,8 +984,8 @@ public partial class Overlay : Window
         PontoEstado.Fill = (Brush)FindResource(estado == EstadoIA.Desconectada ? "Alerta" : "Acento");
         TextoEstado.Text = estado switch
         {
-            EstadoIA.Lendo => $"{SuaIA} está respondendo",
-            EstadoIA.Ouvindo => $"{SuaIA} está ouvindo",
+            EstadoIA.Lendo => Trf($"{SuaIA} está respondendo"),
+            EstadoIA.Ouvindo => Trf($"{SuaIA} está ouvindo"),
             _ => ""
         };
         // Sem IA, quem avisa é o quadro logo abaixo, que tem o botão: repetir aqui só confunde.
@@ -994,18 +996,18 @@ public partial class Overlay : Window
             var seg = (int)(DateTime.Now - q.Desde).TotalSeconds;
             TextoAndamento.Text = estado switch
             {
-                EstadoIA.Desconectada => "Pergunta salva. Abra sua IA na pasta e cole o prompt para ela responder.",
-                _ when seg > 360 => $"Já são {seg / 60} min. Vale conferir se sua IA está pedindo alguma permissão.",
-                _ => $"Aguardando a resposta, {seg / 60}:{seg % 60:00}. Pode voltar ao jogo que eu aviso."
+                EstadoIA.Desconectada => Tr("Pergunta salva. Abra sua IA na pasta e cole o prompt para ela responder."),
+                _ when seg > 360 => Trf($"Já são {seg / 60} min. Vale conferir se sua IA está pedindo alguma permissão."),
+                _ => Trf($"Aguardando a resposta, {seg / 60}:{seg % 60:00}. Pode voltar ao jogo que eu aviso.")
             };
-            AcaoAndamento.Content = "Cancelar";
+            AcaoAndamento.Content = Tr("Cancelar");
             Andamento.Visibility = Visibility.Visible;
         }
         else if (estado == EstadoIA.Desconectada)
         {
-            if (Andamento.Visibility != Visibility.Visible || (string)AcaoAndamento.Content == "Cancelar")
-                TextoAndamento.Text = "Nenhuma IA ouvindo. Abra a sua na pasta e cole o prompt.";
-            AcaoAndamento.Content = "Copiar prompt";
+            if (Andamento.Visibility != Visibility.Visible || (string)AcaoAndamento.Content == Tr("Cancelar"))
+                TextoAndamento.Text = Tr("Nenhuma IA ouvindo. Abra a sua na pasta e cole o prompt.");
+            AcaoAndamento.Content = Tr("Copiar prompt");
             Andamento.Visibility = Visibility.Visible;
         }
         else Andamento.Visibility = Visibility.Collapsed;
@@ -1052,7 +1054,7 @@ public partial class Overlay : Window
         if (AbaImagem.IsChecked == true && ImagemDaqui is { } minha) { MostrarImagem(minha); return; }
         if (AbaTarefas.IsChecked == true) { foreach (var t in tarefas) Conteudo.Children.Add(LinhaTarefa(t, tarefas)); return; }
         var aba = AbaPassos.IsChecked == true ? AbaPassos : AbaBuild.IsChecked == true ? AbaBuild : AbaPlanta.IsChecked == true ? AbaPlanta : AbaMapa.IsChecked == true ? AbaMapa : AbaDesenho.IsChecked == true ? AbaDesenho : AbaResposta;
-        if (Atual(aba) is not { } c) { Vazio("Escreva sua dúvida ou toque em uma sugestão. Sua IA vê a tela do jogo e responde aqui."); return; }
+        if (Atual(aba) is not { } c) { Vazio(Tr("Escreva sua dúvida ou toque em uma sugestão. Sua IA vê a tela do jogo e responde aqui.")); return; }
 
         if (aba == AbaMapa) { MostrarMapa(c); return; }
         if (aba == AbaDesenho) { MostrarDesenho(c.Resposta.Desenho!); return; }
@@ -1088,9 +1090,9 @@ public partial class Overlay : Window
             if (total > 1)
             {
                 int vendo = total - Math.Min(recuo, total - 1);
-                nav.Children.Add(Icone("\uE76B", "Versão anterior", vendo > 1, () => { recuo++; andar = 0; esboco = null; Mostrar(); }));
-                nav.Children.Add(new TextBlock { Text = $"{vendo} de {total}", FontSize = 12.5, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center });
-                nav.Children.Add(Icone("\uE76C", "Versão seguinte", vendo < total, () => { recuo--; andar = 0; esboco = null; Mostrar(); }));
+                nav.Children.Add(Icone("\uE76B", Tr("Versão anterior"), vendo > 1, () => { recuo++; andar = 0; esboco = null; Mostrar(); }));
+                nav.Children.Add(new TextBlock { Text = Trf($"{vendo} de {total}"), FontSize = 12.5, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center });
+                nav.Children.Add(Icone("\uE76C", Tr("Versão seguinte"), vendo < total, () => { recuo--; andar = 0; esboco = null; Mostrar(); }));
             }
             foreach (var x in extras) nav.Children.Add(x);
             d.Children.Add(nav);
@@ -1110,9 +1112,9 @@ public partial class Overlay : Window
     void MostrarPlanta(Planta inteira, string id)
     {
         var titulo = new TextBlock { FontSize = 15, Foreground = Cor("Texto") };
-        titulo.Inlines.Add(new Run(inteira.Titulo ?? "Planta") { FontWeight = FontWeights.SemiBold });
+        titulo.Inlines.Add(new Run(inteira.Titulo ?? Tr("Planta")) { FontWeight = FontWeights.SemiBold });
         titulo.Inlines.Add(new Run($"  {inteira.Tamanho}") { Foreground = Cor("Texto2") });
-        Topo(titulo, AbaPlanta, Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? "Ampliar" : "Voltar ao tamanho normal", true, Ampliar));
+        Topo(titulo, AbaPlanta, Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? Tr("Ampliar") : Tr("Voltar ao tamanho normal"), true, Ampliar));
 
         var niveis = inteira.Niveis();
         bool montar = inteira.Montavel && montando;
@@ -1122,7 +1124,7 @@ public partial class Overlay : Window
             for (int i = inteira.Montavel ? -1 : 0; i < niveis.Count; i++)
             {
                 int n = i;
-                var b = new RadioButton { Style = (Style)FindResource("Aba"), Content = i < 0 ? "Montar" : niveis[i].Nome, IsChecked = i == (montar ? -1 : andar), GroupName = "andar" };
+                var b = new RadioButton { Style = (Style)FindResource("Aba"), Content = i < 0 ? Tr("Montar") : niveis[i].Nome, IsChecked = i == (montar ? -1 : andar), GroupName = "andar" };
                 b.Click += (_, _) => { montando = n < 0; andar = Math.Max(0, n); Mostrar(); };
                 linha.Children.Add(b);
             }
@@ -1137,12 +1139,12 @@ public partial class Overlay : Window
 
         // Altura reservada: apontar um cômodo não pode fazer a planta pular.
         var info = new TextBlock { FontSize = 13, Foreground = Cor("Texto2"), VerticalAlignment = VerticalAlignment.Center };
-        var mudar = new Button { Content = "Pedir mudança", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Visibility = Visibility.Collapsed };
+        var mudar = new Button { Content = Tr("Pedir mudança"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Visibility = Visibility.Collapsed };
         DockPanel.SetDock(mudar, Dock.Right);
         var barra = new DockPanel { MinHeight = 38, Margin = new Thickness(0, 0, 0, 6), Visibility = Ver(modo != Modo.Fixado) };
-        var menos = Icone("\uE71F", "Afastar (Ctrl e -)", true, () => desenho.Aproximar(false));
-        var mais = Icone("\uE8A3", "Aproximar (Ctrl e +, ou a roda do mouse)", true, () => desenho.Aproximar(true));
-        var tudo = Icone("\uE9A6", "Ver tudo (Ctrl e 0)", true, desenho.VerTudo);
+        var menos = Icone("\uE71F", Tr("Afastar (Ctrl e -)"), true, () => desenho.Aproximar(false));
+        var mais = Icone("\uE8A3", Tr("Aproximar (Ctrl e +, ou a roda do mouse)"), true, () => desenho.Aproximar(true));
+        var tudo = Icone("\uE9A6", Tr("Ver tudo (Ctrl e 0)"), true, desenho.VerTudo);
         var lupa = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, -6, 0), Children = { menos, mais, tudo } };
         DockPanel.SetDock(lupa, Dock.Right);
         barra.Children.Add(lupa);
@@ -1179,17 +1181,17 @@ public partial class Overlay : Window
             mudar.Visibility = Ver(m != null);
             menos.IsEnabled = tudo.IsEnabled = !v.Lente.Tudo;
             mais.IsEnabled = !v.Lente.NoMaximo;
-            info.Text = m == null ? v.Lente.Tudo ? planta.Dica ?? "Passe o mouse para ver as medidas. Clique num espaço para pedir mudança." : "Arraste para andar pela planta. Clique num espaço para pedir mudança." : $"{m.Nome}: {planta.Medidas(m)[0]}";
+            info.Text = m == null ? v.Lente.Tudo ? planta.Dica ?? Tr("Passe o mouse para ver as medidas. Clique num espaço para pedir mudança.") : Tr("Arraste para andar pela planta. Clique num espaço para pedir mudança.") : $"{m.Nome}: {planta.Medidas(m)[0]}";
             info.Foreground = Cor(m == null ? "Texto2" : "Texto");
         }
         desenho.Mudou += Atualizar;
-        mudar.Click += (_, _) => { if (desenho.Marcada is { } x) Completar($"Na planta, mude {areas[x].Nome}: ", "planta"); };
+        mudar.Click += (_, _) => { if (desenho.Marcada is { } x) Completar(Trf($"Na planta, mude {areas[x].Nome}: "), "planta"); };
         Atualizar();
         desenhoAtual = desenho;
 
         if (planta.Referencias is { Count: > 0 } refs)
         {
-            Conteudo.Children.Add(new TextBlock { Text = "Para achar o lugar", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto"), Margin = new Thickness(0, 8, 0, 2) });
+            Conteudo.Children.Add(new TextBlock { Text = Tr("Para achar o lugar"), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto"), Margin = new Thickness(0, 8, 0, 2) });
             for (int i = 0; i < refs.Count; i++)
                 Conteudo.Children.Add(new TextBlock { Text = $"{(char)('A' + i)}. {refs[i].Nome}: {planta.Distancia(refs[i])}", FontSize = 13, Foreground = Cor("Texto2"), Margin = new Thickness(0, 1, 0, 1) });
         }
@@ -1202,14 +1204,14 @@ public partial class Overlay : Window
         var areas = planta.Areas ?? [];
         var erros = planta.Problemas();
         if (erros.Count > 0)
-            Conteudo.Children.Add(new TextBlock { Text = "Confira antes de construir: " + string.Join("; ", erros.Take(5)) + (erros.Count > 5 ? $"; e mais {erros.Count - 5}" : "") + ".", FontSize = 13, Foreground = Cor("Alerta"), Margin = new Thickness(0, 8, 0, 0) });
+            Conteudo.Children.Add(new TextBlock { Text = Tr("Confira antes de construir: ") + string.Join("; ", erros.Take(5)) + (erros.Count > 5 ? Trf($"; e mais {erros.Count - 5}") : "") + ".", FontSize = 13, Foreground = Cor("Alerta"), Margin = new Thickness(0, 8, 0, 0) });
         // A regra fica à vista: é nela que a IA mais erra de um jogo para o outro.
-        var regra = !string.IsNullOrWhiteSpace(inteira.ComoFunciona) ? "Regra do jogo: " + inteira.ComoFunciona.Trim()
-            : inteira.Parede == null && areas.Any(a => a.Paredes) ? "A IA não disse como é a parede neste jogo. Esta planta supõe que ela ocupa 1 quadrado inteiro." : null;
+        var regra = !string.IsNullOrWhiteSpace(inteira.ComoFunciona) ? Tr("Regra do jogo: ") + inteira.ComoFunciona.Trim()
+            : inteira.Parede == null && areas.Any(a => a.Paredes) ? Tr("A IA não disse como é a parede neste jogo. Esta planta supõe que ela ocupa 1 quadrado inteiro.") : null;
         if (regra != null)
         {
-            var corrigir = new Button { Content = "Corrigir", FontSize = 12.5, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, Visibility = Ver(modo != Modo.Fixado) };
-            corrigir.Click += (_, _) => Completar("Refaça a planta. Neste jogo, a regra é: ", "planta");
+            var corrigir = new Button { Content = Tr("Corrigir"), FontSize = 12.5, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, Visibility = Ver(modo != Modo.Fixado) };
+            corrigir.Click += (_, _) => Completar(Tr("Refaça a planta. Neste jogo, a regra é: "), "planta");
             DockPanel.SetDock(corrigir, Dock.Right);
             Conteudo.Children.Add(new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { corrigir, new TextBlock { Text = regra, FontSize = 13, Foreground = Cor("Texto2") } } });
         }
@@ -1241,8 +1243,8 @@ public partial class Overlay : Window
 
     void MostrarDesenho(Desenho d)
     {
-        Topo(new TextBlock { Text = d.Titulo ?? "Desenho", FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto") }, AbaDesenho,
-            Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? "Ampliar" : "Voltar ao tamanho normal", true, Ampliar));
+        Topo(new TextBlock { Text = d.Titulo ?? Tr("Desenho"), FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto") }, AbaDesenho,
+            Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? Tr("Ampliar") : Tr("Voltar ao tamanho normal"), true, Ampliar));
         Conteudo.Children.Add(new DesenhoLivre(d));
         if (!string.IsNullOrWhiteSpace(d.Notas)) Rico(d.Notas, 10);
     }
@@ -1260,9 +1262,9 @@ public partial class Overlay : Window
         int dentro = print.Marcas.Count(k => k.Numero > 0 && limite.Contains(k.X, k.Y));
         bool temPrint = dentro > 0, temEsboco = desenhado.Marcas.Count > 1 && desenhado.Marcas.Any(k => k.Numero > 0);
 
-        Topo(new TextBlock { Text = m.Titulo ?? "Mapa", FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto") }, AbaMapa,
-            Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? "Ampliar" : "Voltar ao tamanho normal", true, Ampliar));
-        if (!temPrint && !temEsboco) { Vazio("O print deste mapa foi apagado. Pergunte de novo com o mapa do jogo aberto."); return; }
+        Topo(new TextBlock { Text = m.Titulo ?? Tr("Mapa"), FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto") }, AbaMapa,
+            Icone(antesDeAmpliar == null ? "\uE740" : "\uE73F", antesDeAmpliar == null ? Tr("Ampliar") : Tr("Voltar ao tamanho normal"), true, Ampliar));
+        if (!temPrint && !temEsboco) { Vazio(Tr("O print deste mapa foi apagado. Pergunte de novo com o mapa do jogo aberto.")); return; }
         bool usarEsboco = temEsboco && (!temPrint || (esboco ?? dentro * 2 < procurados));
         var vista = usarEsboco ? desenhado : print;
         var d = new DesenhoMapa(vista, usarEsboco ? null : img, limite);
@@ -1270,7 +1272,7 @@ public partial class Overlay : Window
         if (temPrint && temEsboco && modo != Modo.Fixado)
         {
             var linha = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
-            foreach (var (nome, e) in new[] { ("No seu print", false), ("Esboço", true) })
+            foreach (var (nome, e) in new[] { (Tr("No seu print"), false), (Tr("Esboço"), true) })
             {
                 var b = new RadioButton { Style = (Style)FindResource("Aba"), Content = nome, IsChecked = e == usarEsboco, GroupName = "vista" };
                 b.Click += (_, _) => { esboco = e; Mostrar(); };
@@ -1281,8 +1283,8 @@ public partial class Overlay : Window
         Conteudo.Children.Add(d);
 
         var alinhado = prop is { } q2 ? m.Alinhar(q2) : null;
-        string aviso = string.IsNullOrWhiteSpace(m.Fonte) ? "Posições estimadas pela sua IA. Podem não ser exatas." : $"Posições: {m.Fonte.Trim().TrimEnd('.')}.";
-        if (alinhado != null && !Mapa.Serve(alinhado)) aviso += " Elas não bateram com o seu print, então use só como direção.";
+        string aviso = string.IsNullOrWhiteSpace(m.Fonte) ? Tr("Posições estimadas pela sua IA. Podem não ser exatas.") : Trf($"Posições: {m.Fonte.Trim().TrimEnd('.')}.");
+        if (alinhado != null && !Mapa.Serve(alinhado)) aviso += Tr(" Elas não bateram com o seu print, então use só como direção.");
         Conteudo.Children.Add(new TextBlock { Text = aviso, FontSize = 12.5, Foreground = Cor("Texto2"), Margin = new Thickness(0, 6, 0, 6) });
 
         var linhas = new Dictionary<PontoMapa, Button>();
@@ -1294,8 +1296,8 @@ public partial class Overlay : Window
             bool aparece = marca != null && d.Aparece(marca);
             // Fora do print, a direção ainda sai do cálculo.
             var onde = marca != null ? vista.Onde(marca) : "";
-            if (!aparece && usarEsboco) onde = "sem posição conhecida";
-            else if (!aparece) onde = (onde == "" ? "" : onde + ", ") + "fora deste print";
+            if (!aparece && usarEsboco) onde = Tr("sem posição conhecida");
+            else if (!aparece) onde = (onde == "" ? "" : onde + ", ") + Tr("fora deste print");
             var t = new TextBlock { FontSize = 13.5, LineHeight = 19 };
             t.Inlines.Add(new Run($"{n}. {p.Nome}") { FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto") });
             if (onde != "") t.Inlines.Add(new Run($"  {onde}") { Foreground = Cor("Texto2") });
@@ -1310,12 +1312,12 @@ public partial class Overlay : Window
                 b.GotKeyboardFocus += (_, _) => { if (InputManager.Current.MostRecentInputDevice is KeyboardDevice) d.Apontada = marca; };
                 b.LostKeyboardFocus += (_, _) => d.Apontada = null;
             }
-            b.Click += (_, _) => Completar($"Como chego em {p.Nome}? ", "geral");
-            b.ToolTip = "Clique para perguntar como chegar";
+            b.Click += (_, _) => Completar(Trf($"Como chego em {p.Nome}? "), "geral");
+            b.ToolTip = Tr("Clique para perguntar como chegar");
             Conteudo.Children.Add(b);
         }
         d.Mudou += () => { foreach (var (p, b) in linhas) b.BorderBrush = p == (d.Apontada ?? d.Marcada)?.Ponto ? Cor("Acento") : Brushes.Transparent; };
-        d.MouseLeftButtonUp += (_, _) => { if (d.Marcada is { } x) Completar($"Como chego em {x.Ponto.Nome}? ", "geral"); };
+        d.MouseLeftButtonUp += (_, _) => { if (d.Marcada is { } x) Completar(Trf($"Como chego em {x.Ponto.Nome}? "), "geral"); };
         mapaAtual = d;
         if (!string.IsNullOrWhiteSpace(m.Notas)) Rico(m.Notas, 10);
     }
@@ -1376,7 +1378,7 @@ public partial class Overlay : Window
     void ContarTarefas(List<Tarefa> t)
     {
         int n = t.Count(x => !x.Feita);
-        AbaTarefas.Content = n == 0 ? "Tarefas" : $"Tarefas ({n})";
+        AbaTarefas.Content = n == 0 ? Tr("Tarefas") : Trf($"Tarefas ({n})");
     }
 
     Brush Cor(string nome) => (Brush)FindResource(nome);

@@ -24,15 +24,15 @@ public class ImagemDoJogador
     /// O arquivo veio da internet: confere tamanho e formato pelo conteúdo, não pelo nome, antes de carregar os pontos.
     public static (ImagemDoJogador? Imagem, string Erro) Ler(string arquivo)
     {
-        const string formato = "Só consigo abrir imagens JPG e PNG. Se for de outro tipo, como WebP, abra no Paint e salve como PNG.";
+        string formato = Tr("Só consigo abrir imagens JPG e PNG. Se for de outro tipo, como WebP, abra no Paint e salve como PNG.");
         try
         {
             using var s = File.OpenRead(arquivo);
-            if (s.Length > MaxBytes) return (null, "Essa imagem passa de 30 MB. Salve uma versão menor e tente de novo.");
+            if (s.Length > MaxBytes) return (null, Tr("Essa imagem passa de 30 MB. Salve uma versão menor e tente de novo."));
             var d = BitmapDecoder.Create(s, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
             if (d is not (JpegBitmapDecoder or PngBitmapDecoder)) return (null, formato);
             int l = d.Frames[0].PixelWidth, a = d.Frames[0].PixelHeight;
-            if ((long)l * a > MaxPontos) return (null, "Essa imagem é grande demais para mostrar sobre o jogo. Salve uma versão menor e tente de novo.");
+            if ((long)l * a > MaxPontos) return (null, Tr("Essa imagem é grande demais para mostrar sobre o jogo. Salve uma versão menor e tente de novo."));
             s.Position = 0;
             var b = new BitmapImage();
             b.BeginInit();
@@ -47,7 +47,7 @@ public class ImagemDoJogador
         }
         catch (Exception e) when (e is NotSupportedException or FileFormatException) { return (null, formato); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or OverflowException or InvalidOperationException or OutOfMemoryException or System.Runtime.InteropServices.ExternalException)
-        { return (null, "Não consegui abrir essa imagem. Confira se o arquivo existe e não está danificado."); }
+        { return (null, Tr("Não consegui abrir essa imagem. Confira se o arquivo existe e não está danificado.")); }
     }
 
     /// Redesenhada: não leva junto os dados escondidos do arquivo, como local e aparelho de uma foto.

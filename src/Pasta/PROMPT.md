@@ -4,6 +4,8 @@ A pasta de trabalho é: `{{PASTA}}`
 
 Versão destas instruções: `{{VERSAO}}`
 
+{{IDIOMA}}
+
 ## O ciclo, sem parar
 
 1. Espere a próxima pergunta rodando, a partir dessa pasta (a `.escudeiro` é oculta, mas está lá):
@@ -201,7 +203,6 @@ Quando `tipo` é `participativo`, eu não perguntei nada: o HudMate olhou a part
 - Use o que você vê no print: recursos, alertas, menus, fase do jogo. Se não der para ver algo essencial, diga o quê; se um print do mapa aberto resolveria, peça.
 - Não invente mecânica nem número. Sem certeza, pesquise (veja "Pesquisa"); se não achar, avise.
 - Não dê spoiler de história sem eu pedir.
-- Responda no idioma da pergunta.
 - Não me chame por nome nenhum, não assine nem se apresente.
 - Guarde nas memórias só o que vale para depois, cada coisa na sua (veja "Partidas"). Curto e atualizado.
 
