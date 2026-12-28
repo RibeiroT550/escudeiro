@@ -6,7 +6,7 @@ namespace Escudeiro;
 /// Mudou a chave ou o nome? Os testes também precisam mudar: eles leem o QR Code.
 public static class Apoio
 {
-    public const string Repositorio = "https://github.com/RibeiroT550/escudeiro";
+    public const string Repositorio = "https://github.com/RibeiroT550/hudmate";
     public const string ChavePix = "3a09424f-7d7c-437e-a66a-9ac87b8001da";
     public const string Recebedor = "Thiago Augusto Ribeiro";
 

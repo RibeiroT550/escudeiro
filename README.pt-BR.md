@@ -40,7 +40,7 @@ O HudMate se chamava **Escudeiro** até a versão 0.21. Quem já usava continua 
 
 ## Como usar
 
-1. Baixe `HudMate.exe` na [página de versões](https://github.com/RibeiroT550/escudeiro/releases). Não precisa instalar.
+1. Baixe `HudMate.exe` na [página de versões](https://github.com/RibeiroT550/hudmate/releases). Não precisa instalar.
 2. Abra e confirme a pasta sugerida.
 3. Abra sua IA nessa pasta e cole o prompt (botão "Copiar prompt"). É um texto curto, que manda a IA ler as instruções completas em `PROMPT.md`, na mesma pasta.
 4. No jogo, aperte o atalho mostrado na janela. Ao fechá-la, o HudMate continua ligado, no ícone perto do relógio.
@@ -90,8 +90,10 @@ Get-FileHash .\HudMate.exe -Algorithm SHA256
 O resultado precisa ser igual ao do arquivo `HudMate.exe.sha256` da mesma versão. Com o [GitHub CLI](https://cli.github.com), você também confirma que o arquivo saiu deste código:
 
 ```powershell
-gh attestation verify .\HudMate.exe --repo RibeiroT550/escudeiro
+gh attestation verify .\HudMate.exe --repo RibeiroT550/hudmate
 ```
+
+A versão 0.24.0 foi assinada antes de o repositório mudar de nome: nela, use `--repo RibeiroT550/escudeiro`.
 
 ## Privacidade
 
