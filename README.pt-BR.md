@@ -32,7 +32,7 @@ Quando ver explica melhor que ler (onde ficar numa luta, um circuito, uma linha 
 
 Antes de uma planta, mapa, build, tabela ou desenho aparecer, o HudMate mede o resultado e devolve à IA o que está errado: peça solta, item atravessando parede, texto que não cabe. Ele confere medidas e formato, não se a informação está certa.
 
-Também mostra passo a passo, lista de tarefas, tabelas e código.
+Também mostra passo a passo, lista de tarefas, tabelas e código. O botão **Copiar** leva o código inteiro para colar no jogo, se ele aceitar.
 
 Baixou um mapa ou guia? O botão de imagem, no rodapé da telinha, abre um arquivo JPG ou PNG do seu PC, com zoom, e ele pode ficar fixado sobre o jogo. Funciona sem IA. Ela só recebe a imagem se você marcar **Enviar junto com a próxima pergunta**.
 
@@ -49,7 +49,7 @@ O HudMate se chamava **Escudeiro** até a versão 0.21. Quem já usava continua 
 
 **Qual modelo usar?** Um rápido já basta, como o Claude Sonnet: responde antes e gasta menos do seu plano. No Claude Code, digite `/model sonnet`. Para gastar o mínimo, tente o Haiku nos comentários; deixe o Opus para plantas 3D e builds difíceis.
 
-**Gastando menos com o Claude Code:** suas skills, plugins e conectores entram em toda conversa e são relidos a cada comentário. O botão opcional **Abrir o Claude Code leve**, nas configurações, abre um terminal já na pasta, com o Sonnet e sem eles. As permissões da pasta continuam valendo.
+**Gastando menos com o Claude Code:** suas skills, plugins e conectores entram em toda conversa e são relidos a cada comentário. O botão opcional **Abrir o Claude no modo leve**, nas configurações, abre um terminal já conectado, com o Sonnet e sem eles nem suas regras pessoais. As permissões da pasta continuam valendo.
 
 Os avisos sobre o jogo têm tamanho, tempo e transparência do fundo ajustáveis, na aba **Avisos** das configurações.
 
@@ -97,7 +97,7 @@ A versão 0.24.0 foi assinada antes de o repositório mudar de nome: nela, use `
 
 ## Privacidade
 
-- O HudMate não envia nada para a internet, a menos que você peça: os botões da ajuda abrem o GitHub no navegador, só com a versão do app e a do Windows preenchidas.
+- O HudMate não envia nada para a internet, a menos que você peça: os botões da ajuda abrem o GitHub no navegador, só com a versão do app e a do Windows preenchidas, e **Procurar atualização**, nas configurações, pergunta ao GitHub o número da última versão. Não envia nada sobre você e não baixa nada.
 - Perguntas, prints e respostas ficam na pasta que você escolheu. **A IA que você usa recebe os prints que você enviar**, e vale a política de privacidade dela.
 - O atalho captura a janela que estiver na frente, e o print é renovado quando você volta para a telinha ou faz outra pergunta. Os guardados ficam só na memória até você perguntar. Confira a miniatura antes de perguntar e desmarque "Enviar print" se não quiser mandar.
 - A imagem que você abrir do PC fica só na memória. Se marcar para enviar, vai uma cópia sem os dados escondidos do arquivo, como o local de uma foto.

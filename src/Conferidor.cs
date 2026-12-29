@@ -43,11 +43,10 @@ public static class Conferidor
         JsonObject o;
         try
         {
-            if (JsonNode.Parse(bruto, null, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) is not JsonObject x) return ["o arquivo precisa ser um objeto JSON, com texto e os outros campos"];
+            if (JsonNode.Parse(bruto, null, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, AllowDuplicateProperties = false }) is not JsonObject x) return ["o arquivo precisa ser um objeto JSON, com texto e os outros campos"];
             o = x;
-            _ = o.Count; // nome repetido só aparece quando os campos são lidos
         }
-        catch (Exception e) when (e is JsonException or ArgumentException) { return [$"o JSON está quebrado: {e.Message}"]; }
+        catch (JsonException e) { return [$"o JSON está quebrado: {e.Message}"]; }
 
         var l = new List<string>();
         foreach (var (nome, valor) in o.ToList())

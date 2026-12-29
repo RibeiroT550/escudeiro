@@ -78,6 +78,7 @@ public partial class App : Application
         conferir.Start();
         if (Arg("--mudar-para") is { } novaPasta && cfg.Pasta != null && MudarPasta(cfg.Pasta) && LevarPara(novaPasta) is { } motivo) MessageBox.Show(motivo, "HudMate");
         bool pastaOk = cfg.Pasta != null && MudarPasta(cfg.Pasta);
+        if (pastaOk && ponte!.RetomarPendente() is { } aberta) overlay!.Retomar(aberta);
         bool atalhoOk = Registrar(cfg.Atalho);
         // Primeira vez: se o padrão já tem dono, fica com o próximo livre em vez de pedir ao usuário.
         if (!atalhoOk && cfg.Atalho == new Config().Atalho)
@@ -90,6 +91,7 @@ public partial class App : Application
         cfg.AtalhoOcupado = !atalhoOk;
         if (quieto && pastaOk && atalhoOk) return;
         AbrirAjustes();
+        if (cfg.Ilegivel) MessageBox.Show(Tr("Não consegui ler suas configurações, e elas voltaram ao padrão. Escolha de novo a pasta do HudMate: seus jogos continuam nela. O arquivo antigo ficou guardado como config.json.ruim."), "HudMate");
     }
 
     /// Veio do início do Windows: ninguém pediu para ver nada.
@@ -404,6 +406,10 @@ static class Amostras
             Foto(o.Raiz, Path.Combine(saida, "imagem-fixada.png"));
             o.Preparar("imagem", false);
         }
+        o.PrepararResposta(new Resposta { Texto = "Cole no bloco programável e clique em **Check Code**.", Passos = ["a"], Codigo = new() { Titulo = "Portas do hangar", Linhas = ["public void Main(string argument)", "{", "    var portas = new List<IMyDoor>();", "    GridTerminalSystem.GetBlocksOfType(portas);", "    foreach (var p in portas)", "        p.OpenDoor();", "}"] } });
+        Foto(o.Raiz, Path.Combine(saida, "codigo.png"));
+        o.PrepararCopia();
+        Foto(o.Raiz, Path.Combine(saida, "codigo-copiado.png"));
         o.Preparar("tarefas", true);
         Foto(o.Raiz, Path.Combine(saida, "fixado.png"));
         o.Hide();

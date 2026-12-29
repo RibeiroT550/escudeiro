@@ -41,6 +41,9 @@ public partial class Overlay : Window
     /// Trocado nos testes, que não têm um jogo na tela.
     public Func<IntPtr, byte[]?> Fotografar { get; set; } = Nativo.Fotografar;
 
+    /// Trocado nos testes, para não mexer no que a pessoa copiou.
+    public Func<string, bool> Copiar { get; set; } = Nativo.Copiar;
+
     public event Action? PedirConfiguracao;
     public Func<string, string, string?>? PedirRenomear;
     public bool Esperando => pendente != null;
@@ -143,6 +146,9 @@ public partial class Overlay : Window
 
     public void TrocarPonte(Ponte p) { ponte = p; pendente = null; if (jogo.Nome != "") Carregar(jogo.Nome); }
 
+    /// Pergunta feita antes de o app fechar e que ainda vale esperar.
+    public void Retomar((string Jogo, string Id, DateTime Desde) p) { pendente = p; relogio.Start(); }
+
     public void Atalho()
     {
         if (escolhendo) return;
@@ -208,6 +214,7 @@ public partial class Overlay : Window
         if (modo != Modo.Aberto || NaAjuda) return;
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && (TeclaDeEtapa(e.Key) || TeclaDeZoom(e.Key))) { e.Handled = true; return; }
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F) { e.Handled = true; AoFixar(this, e); return; }
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.C && Campo.Text == "" && (Campo.IsKeyboardFocused || Keyboard.FocusedElement is not TextBox) && copiarCodigo is { } copiar) { e.Handled = true; copiar(); return; }
         int n = e.Key is >= Key.D1 and <= Key.D9 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? e.Key - Key.NumPad1 : -1;
         if (Keyboard.Modifiers == ModifierKeys.Control && n >= 0)
         {
@@ -278,8 +285,8 @@ public partial class Overlay : Window
 
     void AoCopiarPix(object s, RoutedEventArgs e)
     {
-        try { Clipboard.SetText(Apoio.ChavePix); AvisoPix.Text = Tr("Chave copiada. Cole na área Pix do seu banco e confira o nome. Obrigado!"); }
-        catch (System.Runtime.InteropServices.COMException) { ChavePix.Focus(); ChavePix.SelectAll(); AvisoPix.Text = Tr("Não consegui copiar. A chave está selecionada: aperte Ctrl+C."); }
+        if (Copiar(Apoio.ChavePix)) AvisoPix.Text = Tr("Chave copiada. Cole na área Pix do seu banco e confira o nome. Obrigado!");
+        else { ChavePix.Focus(); ChavePix.SelectAll(); AvisoPix.Text = Tr("Não consegui copiar. A chave está selecionada: aperte Ctrl+C."); }
     }
 
     /// O atalho captura a janela que estiver na frente; o jogador precisa ver o que vai junto.
@@ -755,6 +762,7 @@ public partial class Overlay : Window
 
     void MudarModo(Modo m)
     {
+        if (modo == Modo.Aberto) lugar = (naTela, Rolagem.VerticalOffset);
         modo = m;
         if (NaAjuda) MostrarAjuda(false);
         if (m != Modo.Aberto) Descobrir();
@@ -773,6 +781,8 @@ public partial class Overlay : Window
         Painel.VerticalAlignment = fixo ? VerticalAlignment.Top : VerticalAlignment.Stretch;
         Nativo.Atravessavel(hwnd, fixo);
         if (m == Modo.Oculto) Hide(); else Show();
+        // Fixada, a telinha mostra mais de uma vez e a rolagem encurta: na volta, vale o lugar de antes.
+        if (m == Modo.Aberto && lugar.Tela == naTela) Rolagem.ScrollToVerticalOffset(lugar.Y);
         relogio.IsEnabled = m != Modo.Oculto || pendente != null;
     }
 
@@ -793,7 +803,8 @@ public partial class Overlay : Window
     {
         if (!Nativo.GetWindowRect(hwnd, out var r)) return;
         cfg.Janela = antesDeAmpliar ?? [r.L, r.T, r.R - r.L, r.B - r.T];
-        cfg.Salvar();
+        try { cfg.Salvar(); }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { } // guardar a posição não pode impedir a telinha de fechar
     }
 
     /// Planta grande precisa de espaço: dobra a janela e volta com o mesmo botão.
@@ -944,7 +955,7 @@ public partial class Overlay : Window
 
     void AoAcaoAndamento(object s, RoutedEventArgs e)
     {
-        if (pendente is not { } p) { Clipboard.SetText(ponte.Convite()); TextoAndamento.Text = Tr("Prompt copiado. Cole na sua IA, aberta na pasta escolhida."); return; }
+        if (pendente is not { } p) { TextoAndamento.Text = Copiar(ponte.Convite()) ? Tr("Prompt copiado. Cole na sua IA, aberta na pasta escolhida.") : Tr("Não consegui copiar. Tente de novo."); return; }
         ponte.Cancelar(p.Jogo, p.Id);
         pendente = null;
         // Quem cancela quer perguntar de outro jeito: os prints voltam.
@@ -960,7 +971,13 @@ public partial class Overlay : Window
         if (pendente is { } p && ponte.LerResposta(p.Jogo, p.Id) is { } r)
         {
             pendente = null;
-            ponte.Mesclar(p.Jogo, r);
+            bool guardou = true;
+            try { ponte.Mesclar(p.Jogo, r); }
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+            {
+                guardou = false;
+                r.Texto += Tr("\n\nNão consegui mexer na sua lista de tarefas, porque o arquivo estava em uso. Ficou de fora:") + string.Concat((r.Tarefas ?? []).Concat((r.TarefasConcluidas ?? []).Select(t => Trf($"{t} (pronta)"))).Select(t => "\n- " + t));
+            }
             if (p.Jogo == jogo.Nome)
             {
                 if (r.PareceNovaPartida) AbrirPartidas(true, Tr("Parece que você recomeçou o jogo. Quer guardar a partida anterior e começar outra?"), nova: true);
@@ -970,7 +987,7 @@ public partial class Overlay : Window
                 esboco = null;
                 montando = true;
                 MontarSugestoes();
-                (r.Veredito != null ? AbaResposta : r.Planta is { Valida: true } ? AbaPlanta : r.Build is { Valida: true } ? AbaBuild : r.Mapa is { Valido: true } ? AbaMapa : r.Desenho is { Valido: true } ? AbaDesenho : r.Passos is { Count: > 0 } ? AbaPassos : r.Tarefas is { Count: > 0 } ? AbaTarefas : AbaResposta).IsChecked = true;
+                (r.Veredito != null || !guardou ? AbaResposta : r.Planta is { Valida: true } ? AbaPlanta : r.Build is { Valida: true } ? AbaBuild : r.Mapa is { Valido: true } ? AbaMapa : r.Desenho is { Valido: true } ? AbaDesenho : r.Codigo is { Linhas.Count: > 0 } ? AbaResposta : r.Passos is { Count: > 0 } ? AbaPassos : r.Tarefas is { Count: > 0 } ? AbaTarefas : AbaResposta).IsChecked = true;
                 Mostrar();
             }
             if (modo == Modo.Oculto) RespostaEscondida?.Invoke(p.Jogo, r.Aviso);
@@ -981,11 +998,12 @@ public partial class Overlay : Window
         ContarComentarios();
         MostrarSituacao();
         var estado = ponte.Estado(pendente?.Id);
-        PontoEstado.Fill = (Brush)FindResource(estado == EstadoIA.Desconectada ? "Alerta" : "Acento");
+        PontoEstado.Fill = (Brush)FindResource(estado is EstadoIA.Desconectada or EstadoIA.Parada ? "Alerta" : "Acento");
         TextoEstado.Text = estado switch
         {
             EstadoIA.Lendo => Trf($"{SuaIA} está respondendo"),
             EstadoIA.Ouvindo => Trf($"{SuaIA} está ouvindo"),
+            EstadoIA.Parada => Trf($"{SuaIA} pode ter parado"),
             _ => ""
         };
         // Sem IA, quem avisa é o quadro logo abaixo, que tem o botão: repetir aqui só confunde.
@@ -997,6 +1015,7 @@ public partial class Overlay : Window
             TextoAndamento.Text = estado switch
             {
                 EstadoIA.Desconectada => Tr("Pergunta salva. Abra sua IA na pasta e cole o prompt para ela responder."),
+                EstadoIA.Parada => Trf($"Já são {seg / 60} min sem resposta. Veja se sua IA pede alguma permissão. Se ela fechou, abra de novo na pasta: a pergunta continua salva."),
                 _ when seg > 360 => Trf($"Já são {seg / 60} min. Vale conferir se sua IA está pedindo alguma permissão."),
                 _ => Trf($"Aguardando a resposta, {seg / 60}:{seg % 60:00}. Pode voltar ao jogo que eu aviso.")
             };
@@ -1031,11 +1050,21 @@ public partial class Overlay : Window
 
     Conversa? PlantaNaTela() => Atual(AbaPlanta);
 
+    string naTela = "";
+    (string Tela, double Y) lugar = ("", 0);
+    /// Do código que está na tela; Ctrl+C também chama.
+    Action? copiarCodigo;
+
     void Mostrar()
     {
         if (Conteudo == null) return;
         Conteudo.Children.Clear();
-        Rolagem.ScrollToTop();
+        copiarCodigo = null;
+        // Volta ao topo só quando muda o que se lê: fixar, reabrir ou marcar algo não tira a pessoa do lugar.
+        var marcada = Abas.Children.OfType<RadioButton>().FirstOrDefault(a => a.IsChecked == true);
+        var agora = $"{jogo.Nome}|{marcada?.Name}|{(marcada == AbaComentarios ? comentarios.Count.ToString() : marcada == null || marcada == AbaTarefas ? "" : Atual(marcada)?.Id)}|{andar}|{esboco}";
+        if (agora != naTela) Rolagem.ScrollToTop();
+        naTela = agora;
         var tarefas = jogo.Nome == "" ? [] : ponte.Tarefas(jogo.Nome);
         ContarTarefas(tarefas);
         // Só aparece a aba que tem algo: jogo de luta não precisa ver "Planta".
@@ -1324,11 +1353,31 @@ public partial class Overlay : Window
 
     void MostrarCodigo(Codigo c)
     {
-        if (!string.IsNullOrWhiteSpace(c.Titulo)) Conteudo.Children.Add(new TextBlock { Text = c.Titulo, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto"), Margin = new Thickness(0, 4, 0, 6) });
+        var topo = new DockPanel { Margin = new Thickness(0, 4, 0, 6) };
+        var dica = new TextBlock { FontSize = 12.5, Foreground = Cor("Texto2"), Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed };
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(dica, System.Windows.Automation.AutomationLiveSetting.Polite);
+        int total = c.Linhas!.Count, vistas = Math.Min(total, Codigo.NaTela);
+        if (total > vistas) { dica.Text = Trf($"Aparecem {vistas} de {total} linhas. Copiar leva todas."); dica.Visibility = Visibility.Visible; }
+        if (modo != Modo.Fixado) // fixada, a telinha não recebe clique
+        {
+            var b = new Button { Content = Tr("Copiar"), ToolTip = Tr("Copiar o código inteiro (Ctrl+C)"), Padding = new Thickness(12, 5, 12, 5), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            DockPanel.SetDock(b, Dock.Right);
+            copiarCodigo = () =>
+            {
+                dica.Text = Copiar(c.ParaColar()) ? Trf($"Copiado, {total} {(total == 1 ? Tr("linha") : Tr("linhas"))}. Cole só no jogo.") : Tr("Não consegui copiar. Tente de novo.");
+                dica.Visibility = Visibility.Visible;
+                Campo.Focus();
+            };
+            b.Click += (_, _) => copiarCodigo?.Invoke();
+            topo.Children.Add(b);
+        }
+        topo.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(c.Titulo) ? Tr("Código") : c.Titulo, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto"), VerticalAlignment = VerticalAlignment.Center });
+        Conteudo.Children.Add(topo);
+        Conteudo.Children.Add(dica);
         var g = new Grid();
         g.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new());
-        for (int i = 0; i < c.Linhas!.Count; i++)
+        for (int i = 0; i < vistas; i++)
         {
             var linha = c.Linhas[i].Replace("\t", "    ").TrimEnd();
             int recuoDela = linha.Length - linha.TrimStart().Length;
@@ -1445,6 +1494,11 @@ public partial class Overlay : Window
     public void PrepararParticipa(bool sim) => (sim ? AbaComentarios : AbaResposta).IsChecked = true;
 
     public void PrepararPartidas(bool sim, bool nova = false) => AbrirPartidas(sim, "", nova);
+
+    public void PrepararResposta(Resposta r) { historico.Add(new Conversa("", "", r)); Preparar("resposta", false); }
+
+    /// Só o aviso, sem tocar no que a pessoa copiou.
+    public void PrepararCopia() { var antes = Copiar; Copiar = _ => true; copiarCodigo?.Invoke(); Copiar = antes; }
 
     public void PrepararFim() => Rolagem.ScrollToEnd();
 

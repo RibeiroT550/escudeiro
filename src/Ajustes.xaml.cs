@@ -39,8 +39,9 @@ public partial class Ajustes : Window
         CampoEscudeiro.Text = cfg.NomeEscudeiro;
         MostrarDicaPrint();
         AvisarUsoComum();
-        AbrirClaude.Visibility = Ver(Claude.Achar() != null);
-        TextoClaude.Visibility = AbrirClaude.Visibility;
+        bool leve = Claude.Achar() != null;
+        ModoLeve.Visibility = TextoClaude.Visibility = Ver(leve);
+        if (leve) TituloIA.Text = Tr("2. Conecte a sua IA (escolha um jeito)");
         using var k = Registry.CurrentUser.OpenSubKey(Chave);
         Iniciar.IsChecked = k?.GetValue("Escudeiro") != null;
         Limpeza.IsChecked = cfg.LimpezaAutomatica;
@@ -223,7 +224,7 @@ public partial class Ajustes : Window
 
     void Avisar(string s, bool ok) { Aviso.Text = s; Aviso.Foreground = (Brush)FindResource(ok ? "Acento" : "Alerta"); }
 
-    void AoCopiar(object s, RoutedEventArgs e) { Clipboard.SetText(ponte()?.Convite() ?? ""); Avisar(Tr("Copiado. Cole na sua IA."), true); }
+    void AoCopiar(object s, RoutedEventArgs e) { bool ok = Nativo.Copiar(ponte()?.Convite() ?? ""); Avisar(ok ? Tr("Copiado. Cole na sua IA.") : Tr("Não consegui copiar. Tente de novo."), ok); }
 
     void AoSaibaMais(object s, RoutedEventArgs e) => AbrirDetalhes(Detalhes.Visibility != Visibility.Visible);
 
@@ -245,7 +246,38 @@ public partial class Ajustes : Window
     {
         if (ponte() is not { } p) return;
         p.Convite(); // regrava as instruções, caso tenham sido mexidas
-        Avisar(Claude.Abrir(p.Raiz) ? Tr("Abri o Claude em outra janela. Se ele perguntar, confie na pasta.") : Tr("Não consegui abrir o Claude. Use Copiar prompt."), true);
+        bool ok = Claude.Abrir(p.Raiz);
+        AvisoLeve.Text = ok ? Tr("Aberto. Se ele perguntar, confie na pasta.") : Tr("Não consegui abrir. Use Copiar prompt.");
+        AvisoLeve.Foreground = (Brush)FindResource(ok ? "Acento" : "Alerta");
+    }
+
+    /// Trocados nos testes, para não usar a internet nem abrir o navegador.
+    public Func<Task<Version?>> Procurar { get; init; } = Apoio.UltimaVersao;
+    public Action<string> AbrirLink { get; init; } = Apoio.Abrir;
+    bool haNova;
+
+    async void AoProcurarAtualizacao(object s, RoutedEventArgs e)
+    {
+        if (haNova) { IrParaVersoes(); return; }
+        Atualizacao.IsEnabled = false;
+        AvisoVersao.Text = Tr("Procurando...");
+        var ultima = await Procurar();
+        Atualizacao.IsEnabled = true;
+        haNova = ultima > Version.Parse(Apoio.Versao);
+        if (haNova)
+        {
+            AvisoVersao.Text = Trf($"Saiu a versão {ultima}. A sua é a {Apoio.Versao}.");
+            AvisoVersao.Foreground = (Brush)FindResource("Acento");
+            Atualizacao.Content = Tr("Abrir página para baixar");
+        }
+        else if (ultima != null) AvisoVersao.Text = Trf($"Você já tem a versão mais nova ({Apoio.Versao}).");
+        else if (IsLoaded && IrParaVersoes()) AvisoVersao.Text = Trf($"Não consegui conferir daqui. Abri a página: a sua versão é a {Apoio.Versao}.");
+    }
+
+    bool IrParaVersoes()
+    {
+        try { AbrirLink(Apoio.LinkVersoes); return true; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { AvisoVersao.Text = Tr("Não consegui abrir o navegador. Procure por hudmate no GitHub."); return false; }
     }
 
     static Visibility Ver(bool sim) => sim ? Visibility.Visible : Visibility.Collapsed;

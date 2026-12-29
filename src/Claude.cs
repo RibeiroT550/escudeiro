@@ -19,6 +19,8 @@ public static class Claude
         "--model", "sonnet",
         "--setting-sources", "project,local", // só as permissões que o HudMate deixou na pasta
         "--strict-mcp-config",
+        // As regras pessoais dela entram como se fossem do projeto, porque a pasta fica dentro da pasta do usuário.
+        "--settings", System.Text.Json.JsonSerializer.Serialize(new { claudeMdExcludes = new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "CLAUDE.md").Replace('\\', '/') } }),
         "--tools", "Bash,PowerShell,Read,Write,Edit,WebSearch,WebFetch",
     ];
 

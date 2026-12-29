@@ -126,4 +126,14 @@ public class Codigo
 {
     public string? Titulo { get; set; }
     public List<string>? Linhas { get; set; }
+
+    /// Mais que isso pesa na telinha. Copiar leva todas.
+    public const int NaTela = 1000;
+
+    /// O jogador vai colar isto: nada pode estar ali sem aparecer na tela. Tabulação fica.
+    public static IEnumerable<string> Limpar(string linha) => linha.ReplaceLineEndings("\n").Split('\n')
+        .Select(l => string.Concat(l.EnumerateRunes().Where(r => r.Value == '\t' || System.Text.Rune.GetUnicodeCategory(r) is not (System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.Format)).Select(r => r.ToString())));
+
+    /// Sem quebra no fim: num terminal, ela executaria a última linha sozinha.
+    public string ParaColar() => string.Join("\r\n", Linhas ?? []).TrimEnd('\r', '\n');
 }

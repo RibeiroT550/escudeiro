@@ -198,21 +198,39 @@ public static class Nativo
     public static byte[]? Fotografar(IntPtr h) => Coberto(h) ? null : Capturar(h);
     public static byte[]? FotografarPequeno(IntPtr h) => Coberto(h) ? null : Capturar(h, Tira.LadoDoQuadro);
 
-    static bool Coberto(IntPtr jogo)
+    /// O que importa de uma janela que está na frente do jogo.
+    public record struct Acima(RECT R, bool Nossa = false, bool Visivel = true, bool Minimizada = false, bool Atravessavel = false, bool Escondida = false);
+
+    static bool Coberto(IntPtr jogo) => !IsWindowVisible(jogo) || IsIconic(jogo) || !GetWindowRect(jogo, out var j) || Tapado(j, NaFrenteDe(jogo));
+
+    static IEnumerable<Acima> NaFrenteDe(IntPtr jogo)
     {
-        if (!IsWindowVisible(jogo) || IsIconic(jogo) || !GetWindowRect(jogo, out var j)) return true;
-        double area = Math.Max(1.0, (double)(j.R - j.L) * (j.B - j.T));
         for (var h = GetTopWindow(IntPtr.Zero); h != IntPtr.Zero && h != jogo; h = GetWindow(h, 2))
         {
             GetWindowThreadProcessId(h, out var pid);
-            // As nossas não contam, nem camadas que deixam o clique passar (contador de FPS, gravador) ou janelas que o Windows esconde.
-            if (pid == Environment.ProcessId || !IsWindowVisible(h) || IsIconic(h) || (GetLong(h, -20).ToInt64() & 0x20) != 0) continue;
-            if (DwmAtributo(h, 14, out int escondida, 4) == 0 && escondida != 0) continue;
-            if (!GetWindowRect(h, out var r)) continue;
+            if (GetWindowRect(h, out var r))
+                yield return new(r, pid == Environment.ProcessId, IsWindowVisible(h), IsIconic(h), (GetLong(h, -20).ToInt64() & 0x20) != 0, DwmAtributo(h, 14, out int escondida, 4) == 0 && escondida != 0);
+        }
+    }
+
+    /// As nossas não contam, nem camadas que deixam o clique passar (contador de FPS, gravador) ou janelas que o Windows esconde.
+    public static bool Tapado(RECT j, IEnumerable<Acima> janelas)
+    {
+        double area = Math.Max(1.0, (double)(j.R - j.L) * (j.B - j.T));
+        foreach (var (r, nossa, visivel, minimizada, atravessavel, escondida) in janelas)
+        {
+            if (nossa || !visivel || minimizada || atravessavel || escondida) continue;
             double l = Math.Min(j.R, r.R) - Math.Max(j.L, r.L), a = Math.Min(j.B, r.B) - Math.Max(j.T, r.T);
             if (l > 0 && a > 0 && l * a / area > 0.1) return true;
         }
         return false;
+    }
+
+    /// false = outro programa está usando a área de transferência.
+    public static bool Copiar(string texto)
+    {
+        try { System.Windows.Clipboard.SetText(texto); return true; }
+        catch (ExternalException) { return false; }
     }
 
     /// O que deixa de funcionar nos outros programas se o HudMate pegar essa combinação; null = nada conhecido.

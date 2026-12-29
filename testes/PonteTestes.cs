@@ -1032,14 +1032,23 @@ public class PonteTestes : IDisposable
         Assert.Equal(esperado + crc.ToString("X4"), lido);
     }
 
+    [Theory]
+    [InlineData("https://github.com/RibeiroT550/hudmate/releases/tag/v0.26.1", "0.26.1")]
+    [InlineData("https://github.com/RibeiroT550/hudmate/releases", null)] // nada publicado
+    [InlineData("https://github.com/outro/hudmate/releases/tag/v9.0.0", null)]
+    [InlineData("https://github.com/RibeiroT550/hudmate/releases/tag/v9.0.0/../../x", null)]
+    [InlineData("https://github.com/RibeiroT550/hudmate/releases/tag/v99999999999.0.0", null)]
+    [InlineData(null, null)]
+    public void Versao_nova_so_vale_do_nosso_endereco(string? endereco, string? versao) => Assert.Equal(versao, Apoio.VersaoDe(endereco)?.ToString());
+
     [Fact]
     public void Links_do_GitHub_so_levam_as_versoes()
     {
-        foreach (var l in new[] { Apoio.LinkProblema, Apoio.LinkSugestao })
+        foreach (var l in new[] { Apoio.LinkProblema, Apoio.LinkSugestao, Apoio.LinkVersoes })
         {
             var u = new Uri(l);
             Assert.Equal(("https", "github.com"), (u.Scheme, u.Host));
-            Assert.All(u.Query.TrimStart('?').Split('&'), q => Assert.Contains(q.Split('=')[0], new[] { "template", "versao", "windows" }));
+            Assert.All(u.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries), q => Assert.Contains(q.Split('=')[0], new[] { "template", "versao", "windows" }));
         }
     }
 
@@ -1209,6 +1218,144 @@ public class PonteTestes : IDisposable
     [InlineData("Ctrl+Alt+G", null), InlineData("Ctrl+Alt+Shift+G", null), InlineData("F8", null), InlineData("Shift+F8", null), InlineData("Ctrl+F8", null), InlineData(null, null)]
     public void Atalho_que_atrapalha_os_outros_programas(string? atalho, string? uso) => Assert.Equal(uso, Nativo.UsoComum(atalho));
 
+    string Perguntas => Path.Combine(dir, "Jogo X", "perguntas");
+
+    [Fact]
+    public void Script_olha_so_as_perguntas_mais_novas()
+    {
+        var modelo = p.Perguntar("Jogo X", "a", "geral", null);
+        File.Delete(Path.Combine(Perguntas, modelo + ".json"));
+        for (int i = 0; i < 40; i++)
+        {
+            File.WriteAllText(Path.Combine(Perguntas, $"20260101-0000{i:00}-000.json"), $"antiga {i}");
+            if (i != 3) Responder($"20260101-0000{i:00}-000", "{}"); // a 3 ficou sem resposta há muito tempo
+        }
+        Assert.Contains("SEM_PERGUNTA", Esperar(1));
+        var nova = p.Perguntar("Jogo X", "nova", "geral", null);
+        Assert.Contains(nova, Esperar(5));
+    }
+
+    [Fact]
+    public void Pergunta_que_ficou_para_tras_nao_e_respondida_na_volta()
+    {
+        Assert.Null(p.RetomarPendente());
+        string Antiga(int minutos, string fim = "")
+        {
+            var id = DateTime.Now.AddMinutes(-minutos).ToString("yyyyMMdd-HHmmss-fff") + fim;
+            Directory.CreateDirectory(Perguntas);
+            File.WriteAllText(Path.Combine(Perguntas, id + ".json"), "{}");
+            return id;
+        }
+        string ontem = Antiga(1500), respondida = Antiga(1400), dez = Antiga(8), recente = Antiga(2), comentario = Antiga(1, "-c");
+        Directory.CreateDirectory(Path.Combine(dir, "Jogo X", "respostas"));
+        Responder(respondida, """{"texto":"ok"}""");
+        File.WriteAllText(Path.Combine(Perguntas, "meu arquivo.json"), "x");
+        var r = p.RetomarPendente()!.Value;
+        Assert.Equal(("Jogo X", recente), (r.Jogo, r.Id));
+        Assert.InRange((DateTime.Now - r.Desde).TotalMinutes, 1.5, 3); // a contagem continua de onde estava
+        Assert.Equal(new[] { respondida, recente, "meu arquivo" }.Order(), Directory.GetFiles(Perguntas).Select(f => Path.GetFileNameWithoutExtension(f)!).Order());
+    }
+
+    [Fact]
+    public void IA_que_sumiu_com_a_pergunta_nao_fica_respondendo_para_sempre()
+    {
+        var sinal = Path.Combine(dir, ".escudeiro", "ia.txt");
+        File.WriteAllText(sinal, "x");
+        File.SetLastWriteTimeUtc(sinal, DateTime.UtcNow.AddMinutes(-9));
+        Assert.Equal(EstadoIA.Lendo, p.Estado("x")); // planta difícil demora
+        File.SetLastWriteTimeUtc(sinal, DateTime.UtcNow.AddMinutes(-13));
+        Assert.Equal(EstadoIA.Parada, p.Estado("x"));
+    }
+
+    [Fact]
+    public void Campo_repetido_nao_impede_de_ler_a_resposta()
+    {
+        var id = p.Perguntar("Jogo X", "a", "geral", null);
+        Responder(id, """{"texto":"a","texto":"b","passos":3}""");
+        var r = p.LerResposta("Jogo X", id)!;
+        Assert.StartsWith("b", r.Texto);
+        Assert.Contains("passos", r.Texto);
+        Assert.Single(p.Historico("Jogo X"));
+        Responder(id, """{"texto":"a","passos":["x"],"passos":3}""");
+        r = p.LerResposta("Jogo X", id)!;
+        Assert.Equal(("a", "x"), (r.Texto, Assert.Single(r.Passos!))); // nada se perdeu, então não há o que avisar
+        foreach (var ruim in new[] { """{"texto":"a","planta":{"largura":10,"largura":11,"altura":3}}""", """{"texto":"a","mapa":{"pontos":3,"pontos":4}}""" })
+            Assert.Contains("JSON", Assert.Single(Conferidor.Conferir(ruim))); // se caísse, a IA ficaria esperando
+    }
+
+    [Fact]
+    public async Task Tarefas_presas_nao_viram_lista_vazia()
+    {
+        p.SalvarTarefas("Jogo X", [new() { Texto = "um" }, new() { Texto = "dois" }]);
+        var f = Path.Combine(dir, "Jogo X", "tarefas.json");
+        var preso = File.Open(f, FileMode.Open, FileAccess.Read, FileShare.None);
+        var solta = Task.Run(async () => { await Task.Delay(80); preso.Dispose(); });
+        p.Mesclar("Jogo X", new Resposta { Tarefas = ["três"] });
+        await solta;
+        Assert.Equal(["um", "dois", "três"], p.Tarefas("Jogo X").Select(t => t.Texto));
+        using (File.Open(f, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Throws<IOException>(() => p.Mesclar("Jogo X", new Resposta { Tarefas = ["quatro"] }));
+            Assert.Empty(p.Tarefas("Jogo X")); // só para mostrar: a tela não pode cair
+        }
+        Assert.Equal(3, p.Tarefas("Jogo X").Count);
+        File.WriteAllText(f, "[{\"texto\": \"um");
+        p.Mesclar("Jogo X", new Resposta { Tarefas = ["novo"] });
+        Assert.Equal("novo", Assert.Single(p.Tarefas("Jogo X")).Texto);
+        Assert.Contains("um", File.ReadAllText(f + ".ruim"));
+    }
+
+    [Fact]
+    public void Configuracao_estragada_fica_guardada_ao_lado()
+    {
+        var f = Path.Combine(dir, "config.json");
+        var c = Config.Abrir(dir);
+        Assert.False(c.Ilegivel); // primeira vez não é defeito
+        c.Pasta = @"D:\Jogos";
+        c.Salvar();
+        Assert.Equal(@"D:\Jogos", Config.Abrir(dir).Pasta);
+        Assert.False(File.Exists(f + ".tmp"));
+        var cortado = File.ReadAllText(f)[..30];
+        File.WriteAllText(f, cortado);
+        c = Config.Abrir(dir);
+        Assert.True(c.Ilegivel);
+        Assert.Equal(cortado, File.ReadAllText(f)); // ler não mexe em nada
+        c.Salvar();
+        c.Salvar();
+        Assert.Equal(cortado, File.ReadAllText(f + ".ruim"));
+        Assert.False(Config.Abrir(dir).Ilegivel);
+    }
+
+    [Fact]
+    public void Codigo_sai_inteiro_e_sem_nada_escondido()
+    {
+        var id = p.Perguntar("Jogo X", "a", "geral", null);
+        Responder(id, JsonSerializer.Serialize(new { texto = "a", codigo = new { linhas = new[] { "if (x)\u200B", "\tir();\u202E", "    \"fim\"  ", "a\nb", "", "é 🚀", "" } } }));
+        Assert.Equal("if (x)\r\n\tir();\r\n    \"fim\"  \r\na\r\nb\r\n\r\né 🚀", p.LerResposta("Jogo X", id)!.Codigo!.ParaColar());
+        Responder(id, JsonSerializer.Serialize(new { texto = "a", codigo = new { linhas = Enumerable.Range(0, 1400).Select(i => $"linha {i}") } }));
+        Assert.EndsWith("linha 1399", p.LerResposta("Jogo X", id)!.Codigo!.ParaColar());
+    }
+
+    [Fact]
+    public void Print_nao_sai_com_outra_janela_por_cima()
+    {
+        static Nativo.RECT R(int l, int t, int r, int b) => new() { L = l, T = t, R = r, B = b };
+        var jogo = R(0, 0, 1000, 1000);
+        bool Tapado(params Nativo.Acima[] j) => Nativo.Tapado(jogo, j);
+        var conversa = new Nativo.Acima(R(100, 100, 600, 600));
+        Assert.False(Tapado());
+        Assert.True(Tapado(conversa));
+        Assert.True(Tapado(new(R(0, 0, 50, 50)), conversa)); // olha todas, não só a primeira
+        Assert.False(Tapado(new Nativo.Acima(R(0, 0, 300, 300)))); // cantinho: 9%
+        Assert.False(Tapado(new Nativo.Acima(R(2000, 0, 3000, 1000)))); // em outro monitor
+        Assert.False(Tapado(conversa with { Nossa = true }));
+        Assert.False(Tapado(conversa with { Visivel = false }));
+        Assert.False(Tapado(conversa with { Minimizada = true }));
+        Assert.False(Tapado(conversa with { Atravessavel = true }));
+        Assert.False(Tapado(conversa with { Escondida = true }));
+        Assert.Null(Nativo.Fotografar(IntPtr.Zero)); // janela que não existe conta como coberta
+    }
+
     [Fact]
     public void Print_da_vez_fica_num_lugar_fixo_e_some_depois()
     {
@@ -1236,8 +1383,11 @@ public class PonteTestes : IDisposable
         File.WriteAllText(exe, "");
         Assert.Equal(exe, Claude.Achar([".", $"\"{dir}\""]));
         // Exatas: sem uma delas ele volta a carregar tudo; com uma a mais, as permissões da pasta podem deixar de valer.
-        Assert.Equal(["--model", "sonnet", "--setting-sources", "project,local", "--strict-mcp-config", "--tools", "Bash,PowerShell,Read,Write,Edit,WebSearch,WebFetch"], Claude.Opcoes[1..]);
+        Assert.Equal(["--model", "sonnet", "--setting-sources", "project,local", "--strict-mcp-config", "--settings", Claude.Opcoes[7], "--tools", "Bash,PowerShell,Read,Write,Edit,WebSearch,WebFetch"], Claude.Opcoes[1..]);
         Assert.False(Claude.Opcoes[0].StartsWith('-'));
+        var fora = Assert.Single(JsonDocument.Parse(Claude.Opcoes[7]).RootElement.GetProperty("claudeMdExcludes").EnumerateArray()).GetString()!;
+        Assert.EndsWith("/.claude/CLAUDE.md", fora); // só o pessoal: as instruções da pasta continuam entrando
+        Assert.DoesNotContain('\\', fora);
     }
 
     [Theory]

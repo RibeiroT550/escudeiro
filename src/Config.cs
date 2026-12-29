@@ -67,13 +67,16 @@ public class Config
     public int[]? Janela { get; set; }
 
     [JsonIgnore] public string Arquivo { get; private set; } = "";
+    /// Havia uma configuração, mas não deu para ler: valem as de fábrica, e o jogador precisa saber.
+    [JsonIgnore] public bool Ilegivel { get; private set; }
+    bool guardarRuim;
 
     public static Config Abrir(string dir)
     {
         var f = Path.Combine(dir, "config.json");
         Config c;
-        try { c = JsonSerializer.Deserialize<Config>(File.ReadAllText(f), Ponte.Json) ?? new(); }
-        catch (Exception e) when (e is IOException or JsonException) { c = new(); }
+        try { c = Ponte.LerTexto(f, 40) is { } texto ? JsonSerializer.Deserialize<Config>(texto, Ponte.Json) ?? new() : new(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { c = new() { Ilegivel = true, guardarRuim = true }; }
         c.Arquivo = f;
         if (c.ParticipaEstilo is { } antigo && antigo != "surpresa") c.ParticipaEstilos = [antigo];
         c.ParticipaEstilo = null;
@@ -82,7 +85,9 @@ public class Config
 
     public void Salvar()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!);
-        File.WriteAllText(Arquivo, JsonSerializer.Serialize(this, Ponte.Json));
+        // A que não deu para ler vai para o lado antes de ser trocada.
+        if (guardarRuim && File.Exists(Arquivo)) File.Copy(Arquivo, Arquivo + ".ruim", true);
+        guardarRuim = false;
+        Ponte.Gravar(Arquivo, JsonSerializer.Serialize(this, Ponte.Json));
     }
 }

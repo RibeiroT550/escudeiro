@@ -49,7 +49,7 @@ HudMate was called **Escudeiro** up to version 0.21. If you already used it, you
 
 **Which model?** A fast one is enough, such as Claude Sonnet: it answers sooner and uses less of your plan. In Claude Code, type `/model sonnet`. To spend as little as possible, try Haiku for the comments; save Opus for 3D plans and hard builds.
 
-**Spending less with Claude Code:** your skills, plugins and connectors enter every conversation and are read again at every comment. The optional **Open Claude Code in light mode** button, in the settings, opens a terminal already in the folder, with Sonnet and without them. The folder's permissions still apply.
+**Spending less with Claude Code:** your skills, plugins and connectors enter every conversation and are read again at every comment. The optional **Open Claude in light mode** button, in the settings, opens a terminal already connected, with Sonnet and without them or your personal rules. The folder's permissions still apply.
 
 Notifications over the game have adjustable size, time and background transparency, in the **Notifications** tab of the settings.
 
@@ -99,7 +99,7 @@ Version 0.24.0 was signed before the repository was renamed: for that one, use `
 
 ## Privacy
 
-- HudMate sends nothing to the internet unless you ask: the help buttons open GitHub in your browser, with only the app and Windows versions filled in.
+- HudMate sends nothing to the internet unless you ask: the help buttons open GitHub in your browser, with only the app and Windows versions filled in, and **Check for updates**, in the settings, asks GitHub for the number of the latest version. It sends nothing about you and downloads nothing.
 - Questions, screenshots and answers stay in the folder you chose. **The AI you use receives the screenshots you send**, and its own privacy policy applies.
 - The shortcut captures the window in front, and the screenshot is renewed when you return to the overlay or ask another question. Saved ones stay only in memory until you ask. Check the thumbnail before asking and uncheck "Send screenshot" if you don't want to send it.
 - An image you open from your PC stays only in memory. If you check it to be sent, a copy goes without the file's hidden data, such as where a photo was taken.

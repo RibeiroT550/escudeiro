@@ -208,3 +208,18 @@ Veio de uma revisão das 23 telas e de uma partida real de Space Haven.
 - **Um `PROMPT.md` só, em português,** com uma linha que manda a IA escrever no idioma do app. Duas versões das instruções acabariam diferentes. O idioma entra na versão das instruções, e a IA relê quando ele muda. O convite, que o jogador lê e cola, tem versão em inglês.
 - **Continuam em português:** o conferidor e os scripts, que só a IA lê, os nomes de campos e o cabeçalho "Como se constrói" da memória.
 - **Página do GitHub:** `README.md` em inglês e `README.pt-BR.md` em português. As imagens em inglês usam as mesmas respostas reais, traduzidas, e a legenda diz isso.
+
+## Versão 0.25 (2026-12-29): copiar para o jogo e nada falha em silêncio
+
+- **Copiar leva o código inteiro,** com o recuo, sem os números das linhas. Caracteres invisíveis saem na leitura, então o que se cola é o que se vê; e não há quebra de linha no fim, que num terminal executaria o texto. A tela mostra até 1.000 linhas e diz quando há mais. Ctrl+C só copia o código com o campo de pergunta vazio.
+- **Resposta com código abre na aba Resposta,** mesmo que tenha passos.
+- **A pergunta aceita várias linhas.** Antes, colar um script guardava só a primeira.
+- **`esperar.ps1` olha só as 30 perguntas mais novas de cada jogo.** Ele roda durante a partida inteira, e o custo crescia com o histórico.
+- **Arquivo preso não é arquivo vazio.** Tarefas e configuração tentam de novo antes de desistir, e quem vai gravar por cima recebe o erro. O que está ilegível fica guardado ao lado, com `.ruim`. Se a lista de tarefas não puder ser gravada, a resposta aparece e diz o que ficou de fora.
+- **Campo repetido na resposta** não impede mais a telinha de abrir, e o conferidor o devolve para a IA corrigir em vez de cair.
+- **Ao abrir, o app retoma a última pergunta com menos de 10 minutos e cancela as outras abertas,** inclusive todo comentário automático. Senão, a IA gastaria com o que ninguém mais espera.
+- **Depois de 12 minutos com a mesma pergunta, a telinha diz que a IA pode ter parado.**
+- **A regra "tem outra janela na frente do jogo" foi separada da chamada ao Windows** para ter teste. É ela que impede uma conversa de sair no print.
+- **A leitura fica onde estava** ao fixar ou reabrir. Só volta ao topo quando o conteúdo muda.
+- **Modo leve sem o `CLAUDE.md` pessoal** (`claudeMdExcludes`, por `--settings`). Numa chamada mínima, a abertura caiu de 10.610 para 7.157 tokens.
+- **Procurar atualização só no clique** (pedido do autor). É a única vez que o app usa a internet: lê para onde `releases/latest` aponta, sem API e sem cookies, e compara o número. Não baixa nem instala; a página aberta é sempre a fixa no código. Se não conseguir, abre a página.

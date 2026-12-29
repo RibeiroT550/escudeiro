@@ -42,13 +42,20 @@
       <TextBlock x:Name="AvisoPasta" FontSize="13" Foreground="{StaticResource Texto2}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
 
       <StackPanel x:Name="Depois">
-        <TextBlock Text="2. Abra sua IA nessa pasta e cole o prompt" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,4"/>
-        <TextBlock Margin="0,0,0,10" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
-                   Text="Funciona com o Claude Code, o Antigravity e outras IAs que mexem em pastas. Deixe a conversa aberta enquanto joga."/>
+        <TextBlock x:Name="TituloIA" Text="2. Conecte a sua IA" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Texto}" Margin="0,22,0,10"/>
         <StackPanel Orientation="Horizontal">
           <Button x:Name="Copiar" Style="{StaticResource Principal}" Content="Copiar prompt" Padding="16,8" Click="AoCopiar"/>
-          <Button x:Name="AbrirClaude" Content="Abrir o Claude Code leve" Padding="14,7" Margin="8,0,0,0" Click="AoAbrirClaude"/>
           <TextBlock x:Name="Aviso" Foreground="{StaticResource Acento}" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+        <TextBlock Margin="0,6,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                   Text="Para qualquer IA que mexe em pastas, como o Claude Code e o Antigravity. Abra a sua IA na pasta acima e cole o prompt na conversa."/>
+        <StackPanel x:Name="ModoLeve" Margin="0,14,0,0">
+          <StackPanel Orientation="Horizontal">
+            <Button Content="Abrir o Claude no modo leve" Padding="14,7" Click="AoAbrirClaude"/>
+            <TextBlock x:Name="AvisoLeve" Foreground="{StaticResource Acento}" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+          <TextBlock Margin="0,6,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
+                     Text="Para quem tem o Claude Code. Abre um terminal já conectado, sem precisar colar nada. Gasta menos do seu plano, porque não carrega suas skills, plugins, conectores e regras pessoais. Deixe o terminal minimizado enquanto joga."/>
         </StackPanel>
 
         <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
@@ -56,7 +63,7 @@
         <Button x:Name="SaibaMais" Content="Saiba mais" HorizontalAlignment="Left" Margin="0,8,0,0" Click="AoSaibaMais"/>
         <StackPanel x:Name="Detalhes" Visibility="Collapsed">
           <TextBlock x:Name="TextoClaude" Margin="0,12,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
-                     Text="Claude Code leve: opcional. Abre num terminal, já na pasta, com o Sonnet e sem suas skills, plugins e conectores. Gasta menos do seu plano."/>
+                     Text="Modo leve: usa o Sonnet. Na primeira vez, o Claude do terminal pode pedir login. Use um jeito de cada vez, para não ter duas IAs respondendo."/>
           <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
                      Text="Modelo: um rápido já basta, como o Sonnet. Responde antes e gasta menos. No Claude Code, digite /model sonnet. Deixe o mais forte para plantas 3D e builds difíceis."/>
           <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
@@ -84,6 +91,10 @@
         <DockPanel>
           <TextBox x:Name="CampoEscudeiro" Width="170" MaxLength="20" AutomationProperties.Name="Nome do seu escudeiro" TextChanged="AoNomear"/>
           <TextBlock Margin="12,0,0,0" FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource Texto2}" Text="Opcional. É o nome da aba e dos comentários do modo Participativo."/>
+        </DockPanel>
+        <DockPanel Margin="0,22,0,0">
+          <Button x:Name="Atualizacao" DockPanel.Dock="Left" Content="Procurar atualização" Padding="14,7" VerticalAlignment="Center" Click="AoProcurarAtualizacao"/>
+          <TextBlock x:Name="AvisoVersao" Margin="12,0,0,0" FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource Texto2}" TextWrapping="Wrap" Text="Pergunta ao GitHub só quando você clica. Não baixa nada sozinho." AutomationProperties.LiveSetting="Polite"/>
         </DockPanel>
         <DockPanel Margin="0,24,0,0">
           <Button DockPanel.Dock="Right" Content="Fechar" Padding="20,8" Margin="16,0,0,0" VerticalAlignment="Center" Click="AoFechar"/>

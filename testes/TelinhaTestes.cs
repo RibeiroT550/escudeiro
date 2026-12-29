@@ -392,6 +392,180 @@ public class TelinhaTestes
         finally { Directory.Delete(dir, true); }
     });
 
+    [System.Runtime.InteropServices.DllImport("user32")] static extern bool GetWindowDisplayAffinity(IntPtr h, out uint a);
+
+    /// Uma telinha com pasta própria, sem jogo, sem foco e sem tocar na área de transferência de quem testa.
+    static void ComTelinha(Action<Overlay, Ponte, Func<string, string>, Action> teste) => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var ponte = new Ponte(Path.Combine(dir, "pasta"));
+            var o = new Overlay(Config.Abrir(dir), ponte) { Left = -9000, Top = 0, Width = 480, Height = 700, ShowActivated = false, Fotografar = _ => null, Copiar = _ => throw new InvalidOperationException("ninguém pediu para copiar") };
+            void Pronto() => o.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            o.Abrir(new Jogo("Jogo Z", IntPtr.Zero, null));
+            Pronto();
+            // Pergunta e grava a resposta; quem chama decide quando a telinha a lê.
+            string Responder(string json)
+            {
+                ((TextBox)o.FindName("Campo")).Text = "oi";
+                ((Button)o.FindName("Enviar")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                var f = Directory.GetFiles(Path.Combine(ponte.Raiz, "Jogo Z", "perguntas")).Max()!;
+                File.WriteAllText(f.Replace(@"\perguntas\", @"\respostas\"), json);
+                return Path.GetFileNameWithoutExtension(f);
+            }
+            try { teste(o, ponte, Responder, Pronto); }
+            finally { o.Close(); }
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    });
+
+    static string TextoNaTela(Overlay o) => string.Join("\n", Todos<TextBlock>(o).Where(t => t.IsVisible).Select(t => t.Text));
+
+    [Fact]
+    public void Codigo_abre_na_resposta_e_o_botao_copia_tudo() => ComTelinha((o, _, responder, pronto) =>
+    {
+        responder(System.Text.Json.JsonSerializer.Serialize(new { texto = "Cole no bloco.", passos = new[] { "Abra o bloco" }, codigo = new { titulo = "Portas", linhas = Enumerable.Range(1, 1200).Select(i => $"    linha {i};") } }));
+        o.Verificar();
+        pronto();
+        Assert.True(((RadioButton)o.FindName("AbaResposta")).IsChecked); // com passos junto, o código ficava escondido
+        Assert.Contains("1000 de 1200", TextoNaTela(o).Replace(".", "").Replace(",", ""));
+        string? copiado = null;
+        o.Copiar = s => { copiado = s; return true; };
+        Button B() => Todos<Button>(o).Single(b => b.IsVisible && b.Content as string == "Copiar");
+        B().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        pronto();
+        Assert.StartsWith("    linha 1;\r\n    linha 2;", copiado);
+        Assert.EndsWith("    linha 1200;", copiado);
+        Assert.Contains("Cole só no jogo", TextoNaTela(o));
+        o.Copiar = _ => false; // outro programa segurando a área de transferência
+        B().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        pronto();
+        Assert.Contains("Não consegui copiar", TextoNaTela(o));
+        o.Preparar("resposta", true);
+        pronto();
+        Assert.DoesNotContain(Todos<Button>(o), b => b.IsVisible && b.Content as string == "Copiar"); // fixada, o clique vai para o jogo
+    });
+
+    [Fact]
+    public void Pergunta_aceita_varias_linhas() => ComTelinha((o, ponte, responder, pronto) =>
+    {
+        var campo = (TextBox)o.FindName("Campo");
+        campo.SelectedText = "void Main()\r\n{\r\n}"; // o mesmo caminho de colar
+        ((Button)o.FindName("Enviar")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.True(campo.AcceptsReturn); // sem isto, colar guarda só a primeira linha
+        var id = Path.GetFileNameWithoutExtension(Directory.GetFiles(Path.Combine(ponte.Raiz, "Jogo Z", "perguntas")).Single());
+        Assert.Equal(3, ponte.TextoDaPergunta("Jogo Z", id).Split('\n').Length);
+    });
+
+    [Fact]
+    public void Leitura_nao_volta_ao_topo_ao_fixar_ou_reabrir() => ComTelinha((o, _, responder, pronto) =>
+    {
+        string Longa(string t) => System.Text.Json.JsonSerializer.Serialize(new { texto = t, passos = Enumerable.Range(1, 60).Select(i => $"Passo comprido número {i}") });
+        responder(Longa("a"));
+        o.Verificar();
+        pronto();
+        var rolagem = (ScrollViewer)o.FindName("Rolagem");
+        rolagem.ScrollToVerticalOffset(500);
+        pronto();
+        o.Preparar("passos", true);
+        pronto();
+        Assert.True(rolagem.VerticalOffset > 400, $"fixou em {rolagem.VerticalOffset}");
+        o.Preparar("passos", false);
+        pronto();
+        Assert.Equal(500, rolagem.VerticalOffset, 1);
+        o.Ocultar();
+        pronto();
+        o.Abrir(new Jogo("Jogo Z", IntPtr.Zero, null));
+        pronto();
+        Assert.Equal(500, rolagem.VerticalOffset, 1);
+        responder(Longa("b"));
+        o.Verificar();
+        pronto();
+        Assert.Equal(0, rolagem.VerticalOffset); // resposta nova começa do começo
+    });
+
+    [Fact]
+    public void Resposta_aparece_mesmo_com_as_tarefas_presas() => ComTelinha((o, ponte, responder, pronto) =>
+    {
+        ponte.SalvarTarefas("Jogo Z", [new() { Texto = "um" }]);
+        responder("""{"texto":"resposta importante","tarefas":["cercar a horta"],"tarefas_concluidas":["um"]}""");
+        using (File.Open(Path.Combine(ponte.Raiz, "Jogo Z", "tarefas.json"), FileMode.Open, FileAccess.Read, FileShare.Read)) o.Verificar();
+        pronto();
+        Assert.False(o.Esperando);
+        var tela = string.Join("\n", Todos<TextBlock>(o).Where(t => t.IsVisible).Select(t => new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text));
+        Assert.Contains("resposta importante", tela);
+        Assert.Contains("cercar a horta", tela); // o que não entrou na lista é dito
+        Assert.Equal("um", Assert.Single(ponte.Tarefas("Jogo Z")).Texto);
+    });
+
+    [Fact]
+    public void Pergunta_retomada_volta_a_esperar_e_avisa_se_a_IA_parou() => ComTelinha((o, ponte, _, pronto) =>
+    {
+        var id = ponte.Perguntar("Jogo Z", "a", "geral", null);
+        o.Retomar(("Jogo Z", id, DateTime.Now.AddMinutes(-13)));
+        var sinal = Path.Combine(ponte.Raiz, ".escudeiro", "ia.txt");
+        File.WriteAllText(sinal, id);
+        o.Verificar();
+        Assert.Contains("está respondendo", ((TextBlock)o.FindName("TextoEstado")).Text);
+        File.SetLastWriteTimeUtc(sinal, DateTime.UtcNow.AddMinutes(-13));
+        o.Verificar();
+        Assert.Contains("pode ter parado", ((TextBlock)o.FindName("TextoEstado")).Text);
+        Assert.Contains("13 min sem resposta", ((TextBlock)o.FindName("TextoAndamento")).Text);
+        File.WriteAllText(Path.Combine(ponte.Raiz, "Jogo Z", "respostas", id + ".json"), """{"texto":"cheguei"}""");
+        o.Verificar();
+        Assert.False(o.Esperando);
+    });
+
+    [Fact]
+    public void Telinha_fica_fora_do_print() => ComTelinha((o, _, _, _) =>
+    {
+        var h = new System.Windows.Interop.WindowInteropHelper(o).Handle;
+        uint durante = 0;
+        o.Fotografar = _ => { GetWindowDisplayAffinity(h, out durante); return null; };
+        o.FotografarJogo(IntPtr.Zero);
+        Assert.Equal(0x11u, durante);
+        GetWindowDisplayAffinity(h, out var depois);
+        Assert.Equal(0u, depois); // continua na tela e em gravações do jogador
+    });
+
+    [Fact]
+    public void Atualizacao_so_procura_no_clique_e_so_abre_a_pagina_fixa() => NaTela(() =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "escudeiro " + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var ponte = new Ponte(Path.Combine(dir, "pasta"));
+            int buscas = 0;
+            var abertos = new List<string>();
+            (string Aviso, string Botao) Clicar(Version? ultima, int vezes = 1)
+            {
+                var a = new Ajustes(Config.Abrir(dir), _ => null, _ => true, _ => true, (_, _) => null, () => ponte) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0, ShowActivated = false, Procurar = () => { buscas++; return Task.FromResult(ultima); }, AbrirLink = abertos.Add };
+                a.Show();
+                a.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Assert.Equal(0, buscas); // abrir as configurações não usa a internet
+                var b = (Button)a.FindName("Atualizacao");
+                for (int i = 0; i < vezes; i++) b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Assert.True(b.IsEnabled);
+                Assert.Equal(1, buscas);
+                buscas = 0;
+                var r = (((TextBlock)a.FindName("AvisoVersao")).Text, (string)b.Content);
+                a.Close();
+                return r;
+            }
+            Assert.Contains("mais nova", Clicar(Version.Parse(Apoio.Versao)).Aviso);
+            Assert.Contains("mais nova", Clicar(new Version(0, 1, 0)).Aviso); // versão ainda não publicada
+            Assert.Empty(abertos);
+            var nova = Clicar(new Version(99, 0, 0), 2); // o segundo clique vai para a página
+            Assert.Contains("99.0.0", nova.Aviso);
+            Assert.Contains("baixar", nova.Botao);
+            Assert.Equal([Apoio.LinkVersoes], abertos);
+            Assert.Contains("Não consegui", Clicar(null).Aviso); // sem internet: abre a página para a pessoa ver
+            Assert.Equal(2, abertos.Count);
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    });
+
     [Fact]
     public void Janela_mostra_a_situacao_e_a_versao() => NaTela(() =>
     {
