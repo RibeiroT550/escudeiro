@@ -17,6 +17,8 @@ public class Config
     /// Modo Participativo: vazio = desligado. É por jogo, porque tira prints sozinho.
     public List<string> ParticipaEm { get; set; } = [];
     public int ParticipaMinutos { get; set; } = 10;
+    /// O jogador deixou comentar com outra janela na frente, e ela sai na imagem.
+    public bool ParticipaComJanelas { get; set; }
     /// Um ou mais; cada comentário usa o próximo.
     public List<string> ParticipaEstilos { get; set; } = ["analise", "dica", "humor"];
     /// Até a 0.11 era um só.
@@ -28,6 +30,13 @@ public class Config
     public double AvisoFundo { get; set; } = 0.7;
     /// Como o jogador chama a IA. Vazio = sem nome.
     public string NomeEscudeiro { get; set; } = "";
+    /// Como o jogador quer ser chamado. Vazio = por nome nenhum.
+    public string NomeJogador { get; set; } = "";
+    int chamadas;
+    /// O nome vai em uma pergunta a cada quatro: repetido sempre, soa falso. Quem conta é o app, porque a IA perde a conta.
+    public string? Chamar() => NomeJogador.Trim() is { Length: > 0 } n && ++chamadas % 4 == 2 ? n : null;
+    /// No modo leve, troca de conversa sozinho quando a antiga ficou cara; com outra IA, só avisa.
+    public bool ConversaNova { get; set; } = true;
     /// Jogos em que o aviso de tela cheia exclusiva já foi dispensado.
     public List<string> SemAvisoTela { get; set; } = [];
 
@@ -40,6 +49,20 @@ public class Config
         Progresso[id] = onde;
         // O id começa pela data: saem os mais antigos.
         foreach (var k in Progresso.Keys.Order().SkipLast(200).ToList()) Progresso.Remove(k);
+    }
+
+    /// Passos que o jogador marcou, pelo id da resposta.
+    public Dictionary<string, List<int>> PassosFeitos { get; set; } = [];
+
+    public bool Feito(string id, int passo) => PassosFeitos.GetValueOrDefault(id)?.Contains(passo) == true;
+
+    public void Marcar(string id, int passo, bool feito)
+    {
+        var l = PassosFeitos.GetValueOrDefault(id) ?? [];
+        l.Remove(passo);
+        if (feito) l.Add(passo);
+        PassosFeitos[id] = l;
+        foreach (var k in PassosFeitos.Keys.Order().SkipLast(100).ToList()) PassosFeitos.Remove(k);
     }
 
     /// Nome detectado -> nome que o jogador corrigiu.
@@ -58,6 +81,17 @@ public class Config
     /// Escolhido pelo jogador; null = o de abrir a telinha, mais Shift.
     public string? AtalhoGuardar { get; set; }
 
+    /// Com a telinha fixada, marca o passo e mostra o próximo.
+    public string AtalhoEtapa { get; set; } = "Ctrl+Alt+N";
+    /// O que está valendo agora: só existe com a telinha fixada, para não tirar a combinação dos outros programas.
+    [JsonIgnore] public string? AtalhoProxima { get; set; }
+
+    /// Com a telinha fixada, andam pelas abas que têm algo.
+    public string AtalhoAbaDepois { get; set; } = "Ctrl+Shift+Right";
+    public string AtalhoAbaAntes { get; set; } = "Ctrl+Shift+Left";
+    [JsonIgnore] public string? AbaDepois { get; set; }
+    [JsonIgnore] public string? AbaAntes { get; set; }
+
     /// Definido ao abrir; null se outro programa já usa a combinação.
     [JsonIgnore] public string? AtalhoPrint { get; set; }
     /// Outro programa já usa o atalho; vale só enquanto o app está aberto.
@@ -67,13 +101,16 @@ public class Config
     public int[]? Janela { get; set; }
 
     [JsonIgnore] public string Arquivo { get; private set; } = "";
+    /// Havia uma configuração, mas não deu para ler: valem as de fábrica, e o jogador precisa saber.
+    [JsonIgnore] public bool Ilegivel { get; private set; }
+    bool guardarRuim;
 
     public static Config Abrir(string dir)
     {
         var f = Path.Combine(dir, "config.json");
         Config c;
-        try { c = JsonSerializer.Deserialize<Config>(File.ReadAllText(f), Ponte.Json) ?? new(); }
-        catch (Exception e) when (e is IOException or JsonException) { c = new(); }
+        try { c = Ponte.LerTexto(f, 40) is { } texto ? JsonSerializer.Deserialize<Config>(texto, Ponte.Json) ?? new() : new(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { c = new() { Ilegivel = true, guardarRuim = true }; }
         c.Arquivo = f;
         if (c.ParticipaEstilo is { } antigo && antigo != "surpresa") c.ParticipaEstilos = [antigo];
         c.ParticipaEstilo = null;
@@ -82,7 +119,9 @@ public class Config
 
     public void Salvar()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Arquivo)!);
-        File.WriteAllText(Arquivo, JsonSerializer.Serialize(this, Ponte.Json));
+        // A que não deu para ler vai para o lado antes de ser trocada.
+        if (guardarRuim && File.Exists(Arquivo)) File.Copy(Arquivo, Arquivo + ".ruim", true);
+        guardarRuim = false;
+        Ponte.Gravar(Arquivo, JsonSerializer.Serialize(this, Ponte.Json));
     }
 }

@@ -18,10 +18,17 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     public Func<IntPtr, byte[]?> Fotografar { get; init; } = Nativo.Fotografar;
     /// Já reduzido, para pesar menos no jogo.
     public Func<IntPtr, byte[]?>? Quadro { get; init; }
+    /// Quem está tapando o jogo.
+    public Func<IntPtr, string?> Tapando { get; init; } = Nativo.NaFrenteDoJogo;
     public Func<DateTime> Agora { get; init; } = () => DateTime.Now;
 
     /// Jogo, id, resposta e se o jogador ainda está nele (senão, só fica no histórico).
     public event Action<string, string, Resposta, bool>? Comentou;
+
+    /// Jogo e motivo de não ter conseguido olhar. Uma vez por motivo: repetir a cada minuto seria pior que o silêncio.
+    public event Action<string, string>? Travou;
+    readonly HashSet<string> avisados = [];
+    public event Action<Material.Envio>? Enviou;
 
     string? ultimoEstilo;
 
@@ -44,8 +51,21 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     /// O quanto a tela mudou entre olhadas seguidas. Diz se a ação está alta ou baixa para este jogo.
     readonly List<double> movimentos = [];
 
+    /// Em cada olhada do intervalo, se a tela tinha mudado. Quase tudo parado é carregamento, menu ou pausa.
+    readonly List<bool> mexeu = [];
+    bool adiado;
+    /// Olhadas seguidas sem conseguir ver. Um carregamento deixa a tela preta por um instante: meio minuto de espera evita o alarme falso.
+    int cegas;
+    const int Insistir = 6;
+    bool Parada => mexeu.Count >= 4 && mexeu.Count(m => !m) * 2 > mexeu.Count;
+    /// Chamado antes de cada pedido à IA.
+    public Action<string>? VaiPedir { get; set; }
+
     void Zerar()
     {
+        mexeu.Clear();
+        adiado = false;
+        cegas = 0;
         Array.Clear(pedacos);
         olharEm = 0;
         movimentos.Clear();
@@ -62,6 +82,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
             movimentos.Add(mudou);
             if (movimentos.Count > 10) movimentos.RemoveAt(0);
         }
+        if (guardar && marcaAntes != null) mexeu.Add(mudou >= 1);
         (marcaAntes, vistoEm) = (marca, Agora());
         if (!guardar) return;
         int i = Math.Clamp((int)(jogado / Alvo * Pedacos), 0, Pedacos - 1);
@@ -94,6 +115,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     readonly Dictionary<string, List<string>> ditos = [];
 
     string nota = "";
+    bool tapado;
     double Alvo => Math.Clamp(cfg.ParticipaMinutos, 2, 120) * 60;
 
     /// Para o jogador saber por que ainda não veio nada.
@@ -104,7 +126,10 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         if (esperando is { } e) return e.Jogo == jogo ? Tr("Olhando a partida. O comentário já vem.") : Trf($"Olhando {e.Jogo} primeiro.");
         var estado = p.Estado(null);
         if (estado == EstadoIA.Desconectada) return Tr("Começa quando sua IA se conectar.");
+        if (tapado && cfg.ParticipaComJanelas) (tapado, nota) = (false, "");
         int s = (int)Math.Ceiling(Alvo - (atual == jogo ? jogado : 0));
+        if (adiado && atual == jogo) return Tr("A tela está parada. Comento quando ela voltar a mudar.");
+        if (cegas > 0 && atual == jogo) return Tr("A tela ficou preta. Tento de novo já.");
         return nota + (s <= 0 ? Tr("Esperando sua IA terminar o que está fazendo.") : Trf($"Próximo comentário em {s / 60}:{s % 60:00}. O tempo só conta enquanto você joga."));
     }
 
@@ -128,7 +153,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         // Só vale o jogo em foco. A telinha pode estar aberta ao lado: muita gente joga assim.
         var j = NaFrente();
         if (!cfg.ParticipaEm.Contains(j.Nome) || Navegador(cfg, j.Nome)) return;
-        if (j.Nome != atual) { (atual, jogado, anterior, nota) = (j.Nome, 0, null, ""); Zerar(); }
+        if (j.Nome != atual) { (atual, jogado, anterior, nota, adiado) = (j.Nome, 0, null, "", false); Zerar(); }
         // Conta tempo de jogo, não de relógio: sair para o navegador para a contagem.
         jogado += segundos;
         if (p.Estado(null) != EstadoIA.Ouvindo) return;
@@ -139,6 +164,16 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
             olharEm = jogado + Math.Clamp(Alvo / (Pedacos * 4), 5, 30);
             Olhar(j, true);
             return;
+        }
+        // Tela de carregamento: a IA responderia "nada a dizer" e gastaria quase o mesmo que um comentário. Espera a tela voltar a mudar.
+        // Não para sempre: há jogo que quase não se mexe. No dobro do tempo, vale a regra de baixo, que só pula cena igual à do último pedido.
+        adiado = Parada && jogado < Alvo * 2;
+        if (adiado)
+        {
+            Olhar(j, true);
+            if (mexeu.Count > 6) mexeu.RemoveRange(0, mexeu.Count - 6); // daqui em diante, só importa o último meio minuto
+            if (Parada) return;
+            adiado = false;
         }
         Pedir(p, j, false);
     }
@@ -158,26 +193,35 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         var jpg = Fotografar(j.Janela);
         if (jpg == null) // coberto ou preto: tenta daqui a um minuto
         {
-            jogado = Alvo - 60;
-            nota = Tr("Não consegui ver o jogo. Deixe-o em tela cheia sem bordas e sem janelas na frente. ");
+            var quem = cfg.ParticipaComJanelas ? null : Tapando(j.Janela);
+            if (!pedido && quem == null && ++cegas < Insistir) return false; // tenta na próxima olhada
+            (jogado, cegas) = (Alvo - 60, 0);
+            tapado = quem != null;
+            nota = tapado ? Trf($"{quem} está na frente do jogo. Não olhei, para não mostrar essa janela à sua IA. Para permitir, marque \"Comentar com outra janela na frente\" na aba. ")
+                : Tr("Não consegui ver o jogo. Deixe-o em tela cheia sem bordas. ");
+            if (!pedido && avisados.Add($"{j.Nome}/{quem}")) Travou?.Invoke(j.Nome, nota.Trim());
             return false;
         }
-        jogado = 0;
+        (jogado, tapado, adiado, cegas) = (0, false, false, 0);
         var marca = Nativo.Assinatura(jpg);
         // Pausado ou parado no menu: não há nada novo para comentar, e cada comentário gasta da IA do jogador.
         if (!pedido && anterior != null && Nativo.Diferenca(anterior, marca) < 1) { nota = Tr("A cena não mudou, então pulei uma vez. "); Zerar(); return false; }
         anterior = marca;
         var antes = Momentos(marca);
         Array.Clear(pedacos);
+        mexeu.Clear();
         olharEm = 0;
+        var agora = jpg;
         if (antes.Count > 0) jpg = Tira.Montar(antes, jpg, Agora());
         try
         {
+            VaiPedir?.Invoke(j.Nome);
             var estilo = Proximo(cfg.ParticipaEstilos, ultimoEstilo);
-            var id = p.Perguntar(j.Nome, Trf($"Comentário automático das {Agora():HH:mm}"), "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome), quadros: antes.Count);
+            var id = p.Perguntar(j.Nome, Trf($"Comentário automático das {Agora():HH:mm}"), "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome), quadros: antes.Count, jogador: cfg.Chamar());
             ultimoEstilo = estilo;
             esperando = (j.Nome, id, Agora(), pedido);
             nota = "";
+            Enviou?.Invoke(new(j.Nome, id, antes, agora, jpg));
             return true;
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { nota = Tr("Não consegui gravar na pasta. "); return false; } // tenta no próximo intervalo

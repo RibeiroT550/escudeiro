@@ -208,3 +208,50 @@ Veio de uma revisão das 23 telas e de uma partida real de Space Haven.
 - **Um `PROMPT.md` só, em português,** com uma linha que manda a IA escrever no idioma do app. Duas versões das instruções acabariam diferentes. O idioma entra na versão das instruções, e a IA relê quando ele muda. O convite, que o jogador lê e cola, tem versão em inglês.
 - **Continuam em português:** o conferidor e os scripts, que só a IA lê, os nomes de campos e o cabeçalho "Como se constrói" da memória.
 - **Página do GitHub:** `README.md` em inglês e `README.pt-BR.md` em português. As imagens em inglês usam as mesmas respostas reais, traduzidas, e a legenda diz isso.
+
+## Versão 0.25 (2026-12-29): copiar para o jogo e nada falha em silêncio
+
+- **Copiar leva o código inteiro,** com o recuo, sem os números das linhas. Caracteres invisíveis saem na leitura, então o que se cola é o que se vê; e não há quebra de linha no fim, que num terminal executaria o texto. A tela mostra até 1.000 linhas e diz quando há mais. Ctrl+C só copia o código com o campo de pergunta vazio.
+- **Resposta com código abre na aba Resposta,** mesmo que tenha passos.
+- **A pergunta aceita várias linhas.** Antes, colar um script guardava só a primeira.
+- **`esperar.ps1` olha só as 30 perguntas mais novas de cada jogo.** Ele roda durante a partida inteira, e o custo crescia com o histórico.
+- **Arquivo preso não é arquivo vazio.** Tarefas e configuração tentam de novo antes de desistir, e quem vai gravar por cima recebe o erro. O que está ilegível fica guardado ao lado, com `.ruim`. Se a lista de tarefas não puder ser gravada, a resposta aparece e diz o que ficou de fora.
+- **Campo repetido na resposta** não impede mais a telinha de abrir, e o conferidor o devolve para a IA corrigir em vez de cair.
+- **Ao abrir, o app retoma a última pergunta com menos de 10 minutos e cancela as outras abertas,** inclusive todo comentário automático. Senão, a IA gastaria com o que ninguém mais espera.
+- **Depois de 12 minutos com a mesma pergunta, a telinha diz que a IA pode ter parado.**
+- **A regra "tem outra janela na frente do jogo" foi separada da chamada ao Windows** para ter teste. É ela que impede uma conversa de sair no print.
+- **A leitura fica onde estava** ao fixar ou reabrir. Só volta ao topo quando o conteúdo muda.
+- **Modo leve sem o `CLAUDE.md` pessoal** (`claudeMdExcludes`, por `--settings`). Numa chamada mínima, a abertura caiu de 10.610 para 7.157 tokens.
+- **Procurar atualização só no clique** (pedido do autor). É a única vez que o app usa a internet: lê para onde `releases/latest` aponta, sem API e sem cookies, e compara o número. Não baixa nem instala; a página aberta é sempre a fixa no código. Se não conseguir, abre a página.
+
+## Versão 0.25.1 (2026-12-29): o Participativo não emudece mais com algo na frente
+
+Num vídeo do autor, com o Screenpresso gravando o American Truck Simulator, nenhum comentário saiu em 14 minutos: o app achava que havia uma janela por cima.
+
+- **Só tapa o que aparece por cima.** Não conta janela toda transparente (a da NVIDIA fica sempre aberta), janela que se tirou da captura, nem moldura vazada: em 81 pontos, o app pergunta ao Windows qual janela está ali. Vale também para o print da pergunta.
+- **Diz qual programa está na frente,** na aba, no `erros.log` e num aviso sobre o jogo, uma vez por programa. Antes, só sabia quem abria a aba.
+- **Permissão para comentar com outra janela na frente** (pedido do autor), desligada de fábrica, na aba. A janela sai na imagem, então quem decide é o jogador. Vale só para o Participativo. Com o Discord em foco o tempo continua parado: só conta com o jogo em foco.
+- **Versão de testes do autor** (`-p:Material=true`, ou `gerar.py --testes`): guarda em `Vídeos/HudMate-material` os momentos, a imagem enviada, o texto e a tela com o comentário aberto. Os momentos ficam grandes, em vez de reduzidos. A versão pública não tem a pasta, e um teste cobra isso.
+
+## Versão 0.26 (2026-12-29): usar sem parar o jogo
+
+- **Nome do jogador** (pedido do autor), opcional. Quem conta as vezes é o app: o campo `jogador` vai em um pedido a cada quatro, e sem ele a IA não chama por nome. Pedir "de vez em quando" à IA não funciona, porque ela perde a conta e repete. O nome soma ao limite de letras do aviso, em vez de gastar.
+- **Tudo o que se lê no terminal, no idioma escolhido** (pedido do autor: não saber o que está escrito gera insegurança). O `PROMPT.md` tem versão em inglês, `PROMPT.en.md`, e um teste cobra que as duas peçam os mesmos campos, números e seções. Nomes de campos e arquivos continuam em português: são o contrato com o app. Os scripts marcam o que traduzir com `[[texto]]`. O pedido do modo leve é montado a cada abertura: antes, ficava no idioma em que o app foi aberto.
+- **Participativo espera a tela parada.** Carregamento gastava quase o mesmo que um comentário para a IA responder vazio. Se a maior parte do intervalo ficou parada, ele espera a tela voltar a mudar, no máximo mais um intervalo: há jogo que quase não se mexe.
+- **Conversa nova sozinha** (ideia do autor). A conversa é relida a cada resposta. Troca em outro jogo depois de 8 respostas, ou depois de 30 no mesmo: abrir uma custa uns cinco comentários. Só fecha o Claude que o próprio app abriu, só enquanto ele espera pergunta, e só depois de o novo abrir. Com outra IA, avisa uma vez. O terminal abre com `ShellExecuteEx` e "minimizado sem ativar": o minimizado do .NET tirou o foco em 25 de 25 leituras, este em nenhuma.
+- **Passos marcáveis e atalho de próxima etapa.** O atalho só fica registrado com a telinha fixada, para não tirar a combinação dos outros programas. A IA recebe os passos feitos em `andamento`.
+- **Só uma pista:** `solucao` fica atrás de um botão e não gasta outra pergunta. **Telas pedidas:** `pedir_telas` diz o que faltou ver, e um botão repete a pergunta com os prints guardados.
+- **Zoom no mapa,** com os mesmos gestos da planta. Arrastar não escolhe ponto.
+- **Ko-fi** na ajuda. Fora do português, vem antes do Pix.
+
+## Versão 0.27 (2026-12-30): andar pela telinha fixada
+
+Veio da partida de The Witcher 3 e Door Kickers 2 com a 0.26.
+
+- **Teclas para mudar de aba com a telinha fixada** (pedido do autor), escritas na própria telinha com o nome da aba a que levam. Só passam por abas com conteúdo, e só ficam registradas com ela fixada. São duas teclas, e não uma por aba: menos para decorar e menos combinações tiradas do jogo.
+- **A tecla do próximo passo fica embaixo do passo da vez.** Na linha de cima, passava despercebida.
+- **Atalho sem Ctrl:** já era aceito, mas a tela não dizia. Agora diz, e avisa que a combinação deixa de chegar ao jogo.
+- **Aviso quando a conversa troca sozinha.** O terminal fechar e outro abrir sem explicação pareceu defeito. A troca passou de 30 para 15 pedidos: refazendo a conta da partida (36 pedidos), sem troca dá US$ 3,18; a cada 30, 2,91; a cada 15, 2,60. O mínimo fica entre 10 e 12, mas interromperia mais. Com a IA que não é do app, a sugestão continua a cada 30.
+- **Abertura do modo leve:** o Claude Code passou a carregar a memória e as instruções do Chrome em toda conversa. Com `--no-chrome` e `autoMemoryEnabled: false`, caiu de 26 mil para 12 mil tokens, medido em 2026-12-30 com a versão 2.1.358. O que a IA aprende do jogo fica na pasta, não na memória do Claude.
+- **Tela preta por um instante** (carregamento) não vira mais aviso: ele tenta por meio minuto antes. Janela de outro programa na frente continua avisando na hora.
+- **Silêncio em cena de história só se o intervalo todo for história.** Dos 8 silêncios da partida, 3 tinham luta, morte ou viagem nos quadros de antes.

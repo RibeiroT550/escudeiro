@@ -32,7 +32,9 @@ When seeing explains better than reading (where to stand in a fight, a circuit, 
 
 Before a plan, map, build, table or drawing appears, HudMate measures it and sends back to the AI whatever is wrong: a loose piece, an item going through a wall, text that doesn't fit. It checks measurements and format, not whether the information is right.
 
-It also shows steps, task lists, tables and code.
+With a boss, riddle or secret, the answer comes as a **hint**, and the solution stays behind a button. If a game screen was missing, the AI says which one to open, and a button asks again with the new screenshots.
+
+It also shows steps you check off as you go, task lists, tables and code. The **Copy** button takes the whole code to paste into the game, if it accepts that.
 
 Downloaded a map or guide? The image button, at the bottom of the overlay, opens a JPG or PNG from your PC, with zoom, and it can stay pinned over the game. It works without AI. The AI only gets the image if you check **Send with my next question**.
 
@@ -45,15 +47,19 @@ HudMate was called **Escudeiro** up to version 0.21. If you already used it, you
 3. Open your AI in that folder and paste the prompt ("Copy prompt" button). It is a short text that tells the AI to read the full instructions in `PROMPT.md`, in the same folder.
 4. In the game, press the shortcut shown in the window. When you close the window, HudMate keeps running, in the icon near the clock.
 
-**Language:** HudMate follows Windows: Portuguese if Windows is in Portuguese, English otherwise. To change it, use the **PT** and **EN** buttons at the top of the settings. The AI is told to answer in the same language. The instructions in `PROMPT.md` are kept in Portuguese, because only the AI reads them.
+**Language:** HudMate follows Windows: Portuguese if Windows is in Portuguese, English otherwise. To change it, use the **PT** and **EN** buttons at the top of the settings. The AI gets its instructions and answers in the same language.
 
 **Which model?** A fast one is enough, such as Claude Sonnet: it answers sooner and uses less of your plan. In Claude Code, type `/model sonnet`. To spend as little as possible, try Haiku for the comments; save Opus for 3D plans and hard builds.
 
-**Spending less with Claude Code:** your skills, plugins and connectors enter every conversation and are read again at every comment. The optional **Open Claude Code in light mode** button, in the settings, opens a terminal already in the folder, with Sonnet and without them. The folder's permissions still apply.
+**Spending less with Claude Code:** your skills, plugins and connectors enter every conversation and are read again at every comment. The optional **Open Claude in light mode** button, in the settings, opens a terminal already connected, with Sonnet and without them or your personal rules. The folder's permissions still apply.
+
+**New conversation when switching games:** a long conversation costs more, because it is reread with every comment. In light mode, when you switch games after a few answers, or when the conversation gets long, HudMate closes the terminal it opened itself and opens another, minimized. With another AI, it only tells you. What the AI noted about the game stays in the folder. You can turn this off in the settings.
 
 Notifications over the game have adjustable size, time and background transparency, in the **Notifications** tab of the settings.
 
 To show several moments in a single question, press the same shortcut with Shift while playing: it saves the screenshot without opening the overlay, tells you on screen and keeps the last 5. You can change that combination in the settings. The + button next to the screenshot does the same.
+
+With the overlay **pinned**, `Ctrl+Alt+N` checks off the step and shows the next one, without stopping the game. It works for steps, tasks, builds and 3D building. `Ctrl+Shift+→` and `Ctrl+Shift+←` move through the tabs, and the overlay shows where each key leads. You can change the combinations in the settings, even to an F key alone.
 
 For best results, set your game to borderless fullscreen or windowed mode.
 
@@ -71,7 +77,7 @@ Started the game over? Click the playthrough's name, under the game's name, choo
 
 ### Companion mode
 
-The speech bubble button in the overlay opens the Companion tab. There you can turn on automatic comments for that game: every 2 to 60 minutes of play, the AI sees the moments in which most things changed since the last comment, together in a single image, and gives you an analysis, a tip or a joke. Check the styles you like and they take turns. Comments appear over the game, preferably when the action slows down, and stay in the tab, under the name you give your companion in the settings. The tab shows the time left until the next one, and **Comment now** asks for one right away.
+The speech bubble button in the overlay opens the Companion tab. There you can turn on automatic comments for that game: every 2 to 60 minutes of play, the AI sees the moments in which most things changed since the last comment, together in a single image, and gives you an analysis, a tip or a joke. Check the styles you like and they take turns. Comments appear over the game, preferably when the action slows down, and stay in the tab, under the name you give your companion in the settings. There you can also say what you want to be called, and the AI uses it now and then. The tab shows the time left until the next one, and **Comment now** asks for one right away. If the screen is still, as in a loading screen, it waits for it to start changing again.
 
 It is off by default, is set per game, doesn't work in browsers and only takes screenshots with the game in front. The screenshot is deleted after the comment. Each comment uses some of your AI plan.
 
@@ -99,11 +105,13 @@ Version 0.24.0 was signed before the repository was renamed: for that one, use `
 
 ## Privacy
 
-- HudMate sends nothing to the internet unless you ask: the help buttons open GitHub in your browser, with only the app and Windows versions filled in.
+- HudMate sends nothing to the internet unless you ask: the help buttons open GitHub in your browser, with only the app and Windows versions filled in, and **Check for updates**, in the settings, asks GitHub for the number of the latest version. It sends nothing about you and downloads nothing.
+- The support and page buttons open the browser, and only when you click them.
+- The name you choose to be called is optional, is sent to your AI with some questions, and can be a nickname.
 - Questions, screenshots and answers stay in the folder you chose. **The AI you use receives the screenshots you send**, and its own privacy policy applies.
 - The shortcut captures the window in front, and the screenshot is renewed when you return to the overlay or ask another question. Saved ones stay only in memory until you ask. Check the thumbnail before asking and uncheck "Send screenshot" if you don't want to send it.
 - An image you open from your PC stays only in memory. If you check it to be sent, a copy goes without the file's hidden data, such as where a photo was taken.
-- Companion mode, if you turn it on, looks at that game's screen from time to time (every 5 to 30 seconds) and sends your AI an image with some of those moments. The frames stay only in memory, and the image is deleted after the comment. Avoid it in games with an open chat or personal data on screen.
+- Companion mode, if you turn it on, looks at that game's screen from time to time (every 5 to 30 seconds) and sends your AI an image with some of those moments. The frames stay only in memory, and the image is deleted after the comment. If another window is in front of the game, it doesn't look and tells you, unless you allow it in the tab: then that window shows up in the image. Avoid it in games with an open chat or personal data on screen.
 - **Automatic cleanup:** screenshots older than 30 days go to the Recycle Bin and, if they take more than 500 MB in total, so do the oldest ones. It is on by default, and you can turn it off in "My games". Answers, plans and tasks stay.
 
 ## Safety
@@ -119,7 +127,7 @@ HudMate is an ordinary Windows window: it doesn't read the game's memory or inje
 
 ## Support
 
-HudMate is free. For now, contributions are only possible from Brazil, by Pix (random key):
+HudMate is free. If you want to contribute, use [Ko-fi](https://ko-fi.com/hudmate). From Brazil, you can also use Pix (random key):
 
 `3a09424f-7d7c-437e-a66a-9ac87b8001da`
 
@@ -136,7 +144,7 @@ Requires the .NET 10 SDK on Windows. Code and documents are in Portuguese.
 - Tests: `dotnet test testes`
 - Build the executable: `.\app-gerar.ps1`
 - See the interface without opening it on screen: `HudMate.exe --dados <folder with config.json> --amostras <output>`
-- Translate: copy `src/Idiomas/en.json`, translate the right-hand side of each line and add the language to `Idioma.Todos`. The AI's language and the prompt are in `Ponte.cs`.
+- Translate: copy `src/Idiomas/en.json`, translate the right-hand side of each line and add the language to `Idioma.Todos`. The AI's instructions are in `src/Pasta/PROMPT.en.md` and `CONVITE.en.md`, chosen in `Ponte.cs`.
 - Design and decisions: [docs/desenho.md](docs/desenho.md)
 
 ## License

@@ -38,6 +38,9 @@ public class IdiomaTestes : IDisposable
         foreach (var f in Directory.GetFiles(Fonte(), "*.cs"))
             foreach (Match m in Regex.Matches(File.ReadAllText(f), @"\bTr\(""((?:[^""\\]|\\.)*)""\)"))
                 yield return Regex.Unescape(m.Groups[1].Value);
+        foreach (var f in Directory.GetFiles(Path.Combine(Fonte(), "Pasta"), "*.ps1"))
+            foreach (Match m in Regex.Matches(File.ReadAllText(f), @"\[\[(.+?)\]\]"))
+                yield return m.Groups[1].Value;
         foreach (var f in Directory.GetFiles(Fonte(), "*.cs"))
             foreach (var pedaco in File.ReadAllText(f).Split("Trf($\"").Skip(1))
                 yield return Regex.Unescape(Formato(pedaco));
@@ -98,11 +101,59 @@ public class IdiomaTestes : IDisposable
         Assert.Equal("sem tradução", Tr("sem tradução"));
         Assert.NotEqual(versao, Ponte.Versao); // é o que faz a IA reler as instruções
         Assert.NotEqual(convite, p.Convite());
-        Assert.Contains("write to me in English", p.Convite());
+        Assert.DoesNotContain("Portuguese", p.Convite());
         var gravado = File.ReadAllText(Path.Combine(dir, "PROMPT.md"));
         Assert.Contains("Write everything I read in English", gravado);
         Assert.DoesNotContain("{{", gravado);
+        // O que aparece no terminal da IA.
+        Assert.Contains("'NO_QUESTION'", File.ReadAllText(Path.Combine(dir, ".escudeiro", "esperar.ps1")));
+        var entregar = File.ReadAllText(Path.Combine(dir, ".escudeiro", "entregar.ps1"));
+        Assert.Contains("'DELIVERED'", entregar);
+        Assert.DoesNotContain("ENTREGUE", entregar);
+        Assert.DoesNotContain("[[", entregar);
+        Assert.True(entregar.All(char.IsAscii)); // o PowerShell 5 lê errado o resto
+        Assert.StartsWith("Open the PROMPT.md file", Claude.Opcoes[0]);
+        Assert.Equal(["the JSON is broken: "], Conferidor.Conferir("{").Select(e => e[..20]));
+        Assert.Equal("1 min 40 s before", Tira.Ha(100));
+        Idioma.Usar("pt");
+        Assert.StartsWith("Abra o arquivo PROMPT.md", Claude.Opcoes[0]); // trocar no meio vale na próxima vez que abrir
+        _ = new Ponte(dir);
+        Assert.Contains("'SEM_PERGUNTA'", File.ReadAllText(Path.Combine(dir, ".escudeiro", "esperar.ps1")));
     }
+
+    /// São dois arquivos: mudou um, o outro tem de pedir a mesma coisa.
+    [Fact]
+    public void As_instrucoes_pedem_o_mesmo_nos_dois_idiomas()
+    {
+        var (pt, en) = (Pasta("PROMPT.md"), Pasta("PROMPT.en.md"));
+        static string Pasta(string nome) => File.ReadAllText(Path.Combine(Fonte(), "Pasta", nome)).ReplaceLineEndings("\n");
+        static string[] Achar(string s, string regra) => [.. Regex.Matches(s, regra).Select(m => m.Value.Replace(',', '.')).Distinct().Order(StringComparer.Ordinal)];
+        static string[] Campos(JsonElement e) => e.ValueKind == JsonValueKind.Object ? [.. e.EnumerateObject().SelectMany(p => Campos(p.Value).Prepend(p.Name))] : e.ValueKind == JsonValueKind.Array ? [.. e.EnumerateArray().SelectMany(Campos)] : [];
+        static string Exemplo(string s) => s.Split("```json")[1].Split("```")[0];
+        foreach (var regra in new[] { @"`[a-z_]+(\.[a-z0-9]+)?`", @"`powershell[^`]+`", @"https://[^`]+", @"\{\{\w+\}\}", @"\d+([.,]\d+)?" })
+        {
+            Assert.NotEmpty(Achar(pt, regra));
+            Assert.Equal(Achar(pt, regra), Achar(en, regra));
+        }
+        foreach (var marca in new[] { "\n## ", "\n- ", "\n|", "\n**" }) Assert.Equal(pt.Split(marca).Length, en.Split(marca).Length);
+        Assert.Equal(Campos(JsonDocument.Parse(Exemplo(pt)).RootElement), Campos(JsonDocument.Parse(Exemplo(en)).RootElement));
+        // O exemplo ensina: se ele tiver erro, a IA copia.
+        Assert.Equal(Conferidor.Conferir(Exemplo(pt)).Count, Conferidor.Conferir(Exemplo(en)).Count);
+        foreach (var termo in new[] { "NO_QUESTION", "DELIVERED", "FIX", "CANCELED", "NOW" }) Assert.Contains($"`{termo}`", en);
+    }
+
+    [Fact]
+    public void Apoio_em_ingles_comeca_pelo_KoFi() => TelinhaTestes.NaTela(() =>
+    {
+        Assert.Equal("https://ko-fi.com/hudmate", Apoio.KoFi);
+        foreach (var (idioma, primeiro) in new[] { ("pt", "PainelPix"), ("en", "PainelKoFi") })
+        {
+            Idioma.Usar(idioma);
+            var o = new Overlay(Config.Abrir(dir), new Ponte(dir)) { Left = -9000, ShowActivated = false };
+            try { Assert.Equal([primeiro, primeiro == "PainelPix" ? "PainelKoFi" : "PainelPix"], ((System.Windows.Controls.StackPanel)o.FindName("Apoios")).Children.OfType<System.Windows.FrameworkElement>().Select(f => f.Name)); }
+            finally { o.Close(); }
+        }
+    });
 
     [Fact]
     public void Montagem_em_ingles()

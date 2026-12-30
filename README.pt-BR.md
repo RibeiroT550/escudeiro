@@ -32,7 +32,9 @@ Quando ver explica melhor que ler (onde ficar numa luta, um circuito, uma linha 
 
 Antes de uma planta, mapa, build, tabela ou desenho aparecer, o HudMate mede o resultado e devolve à IA o que está errado: peça solta, item atravessando parede, texto que não cabe. Ele confere medidas e formato, não se a informação está certa.
 
-Também mostra passo a passo, lista de tarefas, tabelas e código.
+Em chefe, enigma ou segredo, a resposta vem como **pista**, e a solução fica atrás de um botão. Se faltou ver alguma tela do jogo, a IA diz qual abrir, e um botão repete a pergunta com os prints novos.
+
+Também mostra passo a passo, que você marca conforme faz, lista de tarefas, tabelas e código. O botão **Copiar** leva o código inteiro para colar no jogo, se ele aceitar.
 
 Baixou um mapa ou guia? O botão de imagem, no rodapé da telinha, abre um arquivo JPG ou PNG do seu PC, com zoom, e ele pode ficar fixado sobre o jogo. Funciona sem IA. Ela só recebe a imagem se você marcar **Enviar junto com a próxima pergunta**.
 
@@ -45,11 +47,13 @@ O HudMate se chamava **Escudeiro** até a versão 0.21. Quem já usava continua 
 3. Abra sua IA nessa pasta e cole o prompt (botão "Copiar prompt"). É um texto curto, que manda a IA ler as instruções completas em `PROMPT.md`, na mesma pasta.
 4. No jogo, aperte o atalho mostrado na janela. Ao fechá-la, o HudMate continua ligado, no ícone perto do relógio.
 
-**Idioma:** o HudMate segue o do Windows: português se ele estiver em português, inglês nos outros casos. Para trocar, use os botões **PT** e **EN** no alto das configurações. A IA é instruída a responder no mesmo idioma.
+**Idioma:** o HudMate segue o do Windows: português se ele estiver em português, inglês nos outros casos. Para trocar, use os botões **PT** e **EN** no alto das configurações. A IA recebe as instruções e responde no mesmo idioma.
 
 **Qual modelo usar?** Um rápido já basta, como o Claude Sonnet: responde antes e gasta menos do seu plano. No Claude Code, digite `/model sonnet`. Para gastar o mínimo, tente o Haiku nos comentários; deixe o Opus para plantas 3D e builds difíceis.
 
-**Gastando menos com o Claude Code:** suas skills, plugins e conectores entram em toda conversa e são relidos a cada comentário. O botão opcional **Abrir o Claude Code leve**, nas configurações, abre um terminal já na pasta, com o Sonnet e sem eles. As permissões da pasta continuam valendo.
+**Gastando menos com o Claude Code:** suas skills, plugins e conectores entram em toda conversa e são relidos a cada comentário. O botão opcional **Abrir o Claude no modo leve**, nas configurações, abre um terminal já conectado, com o Sonnet e sem eles nem suas regras pessoais. As permissões da pasta continuam valendo.
+
+**Conversa nova ao trocar de jogo:** conversa comprida gasta mais, porque é relida a cada comentário. No modo leve, ao trocar de jogo depois de algumas respostas, ou quando a conversa fica longa, o HudMate fecha o terminal que ele mesmo abriu e abre outro, minimizado. Com outra IA, ele só avisa. O que a IA anotou do jogo continua na pasta. Dá para desligar nas configurações.
 
 Os avisos sobre o jogo têm tamanho, tempo e transparência do fundo ajustáveis, na aba **Avisos** das configurações.
 
@@ -61,9 +65,11 @@ Começou o jogo de novo? Clique no nome da partida, abaixo do nome do jogo, esco
 
 ### Modo Participativo
 
-No botão de balão da telinha fica a aba do Participativo. Nela você pode ligar comentários automáticos naquele jogo: a cada 2 a 60 minutos de partida, a IA vê os momentos em que mais coisa mudou desde o último comentário, juntos numa imagem só, e solta uma análise, uma dica ou uma piada. Marque os estilos que quiser, e eles se revezam. Os comentários aparecem sobre o jogo, de preferência quando a ação baixa, e ficam guardados na aba, com o nome que você der ao seu escudeiro nas configurações. A aba mostra quanto falta para o próximo, e **Comentar agora** pede um na hora. Vem desligado, vale por jogo, não funciona em navegadores e só tira print com o jogo na frente. O print é apagado depois do comentário. Cada comentário gasta da sua IA.
+No botão de balão da telinha fica a aba do Participativo. Nela você pode ligar comentários automáticos naquele jogo: a cada 2 a 60 minutos de partida, a IA vê os momentos em que mais coisa mudou desde o último comentário, juntos numa imagem só, e solta uma análise, uma dica ou uma piada. Marque os estilos que quiser, e eles se revezam. Os comentários aparecem sobre o jogo, de preferência quando a ação baixa, e ficam guardados na aba, com o nome que você der ao seu escudeiro nas configurações. Lá você também pode dizer como quer ser chamado, e a IA usa de vez em quando. A aba mostra quanto falta para o próximo, e **Comentar agora** pede um na hora. Com a tela parada, como num carregamento, ele espera ela voltar a mudar. Vem desligado, vale por jogo, não funciona em navegadores e só tira print com o jogo na frente. O print é apagado depois do comentário. Cada comentário gasta da sua IA.
 
 Dica opcional: quem tem uma placa de vídeo forte pode tentar uma IA rodando no próprio PC, para não gastar do plano. Ela precisa ler e gravar arquivos na pasta e enxergar imagens. Ainda não testamos esse caminho.
+
+Com a telinha **fixada**, `Ctrl+Alt+N` marca o passo como feito e mostra o próximo, sem parar o jogo. Vale para passos, tarefas, build e montagem. `Ctrl+Shift+→` e `Ctrl+Shift+←` andam pelas abas, e a telinha mostra para onde cada tecla leva. Dá para trocar as combinações nas configurações, até por uma tecla F sozinha.
 
 Para o funcionamento ideal, configure seu jogo em tela cheia sem bordas ou janela.
 
@@ -97,11 +103,13 @@ A versão 0.24.0 foi assinada antes de o repositório mudar de nome: nela, use `
 
 ## Privacidade
 
-- O HudMate não envia nada para a internet, a menos que você peça: os botões da ajuda abrem o GitHub no navegador, só com a versão do app e a do Windows preenchidas.
+- O HudMate não envia nada para a internet, a menos que você peça: os botões da ajuda abrem o GitHub no navegador, só com a versão do app e a do Windows preenchidas, e **Procurar atualização**, nas configurações, pergunta ao GitHub o número da última versão. Não envia nada sobre você e não baixa nada.
+- Os botões de apoio e de página abrem o navegador, e só quando você clica.
+- O nome que você escolher para ser chamado é opcional, vai para a sua IA em algumas perguntas e pode ser um apelido.
 - Perguntas, prints e respostas ficam na pasta que você escolheu. **A IA que você usa recebe os prints que você enviar**, e vale a política de privacidade dela.
 - O atalho captura a janela que estiver na frente, e o print é renovado quando você volta para a telinha ou faz outra pergunta. Os guardados ficam só na memória até você perguntar. Confira a miniatura antes de perguntar e desmarque "Enviar print" se não quiser mandar.
 - A imagem que você abrir do PC fica só na memória. Se marcar para enviar, vai uma cópia sem os dados escondidos do arquivo, como o local de uma foto.
-- O modo Participativo, se você ligar, olha a tela daquele jogo de tempos em tempos (a cada 5 a 30 segundos) e envia para a sua IA uma imagem com alguns desses momentos. Os quadros ficam só na memória, e a imagem é apagada depois do comentário. Evite em jogos com chat aberto ou dados pessoais na tela.
+- O modo Participativo, se você ligar, olha a tela daquele jogo de tempos em tempos (a cada 5 a 30 segundos) e envia para a sua IA uma imagem com alguns desses momentos. Os quadros ficam só na memória, e a imagem é apagada depois do comentário. Com outra janela na frente do jogo, ele não olha e avisa, a menos que você permita na aba: aí essa janela sai na imagem. Evite em jogos com chat aberto ou dados pessoais na tela.
 - **Limpeza automática:** vão para a Lixeira os prints com mais de 30 dias e, se passarem de 500 MB no total, os mais antigos. Já vem ligada, e dá para desligar em "Meus jogos". Respostas, plantas e tarefas ficam.
 
 ## Segurança
@@ -117,7 +125,7 @@ O HudMate é uma janela comum do Windows: não lê a memória do jogo e não inj
 
 ## Apoie
 
-O HudMate é gratuito. Se quiser contribuir, a chave Pix (aleatória) é:
+O HudMate é gratuito. Se quiser contribuir de fora do Brasil, ou com cartão, use o [Ko-fi](https://ko-fi.com/hudmate). No Brasil, a chave Pix (aleatória) é:
 
 `3a09424f-7d7c-437e-a66a-9ac87b8001da`
 

@@ -18,8 +18,8 @@ $prontos = foreach ($jogo in Get-ChildItem -LiteralPath $raiz -Directory) {
 }
 $r = $prontos | Sort-Object Id | Select-Object -Last 1
 if (-not $r) {
-    if ($orfaos) { [Console]::WriteLine('CANCELADA: o jogador desistiu da pergunta. Espere a proxima.') }
-    else { [Console]::WriteLine('SEM_RASCUNHO: grave a resposta no caminho de responder_em, trocando .json por .rascunho.') }
+    if ($orfaos) { [Console]::WriteLine('[[CANCELADA: o jogador desistiu da pergunta. Espere a proxima.]]') }
+    else { [Console]::WriteLine('[[SEM_RASCUNHO: grave a resposta no caminho de responder_em, trocando .json por .rascunho.]]') }
     exit 0
 }
 $n = 1
@@ -45,14 +45,14 @@ for ($i = 0; $i -lt 40 -and -not $conferido; $i++) {
 }
 if (-not $conferido) { Remove-Item -LiteralPath $pedido -ErrorAction SilentlyContinue }
 if ($avisos.Count -and $n -lt 3) {
-    [Console]::WriteLine("CORRIJA o rascunho e rode de novo (tentativa $n de 3):")
+    [Console]::WriteLine("[[CORRIJA o rascunho e rode de novo (tentativa $n de 3):]]")
     $avisos | ForEach-Object { [Console]::WriteLine($_) }
     exit 0
 }
 Move-Item -LiteralPath $r.Arquivo -Destination $r.Final
 if ($avisos.Count) {
-    [Console]::WriteLine('ENTREGUE COM AVISOS, que o jogador pode notar:')
+    [Console]::WriteLine('[[ENTREGUE COM AVISOS, que o jogador pode notar:]]')
     $avisos | ForEach-Object { [Console]::WriteLine($_) }
 }
-elseif ($conferido) { [Console]::WriteLine('ENTREGUE') }
-else { [Console]::WriteLine('ENTREGUE SEM CONFERIR: o HudMate nao respondeu.') }
+elseif ($conferido) { [Console]::WriteLine('[[ENTREGUE]]') }
+else { [Console]::WriteLine('[[ENTREGUE SEM CONFERIR: o HudMate nao respondeu.]]') }

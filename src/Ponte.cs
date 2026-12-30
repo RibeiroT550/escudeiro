@@ -11,7 +11,9 @@ public record Pergunta(string Id, string Jogo, [property: JsonPropertyName("perg
     string? Print, string ResponderEm, string Tarefas, string Memoria, string? PlantaAtual = null, string? MapaAtual = null,
     List<PrintEnviado>? PrintsGuardados = null, string? Instrucoes = null,
     string? Estilo = null, List<string>? ComentariosAnteriores = null, PartidaDaPergunta? Partida = null, string? MemoriaDoJogo = null,
-    string? BuildAtual = null, List<string>? Andamento = null, string? DesenhoAtual = null, int? QuadrosAntes = null, string? ImagemDoJogador = null);
+    string? BuildAtual = null, List<string>? Andamento = null, string? DesenhoAtual = null, int? QuadrosAntes = null, string? ImagemDoJogador = null,
+    /// Só nas vezes em que é para chamar pelo nome.
+    string? Jogador = null);
 
 public record PrintEnviado(string Arquivo, string Hora);
 /// Fica só na memória até a pergunta sair.
@@ -131,6 +133,10 @@ public partial class Planta
 public class Resposta
 {
     public string Texto { get; set; } = "";
+    /// O texto é só uma pista; isto fica atrás de um botão.
+    public string? Solucao { get; set; }
+    /// Telas do jogo que faltaram para responder bem.
+    public List<string>? PedirTelas { get; set; }
     public List<string>? Passos { get; set; }
     public List<string>? Tarefas { get; set; }
     public List<string>? TarefasConcluidas { get; set; }
@@ -157,6 +163,9 @@ public class Resposta
         static List<Porta>? P(List<Porta>? l) => L(l?.Where(d => d != null && Ok(d.X, d.Y) && d.Largura is > 0 and <= 500).ToList(), 1000);
         Texto ??= "";
         if (Texto.Length > 20000) Texto = Texto[..20000] + "...";
+        if (Solucao?.Length > 20000) Solucao = Solucao[..20000] + "...";
+        if (string.IsNullOrWhiteSpace(Solucao)) Solucao = null;
+        PedirTelas = L(PedirTelas?.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim().TrimEnd('.')).Select(t => t.Length > 80 ? t[..80] + "..." : t).ToList(), 3);
         Passos = L(Passos, 200);
         Tarefas = L(Tarefas, 200);
         TarefasConcluidas = L(TarefasConcluidas, 200);
@@ -173,7 +182,7 @@ public class Resposta
         Build?.Arrumar();
         Desenho?.Arrumar();
         if (Veredito is { } x) (x.Resumo, x.AFavor, x.Contra) = (x.Resumo ?? "", L(x.AFavor, 5), L(x.Contra, 5));
-        if (Codigo is { } c) c.Linhas = L(c.Linhas, 1000);
+        if (Codigo is { } c) c.Linhas = c.Linhas?.Where(x => x != null).SelectMany(Escudeiro.Codigo.Limpar).ToList();
         if (Mapa is { } m) m.Pontos = L(m.Pontos?.Where(k => k != null && k.Nome != null && Math.Abs(k.X ?? 0) < 1e9 && Math.Abs(k.Y ?? 0) < 1e9).ToList(), 200);
         return this;
     }
@@ -188,7 +197,8 @@ public record Conversa(string Id, string Pergunta, Resposta Resposta, string? Es
 
 public class Tarefa { public string Texto { get; set; } = ""; public bool Feita { get; set; } }
 
-public enum EstadoIA { Desconectada, Ouvindo, Lendo }
+/// Parada = pegou a pergunta há tanto tempo que deve ter travado ou sido fechada.
+public enum EstadoIA { Desconectada, Ouvindo, Lendo, Parada }
 
 /// A pasta escolhida pelo usuário é a única ligação entre o app e a IA.
 public partial class Ponte
@@ -211,8 +221,8 @@ public partial class Ponte
     {
         Raiz = raiz;
         Directory.CreateDirectory(Path.Combine(raiz, ".escudeiro"));
-        Gravar(Path.Combine(raiz, ".escudeiro", "esperar.ps1"), Recurso("esperar.ps1"));
-        Gravar(Path.Combine(raiz, ".escudeiro", "entregar.ps1"), Recurso("entregar.ps1"));
+        Gravar(Path.Combine(raiz, ".escudeiro", "esperar.ps1"), Script("esperar.ps1"));
+        Gravar(Path.Combine(raiz, ".escudeiro", "entregar.ps1"), Script("entregar.ps1"));
         Gravar(Path.Combine(raiz, "PROMPT.md"), Prompt);
         // Permissões mínimas para o Claude Code. Se já houver um arquivo ali, é do usuário: não mexe.
         // Se for o nosso de uma versão anterior, sem mudanças, atualiza.
@@ -222,15 +232,16 @@ public partial class Ponte
     string Permissoes => Path.Combine(Raiz, ".claude", "settings.json");
 
     /// As instruções completas, que ficam na pasta.
-    public string Prompt => Recurso("PROMPT.md").Replace("{{PASTA}}", Raiz).Replace("{{VERSAO}}", Versao).Replace("{{IDIOMA}}", Escrita);
+    public string Prompt => Instrucoes.Replace("{{PASTA}}", Raiz).Replace("{{VERSAO}}", Versao);
 
-    /// Em que idioma a IA escreve. As instruções são uma só, em português: qualquer IA lê, e não há duas versões para manter iguais.
-    static string Escrita => Idioma.Atual == "en"
-        ? "**Write everything I read in English:** `texto`, titles, names, steps, tasks, suggestions, `unidade`, map and gear labels, comments and what you save in the memories. If I ask in another language, answer in that one. HudMate keeps these instructions in Portuguese; do not translate field names, file names, or the fixed values listed here for `tipo`, `cor`, `lado` and `estilo`, nor the memory heading \"Como se constrói\". Start the source line with \"Source:\"."
-        : "Escreva em português do Brasil. Se eu perguntar em outro idioma, responda nele.";
+    /// No idioma do jogador: ele pode abrir o arquivo e saber o que a IA dele está seguindo. Um teste cobra que as versões peçam o mesmo.
+    static string Instrucoes => Recurso(Idioma.Atual == "en" ? "PROMPT.en.md" : "PROMPT.md");
+
+    /// O que os scripts escrevem aparece no terminal da IA: cada [[texto]] sai no idioma do jogador.
+    internal static string Script(string nome) => System.Text.RegularExpressions.Regex.Replace(Recurso(nome), @"\[\[(.+?)\]\]", m => Tr(m.Groups[1].Value));
 
     /// Muda sozinha quando o texto ou o idioma muda. Vai em cada pergunta, para a IA saber que precisa reler.
-    public static string Versao => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes((Recurso("PROMPT.md") + Escrita).Replace("\r", ""))))[..8].ToLowerInvariant();
+    public static string Versao => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(Instrucoes.Replace("\r", ""))))[..8].ToLowerInvariant();
 
     /// O texto curto que o jogador cola na IA. O arquivo para onde ele aponta é regravado, caso tenha sido apagado ou mexido.
     public string Convite()
@@ -249,7 +260,7 @@ public partial class Ponte
     }
 
     // Grava ao lado e troca: quem lê nunca pega arquivo pela metade.
-    static void Gravar(string destino, string texto)
+    internal static void Gravar(string destino, string texto)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
         File.WriteAllText(destino + ".tmp", texto, new UTF8Encoding(false));
@@ -309,8 +320,8 @@ public partial class Ponte
         }
         if (!Directory.Exists(b)) { Directory.Move(a, b); return; }
 
-        var tarefas = Tarefas(para);
-        tarefas.AddRange(Tarefas(de).Where(t => !tarefas.Any(x => x.Texto.Equals(t.Texto, StringComparison.CurrentCultureIgnoreCase))));
+        var tarefas = LerTarefas(para);
+        tarefas.AddRange(LerTarefas(de).Where(t => !tarefas.Any(x => x.Texto.Equals(t.Texto, StringComparison.CurrentCultureIgnoreCase))));
         if (tarefas.Count > 0) SalvarTarefas(para, tarefas);
         foreach (var nome in new[] { "memoria.md", "jogo.md" })
         {
@@ -413,7 +424,7 @@ public partial class Ponte
 
     string Do(string jogo, params string[] resto) => Path.Combine([Raiz, NomeDePasta(jogo), .. resto]);
 
-    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? idDaBuild = null, List<string>? andamento = null, string? idDoDesenho = null, int quadros = 0, byte[]? imagem = null)
+    public string Perguntar(string jogo, string texto, string tipo, byte[]? jpg, string? idDaPlanta = null, string? idDoMapa = null, IReadOnlyList<PrintGuardado>? guardados = null, string? estilo = null, List<string>? comentarios = null, string? idDaBuild = null, List<string>? andamento = null, string? idDoDesenho = null, int quadros = 0, byte[]? imagem = null, string? jogador = null)
     {
         var id = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + (tipo == "participativo" ? Comentario : "");
         var g = NomeDePasta(jogo);
@@ -430,7 +441,7 @@ public partial class Ponte
             $"{g}/tarefas.json", $"{g}/memoria.md", idDaPlanta == null ? null : $"{g}/respostas/{idDaPlanta}.json",
             idDoMapa == null ? null : $"{g}/respostas/{idDoMapa}.json",
             guardados.Count == 0 ? null : [.. guardados.Select((x, i) => new PrintEnviado($"{g}/prints/{id}-{i + 1}.jpg", x.Quando.ToString("HH:mm:ss")))], Versao, estilo, comentarios, new PartidaDaPergunta(partida.Id, partida.Nome, nova), $"{g}/jogo.md",
-            idDaBuild == null ? null : $"{g}/respostas/{idDaBuild}.json", andamento is { Count: > 0 } ? andamento : null, idDoDesenho == null ? null : $"{g}/respostas/{idDoDesenho}.json", quadros == 0 ? null : quadros, imagem == null ? null : $"{g}/prints/{id}-imagem.jpg"), Json));
+            idDaBuild == null ? null : $"{g}/respostas/{idDaBuild}.json", andamento is { Count: > 0 } ? andamento : null, idDoDesenho == null ? null : $"{g}/respostas/{idDoDesenho}.json", quadros == 0 ? null : quadros, imagem == null ? null : $"{g}/prints/{id}-imagem.jpg", jogador), Json));
         return id;
     }
 
@@ -460,20 +471,21 @@ public partial class Ponte
         return File.Exists(f) ? f : null;
     }
 
-    /// Um campo fora do formato não pode esconder o resto da resposta.
+    /// Um campo fora do formato não pode esconder o resto da resposta. Campo repetido: vale o último que estiver certo.
     static Resposta? Aproveitar(string bruto)
     {
         try
         {
-            if (JsonNode.Parse(bruto, null, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) is not JsonObject o) return null;
+            using var d = JsonDocument.Parse(bruto, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            if (d.RootElement.ValueKind != JsonValueKind.Object) return null;
+            var bons = new Dictionary<string, JsonElement>();
             var ruins = new List<string>();
-            foreach (var nome in o.Select(k => k.Key).ToList())
-            {
-                try { new JsonObject { [nome] = o[nome]?.DeepClone() }.Deserialize<Resposta>(Json); }
-                catch (JsonException) { ruins.Add(nome); o.Remove(nome); }
-            }
-            if (ruins.Contains("texto") || o.Deserialize<Resposta>(Json) is not { } r) return null;
-            r.Texto = (r.Texto + Trf($"\n\nNão consegui mostrar: {string.Join(", ", ruins)}. Peça de novo para sua IA.")).Trim();
+            foreach (var c in d.RootElement.EnumerateObject())
+                try { JsonSerializer.Deserialize<Resposta>(JsonSerializer.Serialize(new Dictionary<string, JsonElement> { [c.Name] = c.Value }), Json); bons[c.Name] = c.Value; }
+                catch (JsonException) { ruins.Add(c.Name); }
+            ruins = [.. ruins.Distinct().Where(n => !bons.ContainsKey(n))];
+            if (ruins.Contains("texto") || JsonSerializer.Deserialize<Resposta>(JsonSerializer.Serialize(bons), Json) is not { } r) return null;
+            if (ruins.Count > 0) r.Texto = (r.Texto + Trf($"\n\nNão consegui mostrar: {string.Join(", ", ruins)}. Peça de novo para sua IA.")).Trim();
             return r;
         }
         catch (JsonException) { return null; }
@@ -484,11 +496,14 @@ public partial class Ponte
     {
         var f = Do(jogo, "respostas", id + ".json");
         if (!File.Exists(f)) return null;
-        // Resposta de verdade tem poucos KB. Arquivo enorme travaria a telinha no meio do jogo.
-        if (new FileInfo(f).Length > 512 * 1024) return new Resposta { Texto = Tr("A resposta veio grande demais para mostrar. Peça uma versão mais curta para sua IA.") };
         string bruto;
-        try { bruto = File.ReadAllText(f); }
-        catch (IOException) { return null; }
+        try
+        {
+            // Resposta de verdade tem poucos KB. Arquivo enorme travaria a telinha no meio do jogo.
+            if (new FileInfo(f).Length > 512 * 1024) return new Resposta { Texto = Tr("A resposta veio grande demais para mostrar. Peça uma versão mais curta para sua IA.") };
+            bruto = File.ReadAllText(f);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
         try
         {
             var r = JsonSerializer.Deserialize<Resposta>(bruto, Json);
@@ -530,8 +545,26 @@ public partial class Ponte
 
     public List<Tarefa> Tarefas(string jogo)
     {
-        try { return JsonSerializer.Deserialize<List<Tarefa>>(File.ReadAllText(Do(jogo, "tarefas.json")), Json) ?? []; }
-        catch (Exception e) when (e is IOException or JsonException) { return []; }
+        try { return LerTarefas(jogo); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// Para quem vai gravar por cima: arquivo preso é erro, não lista vazia.
+    List<Tarefa> LerTarefas(string jogo)
+    {
+        var f = Do(jogo, "tarefas.json");
+        if (LerTexto(f) is not { } texto) return [];
+        try { return [.. (JsonSerializer.Deserialize<List<Tarefa>>(texto, Json) ?? []).Where(t => t?.Texto != null)]; }
+        catch (JsonException) { File.Copy(f, f + ".ruim", true); return []; }
+    }
+
+    /// null = o arquivo não existe. Preso por outro programa, tenta de novo; se não soltar, é erro.
+    internal static string? LerTexto(string arquivo, int tentativas = 8)
+    {
+        for (int i = 0; ; i++)
+            try { return File.ReadAllText(arquivo); }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+            catch (Exception e) when (i < tentativas && (e is IOException or UnauthorizedAccessException)) { Thread.Sleep(25); }
     }
 
     public void SalvarTarefas(string jogo, List<Tarefa> t) => Gravar(Do(jogo, "tarefas.json"), JsonSerializer.Serialize(t, Json));
@@ -539,13 +572,41 @@ public partial class Ponte
     public void Mesclar(string jogo, Resposta r)
     {
         if (r.Tarefas is not { Count: > 0 } && r.TarefasConcluidas is not { Count: > 0 }) return;
-        var lista = Tarefas(jogo);
+        var lista = LerTarefas(jogo);
         Tarefa? Achar(string s) => lista.Find(t => t.Texto.Trim().Equals(s.Trim(), StringComparison.CurrentCultureIgnoreCase));
         foreach (var s in r.Tarefas ?? [])
             if (!string.IsNullOrWhiteSpace(s) && Achar(s) == null) lista.Add(new Tarefa { Texto = s.Trim() });
         foreach (var s in r.TarefasConcluidas ?? [])
             if (Achar(s) is { } t) t.Feita = true;
         SalvarTarefas(jogo, lista);
+    }
+
+    /// Nem uma planta 3D corrigida três vezes leva tanto.
+    static readonly TimeSpan Demais = TimeSpan.FromMinutes(12);
+
+    /// Perguntas que ficaram sem resposta quando o app fechou: a mais nova continua valendo, se for de agora há pouco. As outras
+    /// saem da fila, senão a IA gastaria do plano com o que ninguém mais espera.
+    public (string Jogo, string Id, DateTime Desde)? RetomarPendente()
+    {
+        var abertas = new List<(string Jogo, string Id, DateTime Desde)>();
+        foreach (var d in Directory.GetDirectories(Raiz).Select(d => Path.GetFileName(d)!).Where(d => Directory.Exists(Path.Combine(Raiz, d, "perguntas"))))
+            foreach (var id in Directory.GetFiles(Path.Combine(Raiz, d, "perguntas"), "*.json").Select(f => Path.GetFileNameWithoutExtension(f)))
+                if (id.Length >= 19 && DateTime.TryParseExact(id[..19], "yyyyMMdd-HHmmss-fff", null, System.Globalization.DateTimeStyles.None, out var quando) && !File.Exists(Path.Combine(Raiz, d, "respostas", id + ".json")))
+                    abertas.Add((d, id, quando));
+        var vale = abertas.Where(a => !EhComentario(a.Id) && DateTime.Now - a.Desde < TimeSpan.FromMinutes(10)).OrderBy(a => a.Id).Select(a => ((string, string, DateTime)?)a).LastOrDefault();
+        foreach (var a in abertas.Where(a => a != vale))
+            try { Cancelar(a.Jogo, a.Id); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return vale;
+    }
+
+    /// Parada à espera de pergunta, neste instante: não está no meio de nada.
+    public bool Escutando
+    {
+        get
+        {
+            try { return File.Exists(Sinal) && DateTime.UtcNow - File.GetLastWriteTimeUtc(Sinal) < TimeSpan.FromSeconds(8) && File.ReadAllText(Sinal).Trim() == "ouvindo"; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
     }
 
     /// O esperar.ps1 renova o sinal enquanto espera e grava o id quando entrega uma pergunta.
@@ -556,7 +617,7 @@ public partial class Ponte
             if (!File.Exists(Sinal)) return EstadoIA.Desconectada;
             var idade = DateTime.UtcNow - File.GetLastWriteTimeUtc(Sinal);
             var texto = File.ReadAllText(Sinal).Trim();
-            if (pendente != null && texto == pendente) return EstadoIA.Lendo;
+            if (pendente != null && texto == pendente) return idade < Demais ? EstadoIA.Lendo : EstadoIA.Parada;
             // Entre uma resposta e a próxima espera, a IA leva um tempo para voltar.
             return idade < TimeSpan.FromSeconds(texto == "ouvindo" ? 8 : 90) ? EstadoIA.Ouvindo : EstadoIA.Desconectada;
         }

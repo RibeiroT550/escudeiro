@@ -119,17 +119,21 @@ public class Desenho
         foreach (var f in Formas!)
         {
             var r = f.Caixa;
-            if (r.X < -0.01 || r.Y < -0.01 || r.Right > Largura + 0.01 || r.Bottom > Altura + 0.01) l.Add($"{f.Nome} passa do quadro de {Largura:0.#} x {Altura:0.#}");
+            if (r.X < -0.01 || r.Y < -0.01 || r.Right > Largura + 0.01 || r.Bottom > Altura + 0.01) l.Add(Trf($"{f.Nome} passa do quadro de {Largura:0.#} x {Altura:0.#}"));
         }
         double q = Escala(largura);
         var o = Origem(largura);
         var rs = Rotulos(largura);
-        foreach (var r in rs.Where(r => !r.Cabe)) l.Add($"o texto {r.Forma.Nome} não cabe na forma: aumente a forma, encurte o texto ou use uma forma do tipo texto ao lado");
+        foreach (var r in rs.Where(r => !r.Cabe)) l.Add(Trf($"o texto {r.Forma.Nome} não cabe na forma: aumente a forma, encurte o texto ou use uma forma do tipo texto ao lado"));
         for (int i = 0; i < rs.Count; i++)
             for (int j = i + 1; j < rs.Count; j++)
-                if (Rect.Intersect(rs[i].Onde, rs[j].Onde) is { IsEmpty: false, Width: > 2, Height: > 3 }) l.Add($"os textos {rs[i].Forma.Nome} e {rs[j].Forma.Nome} ficam um sobre o outro");
+                if (Rect.Intersect(rs[i].Onde, rs[j].Onde) is { IsEmpty: false, Width: > 2, Height: > 3 }) l.Add(Trf($"os textos {rs[i].Forma.Nome} e {rs[j].Forma.Nome} ficam um sobre o outro"));
         foreach (var s in Formas!.Where(f => f.Tipo is "seta" or "linha"))
-            foreach (var r in rs.Where(r => r.Forma != s && Cruza(s, r.Onde))) l.Add($"a {s.Tipo} {(string.IsNullOrWhiteSpace(s.Texto) ? $"que começa em ({s.Pontos![0][0]:0.#}, {s.Pontos[0][1]:0.#})" : s.Nome)} passa por cima do texto {r.Forma.Nome}: termine na borda da forma ou desvie com mais pontos");
+            foreach (var r in rs.Where(r => r.Forma != s && Cruza(s, r.Onde)))
+            {
+                var qual = string.IsNullOrWhiteSpace(s.Texto) ? Trf($"que começa em ({s.Pontos![0][0]:0.#}, {s.Pontos[0][1]:0.#})") : s.Nome;
+                l.Add(Trf($"a {s.Tipo} {qual} passa por cima do texto {r.Forma.Nome}: termine na borda da forma ou desvie com mais pontos"));
+            }
         return l;
 
         bool Cruza(Forma s, Rect r)

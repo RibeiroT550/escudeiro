@@ -10,11 +10,12 @@ $inicio = Get-Date
 $copia = Join-Path $PSScriptRoot 'print.jpg'
 Remove-Item -LiteralPath $copia -Force -ErrorAction SilentlyContinue
 while ($true) {
-    $abertas = foreach ($jogo in Get-ChildItem -LiteralPath $raiz -Directory) {
-        $dir = Join-Path $jogo.FullName 'perguntas'
-        if (-not (Test-Path -LiteralPath $dir)) { continue }
-        foreach ($p in Get-ChildItem -LiteralPath $dir -Filter '*.json') {
-            if (-not (Test-Path -LiteralPath (Join-Path $jogo.FullName "respostas\$($p.Name)"))) { $p }
+    # So as mais novas: isto roda durante a partida inteira, e o historico cresce sem parar.
+    $abertas = foreach ($jogo in [IO.Directory]::GetDirectories($raiz)) {
+        $dir = [IO.Path]::Combine($jogo, 'perguntas')
+        if (-not [IO.Directory]::Exists($dir)) { continue }
+        foreach ($p in ([IO.Directory]::GetFiles($dir, '*.json') | Sort-Object | Select-Object -Last 30)) {
+            if (-not [IO.File]::Exists([IO.Path]::Combine($jogo, 'respostas', [IO.Path]::GetFileName($p)))) { [IO.FileInfo]$p }
         }
     }
     $prox = $abertas | Sort-Object Name | Select-Object -First 1
@@ -33,7 +34,7 @@ while ($true) {
         exit 0
     }
     if ($Limite -gt 0 -and ((Get-Date) - $inicio).TotalSeconds -ge $Limite) {
-        [Console]::WriteLine('SEM_PERGUNTA')
+        [Console]::WriteLine('[[SEM_PERGUNTA]]')
         exit 0
     }
     Start-Sleep -Milliseconds 700

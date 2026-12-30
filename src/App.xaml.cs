@@ -20,6 +20,8 @@ public partial class App : Application
     Mutex? unico;
     Window? aviso;
     Participativo? participativo;
+    readonly ConversaLeve conversa;
+    public App() => conversa = new(() => cfg, () => ponte);
     string dados = "";
 
     protected override void OnStartup(StartupEventArgs e)
@@ -57,14 +59,36 @@ public partial class App : Application
         janelaAtalho = new HwndSource(new HwndSourceParameters("EscudeiroAtalho") { ParentWindow = new IntPtr(-3) });
         janelaAtalho.AddHook((IntPtr _, int msg, IntPtr w, IntPtr _, ref bool tratado) =>
         {
-            if (msg == 0x0312) { tratado = true; if (w == 2) AoGuardarPrint(); else AoAtalho(); }
+            if (msg == 0x0312) { tratado = true; if (w == 3) overlay?.ProximaEtapa(); else if (w == 4) overlay?.MudarAba(1); else if (w == 5) overlay?.MudarAba(-1); else if (w == 2) AoGuardarPrint(); else AoAtalho(); }
             return IntPtr.Zero;
         });
         CriarBandeja();
-        participativo = new Participativo(cfg, () => ponte) { Fotografar = h => overlay?.FotografarJogo(h), Quadro = h => overlay?.FotografarQuadro(h) };
+        // Sem isto, o jogador vê o terminal fechar e outro abrir, e parece defeito.
+        conversa.Trocou += () =>
+        {
+            aviso?.Close();
+            Mostrar(CriarAvisoCurto(Tr("Comecei uma conversa nova com a sua IA, para gastar menos: o terminal antigo fechou e outro abriu. O que ela anotou do jogo continua. A próxima resposta demora um pouco mais.")), 12);
+        };
+        conversa.Sugerir += () =>
+        {
+            aviso?.Close();
+            Mostrar(CriarAvisoCurto(Tr("A conversa com a sua IA já está comprida, e cada resposta gasta mais. Quando puder, comece uma nova: o que ela anotou do jogo continua na pasta.")), 12);
+        };
+        participativo = new Participativo(cfg, () => ponte) { Fotografar = h => overlay?.FotografarJogo(h), Quadro = h => Material.Pasta != null ? overlay?.FotografarJogo(h) : overlay?.FotografarQuadro(h), VaiPedir = conversa.Preparar };
+        var material = Material.Pasta is { } pm ? new Material(pm) : null;
+        participativo.Enviou += e => material?.Enviou(e);
+        participativo.Travou += (jogo, motivo) =>
+        {
+            try { File.AppendAllText(Path.Combine(dados, "erros.log"), $"{DateTime.Now:s} {jogo}: {motivo}\n\n"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            if (overlay == null || overlay.VendoComentarios) return;
+            overlay.ChamarParaAba();
+            aviso?.Close();
+            Mostrar(CriarAviso(jogo, motivo, Nativo.NomeAtalho(cfg.Atalho), overlay.NomeDoComentarista, overlay.Aberta, cfg), cfg.AvisoSegundos);
+        };
         participativo.Comentou += (jogo, id, r, noJogo) =>
         {
             overlay?.Comentario(jogo, id, r);
+            if (material != null) GuardarMaterial(material, jogo, id, r.Texto, noJogo);
             if (!noJogo || overlay?.VendoComentarios != false) return; // já apareceu na aba
             aviso?.Close();
             Mostrar(CriarAviso(jogo, r.Texto, Nativo.NomeAtalho(cfg.Atalho), overlay.NomeDoComentarista, overlay.Aberta, cfg), cfg.AvisoSegundos);
@@ -78,6 +102,7 @@ public partial class App : Application
         conferir.Start();
         if (Arg("--mudar-para") is { } novaPasta && cfg.Pasta != null && MudarPasta(cfg.Pasta) && LevarPara(novaPasta) is { } motivo) MessageBox.Show(motivo, "HudMate");
         bool pastaOk = cfg.Pasta != null && MudarPasta(cfg.Pasta);
+        if (pastaOk && ponte!.RetomarPendente() is { } aberta) overlay!.Retomar(aberta);
         bool atalhoOk = Registrar(cfg.Atalho);
         // Primeira vez: se o padrão já tem dono, fica com o próximo livre em vez de pedir ao usuário.
         if (!atalhoOk && cfg.Atalho == new Config().Atalho)
@@ -90,6 +115,7 @@ public partial class App : Application
         cfg.AtalhoOcupado = !atalhoOk;
         if (quieto && pastaOk && atalhoOk) return;
         AbrirAjustes();
+        if (cfg.Ilegivel) MessageBox.Show(Tr("Não consegui ler suas configurações, e elas voltaram ao padrão. Escolha de novo a pasta do HudMate: seus jogos continuam nela. O arquivo antigo ficou guardado como config.json.ruim."), "HudMate");
     }
 
     /// Veio do início do Windows: ninguém pediu para ver nada.
@@ -155,6 +181,39 @@ public partial class App : Application
         return true;
     }
 
+    /// Só com a telinha fixada: no resto do tempo a combinação é dos outros programas. 0x4000: segurar a tecla não pula vários passos.
+    void ValerProxima(bool fixada)
+    {
+        var h = janelaAtalho!.Handle;
+        string? Valer(int id, string a) { Nativo.UnregisterHotKey(h, id); return fixada && Pega(h, id, a) ? a : null; }
+        cfg.AtalhoProxima = Valer(3, cfg.AtalhoEtapa);
+        cfg.AbaDepois = Valer(4, cfg.AtalhoAbaDepois);
+        cfg.AbaAntes = Valer(5, cfg.AtalhoAbaAntes);
+    }
+
+    static bool Pega(IntPtr h, int id, string a)
+    {
+        try { var (mod, vk) = Nativo.LerAtalho(a); return Nativo.RegisterHotKey(h, id, mod | 0x4000, vk); }
+        catch (FormatException) { return false; } // configuração editada à mão
+    }
+
+    /// 3 = próximo passo, 4 = próxima aba, 5 = aba anterior.
+    bool MudarAtalhoFixada(int id, string novo)
+    {
+        var h = janelaAtalho!.Handle;
+        bool fixada = (cfg.AtalhoProxima ?? cfg.AbaDepois ?? cfg.AbaAntes) != null;
+        Nativo.UnregisterHotKey(h, id);
+        bool livre = Pega(h, id, novo);
+        Nativo.UnregisterHotKey(h, id);
+        if (livre)
+        {
+            if (id == 3) cfg.AtalhoEtapa = novo; else if (id == 4) cfg.AtalhoAbaDepois = novo; else cfg.AtalhoAbaAntes = novo;
+            cfg.Salvar();
+        }
+        if (fixada) ValerProxima(true);
+        return livre;
+    }
+
     bool MudarAtalho(string novo)
     {
         if (!Registrar(novo)) return false;
@@ -168,6 +227,7 @@ public partial class App : Application
     {
         try { ponte = new Ponte(pasta); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        if (cfg.Pasta != pasta) conversa.Esquecer();
         cfg.Pasta = pasta;
         cfg.Salvar();
         if (overlay != null) { overlay.TrocarPonte(ponte); return true; }
@@ -177,6 +237,9 @@ public partial class App : Application
         overlay.PedirRenomear = Renomear;
         overlay.SituacaoParticipa = j => participativo?.Situacao(j) ?? "";
         overlay.PedirComentario = j => participativo?.Comentar(j);
+        overlay.VaiPedir = conversa.Preparar;
+        overlay.RecadoDaConversa = () => conversa.Recado;
+        overlay.Fixou += ValerProxima;
         overlay.VaiTrocarPartida += j => participativo?.Esquecer(j);
         return true;
     }
@@ -192,6 +255,7 @@ public partial class App : Application
         cfg.Corrigir(de, para);
         cfg.Salvar();
         participativo?.Renomeado(de, para);
+        conversa.Renomeado(de, para);
         overlay.Renomeado(de, para);
         return null;
     }
@@ -223,7 +287,7 @@ public partial class App : Application
     {
         if (ajustes == null)
         {
-            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso(Tr("seu jogo"), Tr("Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado."), Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "HudMate" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); }, MudarIdioma = MudarIdioma };
+            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso(Tr("seu jogo"), Tr("Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado."), Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "HudMate" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); }, MudarIdioma = MudarIdioma, MudarAtalhoFixada = MudarAtalhoFixada, AbrirClaude = conversa.Comecar };
             ajustes.Closed += (_, _) => ajustes = null;
             ajustes.Show();
         }
@@ -284,6 +348,25 @@ public partial class App : Application
         Mostrar(CriarAviso(jogo, texto, Nativo.NomeAtalho(cfg.Atalho), cfg: cfg), cfg.AvisoSegundos);
     }
 
+    /// A foto espera o aviso, que ainda vai abrir, aparecer por inteiro.
+    void GuardarMaterial(Material m, string jogo, string id, string texto, bool noJogo)
+    {
+        var frente = Nativo.GetForegroundWindow();
+        var espera = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        espera.Tick += (_, _) =>
+        {
+            espera.Stop();
+            var tela = noJogo && Nativo.GetForegroundWindow() == frente ? Nativo.FotografarTela(frente, aviso is { } a ? new WindowInteropHelper(a).Handle : IntPtr.Zero) : null;
+            Task.Run(() =>
+            {
+                using var t = tela;
+                try { if (m.Chegou(jogo, id, texto) is { } d && t != null) File.WriteAllBytes(Path.Combine(d, "na-tela.jpg"), Nativo.Jpeg(t, 95)); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // o material nunca atrapalha a partida
+            });
+        };
+        espera.Start();
+    }
+
     void Mostrar(Window w, double segundos)
     {
         aviso = w;
@@ -311,6 +394,8 @@ public partial class App : Application
         texto = NumaLinha(texto);
         // O comentário só existe aqui e na aba; a resposta a uma pergunta o jogador abre inteira na telinha.
         int maximo = comentarista == null ? 220 : 320;
+        // Chamar o jogador pelo nome não tira espaço do que a mensagem tem a dizer.
+        if (cfg.NomeJogador.Trim() is { Length: > 0 } nome && texto.Contains(nome, StringComparison.CurrentCultureIgnoreCase)) maximo += nome.Length + 2;
         if (texto.Length > maximo) texto = texto[..maximo].TrimEnd() + "...";
         var p = new StackPanel();
         p.Children.Add(new TextBlock { Text = comentarista != null ? Trf($"{comentarista} em {jogo}") : Trf($"Resposta sobre {jogo}"), FontSize = Math.Max(13, letra * 0.72), FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
@@ -372,6 +457,14 @@ static class Amostras
         foreach (var aba in new[] { "resposta", "passos", "tarefas", "planta" }) { o.Preparar(aba, false); Foto(o.Raiz, Path.Combine(saida, aba + ".png")); }
         o.Preparar("mapa", false);
         foreach (var (e, nomeFoto) in new[] { (false, "mapa-print"), (true, "mapa-esboco") }) { o.PrepararMapa(e, 1); Foto(o.Raiz, Path.Combine(saida, nomeFoto + ".png")); }
+        o.PrepararMapa(false, 0);
+        o.PrepararZoomNoMapa(3);
+        Foto(o.Raiz, Path.Combine(saida, "mapa-zoom.png"));
+        o.Preparar("passos", false);
+        o.PrepararPassos(2);
+        Foto(o.Raiz, Path.Combine(saida, "passos-marcados.png"));
+        (cfg.AtalhoProxima, cfg.AbaDepois, cfg.AbaAntes) = (cfg.AtalhoEtapa, cfg.AtalhoAbaDepois, cfg.AtalhoAbaAntes);
+        foreach (var aba in new[] { "passos", "resposta", "planta", "mapa", "build" }) { o.Preparar(aba, true); Foto(o.Raiz, Path.Combine(saida, aba + "-fixado.png")); }
         o.Preparar("planta", false, 5);
         Foto(o.Raiz, Path.Combine(saida, "planta-area.png"));
         o.PrepararZoom(4);
@@ -404,6 +497,16 @@ static class Amostras
             Foto(o.Raiz, Path.Combine(saida, "imagem-fixada.png"));
             o.Preparar("imagem", false);
         }
+        o.PrepararResposta(new Resposta { Texto = Tr("Repare no sino da capela: ele toca sempre na mesma hora. O que mais muda na vila nesse momento?"), Solucao = Tr("- Espere o sino do meio-dia.\n- A sombra da torre aponta para a pedra solta.\n- Empurre a pedra: a passagem fica atrás dela.") });
+        Foto(o.Raiz, Path.Combine(saida, "pista.png"));
+        o.PrepararSolucao();
+        Foto(o.Raiz, Path.Combine(saida, "solucao.png"));
+        o.PrepararResposta(new Resposta { Texto = Tr("Pelo print, dá para plantar mais trigo. Para dizer quanto, preciso ver o que você tem guardado."), PedirTelas = [Tr("Depósito aberto"), Tr("Lista de moradores")] });
+        Foto(o.Raiz, Path.Combine(saida, "pedir-telas.png"));
+        o.PrepararResposta(new Resposta { Texto = "Cole no bloco programável e clique em **Check Code**.", Passos = ["a"], Codigo = new() { Titulo = "Portas do hangar", Linhas = ["public void Main(string argument)", "{", "    var portas = new List<IMyDoor>();", "    GridTerminalSystem.GetBlocksOfType(portas);", "    foreach (var p in portas)", "        p.OpenDoor();", "}"] } });
+        Foto(o.Raiz, Path.Combine(saida, "codigo.png"));
+        o.PrepararCopia();
+        Foto(o.Raiz, Path.Combine(saida, "codigo-copiado.png"));
         o.Preparar("tarefas", true);
         Foto(o.Raiz, Path.Combine(saida, "fixado.png"));
         o.Hide();

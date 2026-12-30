@@ -37,10 +37,14 @@ public partial class Ajustes : Window
         TextoVersao.Text = Tr("Versão ") + Apoio.Versao;
         CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho);
         CampoEscudeiro.Text = cfg.NomeEscudeiro;
+        CampoJogador.Text = cfg.NomeJogador;
+        MostrarAtalhosFixada();
+        ConversaNova.IsChecked = cfg.ConversaNova;
         MostrarDicaPrint();
         AvisarUsoComum();
-        AbrirClaude.Visibility = Ver(Claude.Achar() != null);
-        TextoClaude.Visibility = AbrirClaude.Visibility;
+        bool leve = Claude.Achar() != null;
+        ModoLeve.Visibility = TextoClaude.Visibility = Ver(leve);
+        if (leve) TituloIA.Text = Tr("2. Conecte a sua IA (escolha um jeito)");
         using var k = Registry.CurrentUser.OpenSubKey(Chave);
         Iniciar.IsChecked = k?.GetValue("Escudeiro") != null;
         Limpeza.IsChecked = cfg.LimpezaAutomatica;
@@ -68,6 +72,12 @@ public partial class Ajustes : Window
     public Action? MostrarExemplo { get; init; }
     /// null = trocou; senão, o motivo.
     public Func<string, string?>? MudarIdioma { get; init; }
+    /// Número do atalho (veja App) e a combinação.
+    public Func<int, string, bool>? MudarAtalhoFixada { get; init; }
+    /// null = abriu; senão, o que dizer.
+    public Func<string?>? AbrirClaude { get; init; }
+
+    void AoConversaNova(object s, RoutedEventArgs e) { cfg.ConversaNova = ConversaNova.IsChecked == true; cfg.Salvar(); }
 
     void MostrarAvisos()
     {
@@ -223,7 +233,7 @@ public partial class Ajustes : Window
 
     void Avisar(string s, bool ok) { Aviso.Text = s; Aviso.Foreground = (Brush)FindResource(ok ? "Acento" : "Alerta"); }
 
-    void AoCopiar(object s, RoutedEventArgs e) { Clipboard.SetText(ponte()?.Convite() ?? ""); Avisar(Tr("Copiado. Cole na sua IA."), true); }
+    void AoCopiar(object s, RoutedEventArgs e) { bool ok = Nativo.Copiar(ponte()?.Convite() ?? ""); Avisar(ok ? Tr("Copiado. Cole na sua IA.") : Tr("Não consegui copiar. Tente de novo."), ok); }
 
     void AoSaibaMais(object s, RoutedEventArgs e) => AbrirDetalhes(Detalhes.Visibility != Visibility.Visible);
 
@@ -235,9 +245,9 @@ public partial class Ajustes : Window
 
     bool AvisarUsoComum()
     {
-        var l = new[] { cfg.Atalho, cfg.AtalhoPrint }.Where(a => Nativo.UsoComum(a) != null).Select(a => $"{Nativo.NomeAtalho(a!)} ({Nativo.UsoComum(a)})").ToList();
+        var l = new[] { cfg.Atalho, cfg.AtalhoPrint, cfg.AtalhoEtapa, cfg.AtalhoAbaDepois, cfg.AtalhoAbaAntes }.Where(a => Nativo.UsoComum(a) != null).Select(a => $"{Nativo.NomeAtalho(a!)} ({Nativo.UsoComum(a)})").ToList();
         if (l.Count == 0) return false;
-        Dica(Trf($"Com o HudMate aberto, {string.Join(Tr(" e "), l)} {(l.Count == 1 ? Tr("para") : Tr("param"))} de funcionar nos outros programas. Prefira algo como Ctrl+Alt+G."), false);
+        Dica(Trf($"Com o HudMate aberto, {string.Join(Tr(" e "), l)} {(l.Count == 1 ? Tr("para") : Tr("param"))} de funcionar no jogo e nos outros programas. Prefira algo como Ctrl+Alt+G ou F8."), false);
         return true;
     }
 
@@ -245,7 +255,38 @@ public partial class Ajustes : Window
     {
         if (ponte() is not { } p) return;
         p.Convite(); // regrava as instruções, caso tenham sido mexidas
-        Avisar(Claude.Abrir(p.Raiz) ? Tr("Abri o Claude em outra janela. Se ele perguntar, confie na pasta.") : Tr("Não consegui abrir o Claude. Use Copiar prompt."), true);
+        var motivo = AbrirClaude == null ? Tr("Não consegui abrir. Use Copiar prompt.") : AbrirClaude();
+        AvisoLeve.Text = motivo ?? Tr("Aberto. Se ele perguntar, confie na pasta.");
+        AvisoLeve.Foreground = (Brush)FindResource(motivo == null ? "Acento" : "Alerta");
+    }
+
+    /// Trocados nos testes, para não usar a internet nem abrir o navegador.
+    public Func<Task<Version?>> Procurar { get; init; } = Apoio.UltimaVersao;
+    public Action<string> AbrirLink { get; init; } = Apoio.Abrir;
+    bool haNova;
+
+    async void AoProcurarAtualizacao(object s, RoutedEventArgs e)
+    {
+        if (haNova) { IrParaVersoes(); return; }
+        Atualizacao.IsEnabled = false;
+        AvisoVersao.Text = Tr("Procurando...");
+        var ultima = await Procurar();
+        Atualizacao.IsEnabled = true;
+        haNova = ultima > Version.Parse(Apoio.Versao);
+        if (haNova)
+        {
+            AvisoVersao.Text = Trf($"Saiu a versão {ultima}. A sua é a {Apoio.Versao}.");
+            AvisoVersao.Foreground = (Brush)FindResource("Acento");
+            Atualizacao.Content = Tr("Abrir página para baixar");
+        }
+        else if (ultima != null) AvisoVersao.Text = Trf($"Você já tem a versão mais nova ({Apoio.Versao}).");
+        else if (IsLoaded && IrParaVersoes()) AvisoVersao.Text = Trf($"Não consegui conferir daqui. Abri a página: a sua versão é a {Apoio.Versao}.");
+    }
+
+    bool IrParaVersoes()
+    {
+        try { AbrirLink(Apoio.LinkVersoes); return true; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { AvisoVersao.Text = Tr("Não consegui abrir o navegador. Procure por hudmate no GitHub."); return false; }
     }
 
     static Visibility Ver(bool sim) => sim ? Visibility.Visible : Visibility.Collapsed;
@@ -258,11 +299,23 @@ public partial class Ajustes : Window
         var m = Keyboard.Modifiers;
         if (m == ModifierKeys.None && k is < Key.F1 or > Key.F24) { Dica(Tr("Use Ctrl, Alt ou Shift junto, ou uma tecla F."), false); return; }
         var texto = (m.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") + (m.HasFlag(ModifierKeys.Alt) ? "Alt+" : "") + (m.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + k;
-        bool doPrint = s == CampoAtalhoPrint;
+        bool Fixada(int id) => MudarAtalhoFixada?.Invoke(id, texto) == true;
+        var todos = new (object Campo, string? Atual, Func<bool> Mudar)[]
+        {
+            (CampoAtalho, cfg.Atalho, () => mudarAtalho(texto)), (CampoAtalhoPrint, cfg.AtalhoPrint, () => mudarAtalhoPrint(texto)),
+            (CampoAtalhoEtapa, cfg.AtalhoEtapa, () => Fixada(3)), (CampoAbaDepois, cfg.AtalhoAbaDepois, () => Fixada(4)), (CampoAbaAntes, cfg.AtalhoAbaAntes, () => Fixada(5)),
+        };
         // Apertar a combinação que o próprio HudMate já usa no outro campo não é "outro programa".
-        if (texto == (doPrint ? cfg.Atalho : cfg.AtalhoPrint)) { Dica(Tr("Esse já é o outro atalho do HudMate."), false); return; }
-        if ((doPrint ? mudarAtalhoPrint : mudarAtalho)(texto)) { CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho); MostrarDicaPrint(); MostrarSituacao(); if (!AvisarUsoComum()) Dica(Tr("Atalho trocado."), true); }
+        if (todos.Any(t => t.Campo != s && t.Atual == texto)) { Dica(Tr("Esse já é o outro atalho do HudMate."), false); return; }
+        if (todos.First(t => t.Campo == s).Mudar()) { MostrarAtalhosFixada(); CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho); MostrarDicaPrint(); MostrarSituacao(); if (!AvisarUsoComum()) Dica(Tr("Atalho trocado."), true); }
         else Dica(Trf($"{Nativo.NomeAtalho(texto)} já é usado por outro programa."), false);
+    }
+
+    void MostrarAtalhosFixada()
+    {
+        CampoAtalhoEtapa.Text = Nativo.NomeAtalho(cfg.AtalhoEtapa);
+        CampoAbaDepois.Text = Nativo.NomeAtalho(cfg.AtalhoAbaDepois);
+        CampoAbaAntes.Text = Nativo.NomeAtalho(cfg.AtalhoAbaAntes);
     }
 
     void MostrarDicaPrint() => CampoAtalhoPrint.Text = cfg.AtalhoPrint is { } a ? Nativo.NomeAtalho(a) : Tr("Escolha um");
@@ -305,9 +358,10 @@ public partial class Ajustes : Window
 
     void AoNomear(object s, TextChangedEventArgs e)
     {
-        var nome = CampoEscudeiro.Text.Trim();
-        if (nome == cfg.NomeEscudeiro) return;
-        cfg.NomeEscudeiro = nome;
+        if (!IsInitialized || cfg == null) return;
+        var (dela, meu) = (CampoEscudeiro.Text.Trim(), CampoJogador.Text.Trim());
+        if ((s == CampoEscudeiro ? dela == cfg.NomeEscudeiro : meu == cfg.NomeJogador)) return;
+        if (s == CampoEscudeiro) cfg.NomeEscudeiro = dela; else cfg.NomeJogador = meu;
         cfg.Salvar();
     }
 

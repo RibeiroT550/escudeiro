@@ -28,11 +28,13 @@ public partial class Overlay
     {
         var l = new List<string>();
         if (Atual(AbaPlanta) is { Resposta.Planta: { Montavel: true } p } cp && Onde(cp.Id, 0) is > 0 and var e && e <= p.Etapas().Count)
-            l.Add($"planta: montando a etapa {e} de {p.Etapas().Count} ({NomesDa(p, e)})");
+            l.Add(Trf($"planta: montando a etapa {e} de {p.Etapas().Count} ({NomesDa(p, e)})"));
+        if (Atual(AbaPassos) is { Resposta.Passos: { Count: > 0 } ps } ca && Enumerable.Range(0, ps.Count).Where(i => cfg.Feito(ca.Id, i)).ToList() is { Count: > 0 } ok)
+            l.Add(Trf($"passos feitos: {string.Join(", ", ok.Select(i => i + 1))}, de {ps.Count}"));
         if (Atual(AbaBuild) is { Resposta.Build: { } b } cb)
         {
             if (b.Etapas is { Count: > 0 }) l.Add(b.PorNivel ? $"build: {b.Un} {Onde(cb.Id, b.Inicio)}" : $"build: {b.NomeDa(b.EtapaEm(Onde(cb.Id, b.Inicio)))}");
-            if (b.Equipamento is { Count: > 0 } eq) l.Add("equipamento pronto: " + (Prontos(cb.Id, eq) is { Count: > 0 } q ? string.Join(", ", q.Select(x => x.Espaco)) : "nenhum"));
+            if (b.Equipamento is { Count: > 0 } eq) l.Add(Tr("equipamento pronto: ") + (Prontos(cb.Id, eq) is { Count: > 0 } q ? string.Join(", ", q.Select(x => x.Espaco)) : Tr("nenhum")));
         }
         return l;
     }
@@ -249,7 +251,7 @@ public partial class Overlay
         if (b.Etapas is { } todas && etapa + 1 < todas.Count) resto.Add(Trf($"Próximo: {b.NomeDa(etapa + 1)}, {todas[etapa + 1].Resumo.TrimEnd('.')}"));
         if (falta != null) resto.Add(Trf($"Procure: {falta.Espaco}{(string.IsNullOrWhiteSpace(falta.Procure) ? "" : ", " + falta.Procure.Trim())}"));
         foreach (var r in resto) l.Children.Add(Linha(r, 13, "Texto2", false, 5));
-        l.Children.Add(Linha(Trf($"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer"), 12, "Texto2", false, 5));
+        l.Children.Add(Linha(ComoMexer(), 12, "Texto2", false, 5));
         Conteudo.Children.Add(l);
     }
 

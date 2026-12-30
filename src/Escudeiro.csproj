@@ -7,13 +7,15 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.24.0</Version>
+    <Version>0.27.0</Version>
     <AssemblyName>HudMate</AssemblyName>
     <Authors>Thiago Augusto Ribeiro</Authors>
     <Product>HudMate</Product>
     <Copyright>Copyright (C) 2026 Thiago Augusto Ribeiro</Copyright>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/RibeiroT550/hudmate</RepositoryUrl>
+    <!-- Versão de testes do autor: guarda as imagens de cada comentário. Nunca na versão publicada. -->
+    <DefineConstants Condition="'$(Material)' == 'true'">$(DefineConstants);MATERIAL</DefineConstants>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
   </PropertyGroup>
@@ -22,6 +24,7 @@
     <Using Remove="System.Drawing" />
     <Resource Include="Imagens\pix.png" />
     <EmbeddedResource Include="Pasta\PROMPT.md" LogicalName="PROMPT.md" />
+    <EmbeddedResource Include="Pasta\PROMPT.en.md" LogicalName="PROMPT.en.md" WithCulture="false" />
     <EmbeddedResource Include="Pasta\CONVITE.md" LogicalName="CONVITE.md" />
     <EmbeddedResource Include="Pasta\CONVITE.en.md" LogicalName="CONVITE.en.md" WithCulture="false" />
     <EmbeddedResource Include="Idiomas\en.json" LogicalName="en.json" WithCulture="false" />
