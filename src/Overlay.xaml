@@ -103,6 +103,10 @@
                 <TextBlock x:Name="TextoParticipa" FontSize="13" LineHeight="19" Foreground="{StaticResource Texto}" AutomationProperties.LiveSetting="Polite"/>
                 <WrapPanel x:Name="OpcoesParticipa" Margin="-2,6,0,0"/>
                 <TextBlock x:Name="CustoParticipa" FontSize="12.5" Foreground="{StaticResource Texto2}" Margin="0,4,0,0"/>
+                <StackPanel x:Name="PainelJanelas" Margin="0,8,0,0">
+                  <CheckBox x:Name="ComJanelas" Content="Comentar com outra janela na frente" FontSize="13" Click="AoComJanelas"/>
+                  <TextBlock Text="Ela aparece na imagem enviada à IA. Cuidado com conversas, como no Discord." FontSize="12.5" Foreground="{StaticResource Texto2}" Margin="0,2,0,0"/>
+                </StackPanel>
                 <WrapPanel x:Name="BotoesParticipa" Margin="0,10,0,-6">
                   <Button x:Name="ComentarAgora" Content="Comentar agora" Margin="0,0,8,6" Click="AoComentarAgora"/>
                   <Button x:Name="LigarParticipa" Margin="0,0,0,6" Click="AoLigarParticipa"/>

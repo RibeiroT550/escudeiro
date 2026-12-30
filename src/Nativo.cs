@@ -195,35 +195,68 @@ public static class Nativo
     }
 
     /// null também quando outra janela cobre o jogo: o print é da tela, e sairia o que estiver por cima.
-    public static byte[]? Fotografar(IntPtr h) => Coberto(h) ? null : Capturar(h);
-    public static byte[]? FotografarPequeno(IntPtr h) => Coberto(h) ? null : Capturar(h, Tira.LadoDoQuadro);
+    public static byte[]? Fotografar(IntPtr h) => Fotografar(h, false);
+    /// comJanelas = o jogador deixou que saia o que estiver por cima.
+    public static byte[]? Fotografar(IntPtr h, bool comJanelas, int max = 2560) => ForaDaTela(h, out var j) || !comJanelas && QuemTapa(j, NaFrenteDe(h, j)) != null ? null : Capturar(h, max);
+
+    /// O programa que está tapando o jogo; null = nenhum.
+    public static string? NaFrenteDoJogo(IntPtr h)
+    {
+        if (ForaDaTela(h, out var j) || QuemTapa(j, NaFrenteDe(h, j)) is not { } a) return null;
+        GetWindowThreadProcessId(a.Janela, out var pid);
+        var sb = new StringBuilder(512);
+        GetWindowText(a.Janela, sb, sb.Capacity);
+        return NomeDoJogo(Caminho(pid), sb.ToString());
+    }
 
     /// O que importa de uma janela que está na frente do jogo.
-    public record struct Acima(RECT R, bool Nossa = false, bool Visivel = true, bool Minimizada = false, bool Atravessavel = false, bool Escondida = false);
+    public record struct Acima(RECT R, bool Nossa = false, bool Visivel = true, bool Minimizada = false, bool Atravessavel = false, bool Escondida = false, bool SemImagem = false, double Parte = 1, IntPtr Janela = default);
 
-    static bool Coberto(IntPtr jogo) => !IsWindowVisible(jogo) || IsIconic(jogo) || !GetWindowRect(jogo, out var j) || Tapado(j, NaFrenteDe(jogo));
+    static bool ForaDaTela(IntPtr jogo, out RECT j) { j = default; return !IsWindowVisible(jogo) || IsIconic(jogo) || !GetWindowRect(jogo, out j); }
 
-    static IEnumerable<Acima> NaFrenteDe(IntPtr jogo)
+    [DllImport("user32")] static extern bool GetWindowDisplayAffinity(IntPtr h, out uint a);
+    [DllImport("user32")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint cor, out byte alfa, out uint f);
+    [StructLayout(LayoutKind.Sequential)] struct PONTO { public int X, Y; }
+    [DllImport("user32")] static extern IntPtr WindowFromPoint(PONTO p);
+    [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+
+    /// Não sai no print: a janela se tirou da captura, como fazem os gravadores, ou é toda transparente, como a da NVIDIA.
+    public static bool SemImagem(IntPtr h) => GetWindowDisplayAffinity(h, out var a) && a == 0x11 || GetLayeredWindowAttributes(h, out _, out var alfa, out var f) && (f & 2) != 0 && alfa == 0;
+
+    /// Quanto da área em comum está mesmo tapada, de 0 a 1. Uma moldura vazada ocupa a tela inteira e não tapa quase nada: nos vãos, o Windows acha o jogo.
+    public static double Parte(IntPtr jogo, RECT j, RECT r)
+    {
+        const int Lados = 9;
+        int l = Math.Max(j.L, r.L), t = Math.Max(j.T, r.T), larg = Math.Min(j.R, r.R) - l, alt = Math.Min(j.B, r.B) - t, tapados = 0;
+        if (larg <= 0 || alt <= 0) return 0;
+        for (int y = 0; y < Lados; y++)
+            for (int x = 0; x < Lados; x++)
+                if (GetAncestor(WindowFromPoint(new() { X = l + (2 * x + 1) * larg / (2 * Lados), Y = t + (2 * y + 1) * alt / (2 * Lados) }), 2) != jogo) tapados++;
+        return tapados / (double)(Lados * Lados);
+    }
+
+    static IEnumerable<Acima> NaFrenteDe(IntPtr jogo, RECT j)
     {
         for (var h = GetTopWindow(IntPtr.Zero); h != IntPtr.Zero && h != jogo; h = GetWindow(h, 2))
         {
             GetWindowThreadProcessId(h, out var pid);
             if (GetWindowRect(h, out var r))
-                yield return new(r, pid == Environment.ProcessId, IsWindowVisible(h), IsIconic(h), (GetLong(h, -20).ToInt64() & 0x20) != 0, DwmAtributo(h, 14, out int escondida, 4) == 0 && escondida != 0);
+                yield return new(r, pid == Environment.ProcessId, IsWindowVisible(h), IsIconic(h), (GetLong(h, -20).ToInt64() & 0x20) != 0, DwmAtributo(h, 14, out int escondida, 4) == 0 && escondida != 0, SemImagem(h), IsWindowVisible(h) ? Parte(jogo, j, r) : 1, h);
         }
     }
 
-    /// As nossas não contam, nem camadas que deixam o clique passar (contador de FPS, gravador) ou janelas que o Windows esconde.
-    public static bool Tapado(RECT j, IEnumerable<Acima> janelas)
+    /// As nossas não contam, nem camadas que deixam o clique passar (contador de FPS, gravador), que não têm imagem ou que o Windows esconde.
+    public static Acima? QuemTapa(RECT j, IEnumerable<Acima> janelas)
     {
         double area = Math.Max(1.0, (double)(j.R - j.L) * (j.B - j.T));
-        foreach (var (r, nossa, visivel, minimizada, atravessavel, escondida) in janelas)
+        foreach (var x in janelas)
         {
-            if (nossa || !visivel || minimizada || atravessavel || escondida) continue;
+            if (x.Nossa || !x.Visivel || x.Minimizada || x.Atravessavel || x.Escondida || x.SemImagem) continue;
+            var r = x.R;
             double l = Math.Min(j.R, r.R) - Math.Max(j.L, r.L), a = Math.Min(j.B, r.B) - Math.Max(j.T, r.T);
-            if (l > 0 && a > 0 && l * a / area > 0.1) return true;
+            if (l > 0 && a > 0 && l * a * x.Parte / area > 0.1) return x;
         }
-        return false;
+        return null;
     }
 
     /// false = outro programa está usando a área de transferência.
@@ -291,11 +324,22 @@ public static class Nativo
         return true;
     }
 
-    internal static byte[] Jpeg(Bitmap b)
+    /// O monitor inteiro, com este aviso incluído. Só para o material de divulgação.
+    public static Bitmap? FotografarTela(IntPtr janela, IntPtr aviso)
+    {
+        var r = System.Windows.Forms.Screen.FromHandle(janela).Bounds;
+        var b = new Bitmap(r.Width, r.Height, PixelFormat.Format24bppRgb);
+        if (aviso != IntPtr.Zero) { ForaDaCaptura(aviso, false); DwmFlush(); DwmFlush(); }
+        try { using var g = Graphics.FromImage(b); g.CopyFromScreen(r.Left, r.Top, 0, 0, b.Size); return b; }
+        catch (System.ComponentModel.Win32Exception) { b.Dispose(); return null; }
+        finally { if (aviso != IntPtr.Zero) ForaDaCaptura(aviso, true); }
+    }
+
+    internal static byte[] Jpeg(Bitmap b, long qualidade = 88)
     {
         using var m = new MemoryStream();
         using var p = new EncoderParameters(1);
-        p.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 88L);
+        p.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, qualidade);
         b.Save(m, ImageCodecInfo.GetImageEncoders().First(e => e.FormatID == ImageFormat.Jpeg.Guid), p);
         return m.ToArray();
     }

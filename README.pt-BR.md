@@ -101,7 +101,7 @@ A versão 0.24.0 foi assinada antes de o repositório mudar de nome: nela, use `
 - Perguntas, prints e respostas ficam na pasta que você escolheu. **A IA que você usa recebe os prints que você enviar**, e vale a política de privacidade dela.
 - O atalho captura a janela que estiver na frente, e o print é renovado quando você volta para a telinha ou faz outra pergunta. Os guardados ficam só na memória até você perguntar. Confira a miniatura antes de perguntar e desmarque "Enviar print" se não quiser mandar.
 - A imagem que você abrir do PC fica só na memória. Se marcar para enviar, vai uma cópia sem os dados escondidos do arquivo, como o local de uma foto.
-- O modo Participativo, se você ligar, olha a tela daquele jogo de tempos em tempos (a cada 5 a 30 segundos) e envia para a sua IA uma imagem com alguns desses momentos. Os quadros ficam só na memória, e a imagem é apagada depois do comentário. Evite em jogos com chat aberto ou dados pessoais na tela.
+- O modo Participativo, se você ligar, olha a tela daquele jogo de tempos em tempos (a cada 5 a 30 segundos) e envia para a sua IA uma imagem com alguns desses momentos. Os quadros ficam só na memória, e a imagem é apagada depois do comentário. Com outra janela na frente do jogo, ele não olha e avisa, a menos que você permita na aba: aí essa janela sai na imagem. Evite em jogos com chat aberto ou dados pessoais na tela.
 - **Limpeza automática:** vão para a Lixeira os prints com mais de 30 dias e, se passarem de 500 MB no total, os mais antigos. Já vem ligada, e dá para desligar em "Meus jogos". Respostas, plantas e tarefas ficam.
 
 ## Segurança

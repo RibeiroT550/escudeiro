@@ -18,10 +18,17 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     public Func<IntPtr, byte[]?> Fotografar { get; init; } = Nativo.Fotografar;
     /// Já reduzido, para pesar menos no jogo.
     public Func<IntPtr, byte[]?>? Quadro { get; init; }
+    /// Quem está tapando o jogo.
+    public Func<IntPtr, string?> Tapando { get; init; } = Nativo.NaFrenteDoJogo;
     public Func<DateTime> Agora { get; init; } = () => DateTime.Now;
 
     /// Jogo, id, resposta e se o jogador ainda está nele (senão, só fica no histórico).
     public event Action<string, string, Resposta, bool>? Comentou;
+
+    /// Jogo e motivo de não ter conseguido olhar. Uma vez por motivo: repetir a cada minuto seria pior que o silêncio.
+    public event Action<string, string>? Travou;
+    readonly HashSet<string> avisados = [];
+    public event Action<Material.Envio>? Enviou;
 
     string? ultimoEstilo;
 
@@ -94,6 +101,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     readonly Dictionary<string, List<string>> ditos = [];
 
     string nota = "";
+    bool tapado;
     double Alvo => Math.Clamp(cfg.ParticipaMinutos, 2, 120) * 60;
 
     /// Para o jogador saber por que ainda não veio nada.
@@ -104,6 +112,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         if (esperando is { } e) return e.Jogo == jogo ? Tr("Olhando a partida. O comentário já vem.") : Trf($"Olhando {e.Jogo} primeiro.");
         var estado = p.Estado(null);
         if (estado == EstadoIA.Desconectada) return Tr("Começa quando sua IA se conectar.");
+        if (tapado && cfg.ParticipaComJanelas) (tapado, nota) = (false, "");
         int s = (int)Math.Ceiling(Alvo - (atual == jogo ? jogado : 0));
         return nota + (s <= 0 ? Tr("Esperando sua IA terminar o que está fazendo.") : Trf($"Próximo comentário em {s / 60}:{s % 60:00}. O tempo só conta enquanto você joga."));
     }
@@ -159,10 +168,14 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         if (jpg == null) // coberto ou preto: tenta daqui a um minuto
         {
             jogado = Alvo - 60;
-            nota = Tr("Não consegui ver o jogo. Deixe-o em tela cheia sem bordas e sem janelas na frente. ");
+            var quem = cfg.ParticipaComJanelas ? null : Tapando(j.Janela);
+            tapado = quem != null;
+            nota = tapado ? Trf($"{quem} está na frente do jogo. Não olhei, para não mostrar essa janela à sua IA. Para permitir, marque \"Comentar com outra janela na frente\" na aba. ")
+                : Tr("Não consegui ver o jogo. Deixe-o em tela cheia sem bordas. ");
+            if (!pedido && avisados.Add($"{j.Nome}/{quem}")) Travou?.Invoke(j.Nome, nota.Trim());
             return false;
         }
-        jogado = 0;
+        (jogado, tapado) = (0, false);
         var marca = Nativo.Assinatura(jpg);
         // Pausado ou parado no menu: não há nada novo para comentar, e cada comentário gasta da IA do jogador.
         if (!pedido && anterior != null && Nativo.Diferenca(anterior, marca) < 1) { nota = Tr("A cena não mudou, então pulei uma vez. "); Zerar(); return false; }
@@ -170,6 +183,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         var antes = Momentos(marca);
         Array.Clear(pedacos);
         olharEm = 0;
+        var agora = jpg;
         if (antes.Count > 0) jpg = Tira.Montar(antes, jpg, Agora());
         try
         {
@@ -178,6 +192,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
             ultimoEstilo = estilo;
             esperando = (j.Nome, id, Agora(), pedido);
             nota = "";
+            Enviou?.Invoke(new(j.Nome, id, antes, agora, jpg));
             return true;
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { nota = Tr("Não consegui gravar na pasta. "); return false; } // tenta no próximo intervalo

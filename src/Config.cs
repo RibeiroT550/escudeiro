@@ -17,6 +17,8 @@ public class Config
     /// Modo Participativo: vazio = desligado. É por jogo, porque tira prints sozinho.
     public List<string> ParticipaEm { get; set; } = [];
     public int ParticipaMinutos { get; set; } = 10;
+    /// O jogador deixou comentar com outra janela na frente, e ela sai na imagem.
+    public bool ParticipaComJanelas { get; set; }
     /// Um ou mais; cada comentário usa o próximo.
     public List<string> ParticipaEstilos { get; set; } = ["analise", "dica", "humor"];
     /// Até a 0.11 era um só.

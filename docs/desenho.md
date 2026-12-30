@@ -223,3 +223,12 @@ Veio de uma revisão das 23 telas e de uma partida real de Space Haven.
 - **A leitura fica onde estava** ao fixar ou reabrir. Só volta ao topo quando o conteúdo muda.
 - **Modo leve sem o `CLAUDE.md` pessoal** (`claudeMdExcludes`, por `--settings`). Numa chamada mínima, a abertura caiu de 10.610 para 7.157 tokens.
 - **Procurar atualização só no clique** (pedido do autor). É a única vez que o app usa a internet: lê para onde `releases/latest` aponta, sem API e sem cookies, e compara o número. Não baixa nem instala; a página aberta é sempre a fixa no código. Se não conseguir, abre a página.
+
+## Versão 0.25.1 (2026-12-29): o Participativo não emudece mais com algo na frente
+
+Num vídeo do autor, com o Screenpresso gravando o American Truck Simulator, nenhum comentário saiu em 14 minutos: o app achava que havia uma janela por cima.
+
+- **Só tapa o que aparece por cima.** Não conta janela toda transparente (a da NVIDIA fica sempre aberta), janela que se tirou da captura, nem moldura vazada: em 81 pontos, o app pergunta ao Windows qual janela está ali. Vale também para o print da pergunta.
+- **Diz qual programa está na frente,** na aba, no `erros.log` e num aviso sobre o jogo, uma vez por programa. Antes, só sabia quem abria a aba.
+- **Permissão para comentar com outra janela na frente** (pedido do autor), desligada de fábrica, na aba. A janela sai na imagem, então quem decide é o jogador. Vale só para o Participativo. Com o Discord em foco o tempo continua parado: só conta com o jogo em foco.
+- **Versão de testes do autor** (`-p:Material=true`, ou `gerar.py --testes`): guarda em `Vídeos/HudMate-material` os momentos, a imagem enviada, o texto e a tela com o comentário aberto. Os momentos ficam grandes, em vez de reduzidos. A versão pública não tem a pasta, e um teste cobra isso.

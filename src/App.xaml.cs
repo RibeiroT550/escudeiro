@@ -61,10 +61,21 @@ public partial class App : Application
             return IntPtr.Zero;
         });
         CriarBandeja();
-        participativo = new Participativo(cfg, () => ponte) { Fotografar = h => overlay?.FotografarJogo(h), Quadro = h => overlay?.FotografarQuadro(h) };
+        participativo = new Participativo(cfg, () => ponte) { Fotografar = h => overlay?.FotografarJogo(h), Quadro = h => Material.Pasta != null ? overlay?.FotografarJogo(h) : overlay?.FotografarQuadro(h) };
+        var material = Material.Pasta is { } pm ? new Material(pm) : null;
+        participativo.Enviou += e => material?.Enviou(e);
+        participativo.Travou += (jogo, motivo) =>
+        {
+            try { File.AppendAllText(Path.Combine(dados, "erros.log"), $"{DateTime.Now:s} {jogo}: {motivo}\n\n"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            if (overlay == null || overlay.VendoComentarios) return;
+            overlay.ChamarParaAba();
+            aviso?.Close();
+            Mostrar(CriarAviso(jogo, motivo, Nativo.NomeAtalho(cfg.Atalho), overlay.NomeDoComentarista, overlay.Aberta, cfg), cfg.AvisoSegundos);
+        };
         participativo.Comentou += (jogo, id, r, noJogo) =>
         {
             overlay?.Comentario(jogo, id, r);
+            if (material != null) GuardarMaterial(material, jogo, id, r.Texto, noJogo);
             if (!noJogo || overlay?.VendoComentarios != false) return; // já apareceu na aba
             aviso?.Close();
             Mostrar(CriarAviso(jogo, r.Texto, Nativo.NomeAtalho(cfg.Atalho), overlay.NomeDoComentarista, overlay.Aberta, cfg), cfg.AvisoSegundos);
@@ -284,6 +295,25 @@ public partial class App : Application
     {
         aviso?.Close();
         Mostrar(CriarAviso(jogo, texto, Nativo.NomeAtalho(cfg.Atalho), cfg: cfg), cfg.AvisoSegundos);
+    }
+
+    /// A foto espera o aviso, que ainda vai abrir, aparecer por inteiro.
+    void GuardarMaterial(Material m, string jogo, string id, string texto, bool noJogo)
+    {
+        var frente = Nativo.GetForegroundWindow();
+        var espera = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        espera.Tick += (_, _) =>
+        {
+            espera.Stop();
+            var tela = noJogo && Nativo.GetForegroundWindow() == frente ? Nativo.FotografarTela(frente, aviso is { } a ? new WindowInteropHelper(a).Handle : IntPtr.Zero) : null;
+            Task.Run(() =>
+            {
+                using var t = tela;
+                try { if (m.Chegou(jogo, id, texto) is { } d && t != null) File.WriteAllBytes(Path.Combine(d, "na-tela.jpg"), Nativo.Jpeg(t, 95)); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // o material nunca atrapalha a partida
+            });
+        };
+        espera.Start();
     }
 
     void Mostrar(Window w, double segundos)

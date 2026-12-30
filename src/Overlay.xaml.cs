@@ -470,6 +470,18 @@ public partial class Overlay : Window
         Mostrar();
     }
 
+    void AoComJanelas(object s, RoutedEventArgs e)
+    {
+        cfg.ParticipaComJanelas = ComJanelas.IsChecked == true;
+        cfg.Salvar();
+        recado = default;
+        MostrarSituacao();
+    }
+
+    /// Um aviso mandou o jogador para a aba: se ele abrir a telinha logo depois, é ela que aparece.
+    bool chamado;
+    public void ChamarParaAba() => (chamado, ultimo) = (true, DateTime.Now);
+
     void AoComentarAgora(object s, RoutedEventArgs e)
     {
         var motivo = PedirComentario?.Invoke(jogo);
@@ -526,6 +538,8 @@ public partial class Overlay : Window
         if (PainelParticipa.Visibility != Visibility.Visible) return;
         BotoesParticipa.Visibility = OpcoesParticipa.Visibility = CustoParticipa.Visibility = Ver(!navegador);
         ComentarAgora.Visibility = Ver(sim);
+        PainelJanelas.Visibility = Ver(sim && !navegador);
+        ComJanelas.IsChecked = cfg.ParticipaComJanelas;
         if (navegador) { TextoParticipa.Text = Tr("O modo Participativo não funciona em navegadores, porque mandaria para a IA qualquer página aberta."); return; }
         LigarParticipa.Content = sim ? Tr("Desligar") : Tr("Ligar neste jogo");
         LigarParticipa.Style = (Style)FindResource(sim ? "Botao" : "Principal");
@@ -574,9 +588,9 @@ public partial class Overlay : Window
 
     public bool Aberta => modo == Modo.Aberto;
 
-    public byte[]? FotografarJogo(IntPtr h) => SemTelinha(() => Fotografar(h));
+    public byte[]? FotografarJogo(IntPtr h) => SemTelinha(() => cfg.ParticipaComJanelas ? Nativo.Fotografar(h, true) : Fotografar(h));
 
-    public byte[]? FotografarQuadro(IntPtr h) => SemTelinha(() => Nativo.FotografarPequeno(h));
+    public byte[]? FotografarQuadro(IntPtr h) => SemTelinha(() => Nativo.Fotografar(h, cfg.ParticipaComJanelas, Tira.LadoDoQuadro));
 
     /// A telinha pode estar na frente: some do print, não da tela.
     T SemTelinha<T>(Func<T> f)
@@ -743,7 +757,8 @@ public partial class Overlay : Window
         MostrarPrint();
         if (mudou) Carregar(novo.Nome);
         // Acabou de aparecer um comentário por cima do jogo: quem abre agora quer lê-lo.
-        if (novos > 0 && (DateTime.Now - ultimo).TotalSeconds < 20) AbaComentarios.IsChecked = true;
+        if ((novos > 0 || chamado) && (DateTime.Now - ultimo).TotalSeconds < Math.Max(20, cfg.AvisoSegundos)) AbaComentarios.IsChecked = true;
+        chamado = false;
         MudarModo(Modo.Aberto);
         Verificar();
     }

@@ -749,6 +749,53 @@ public class PonteTestes : IDisposable
     }
 
     [Fact]
+    public void Janela_na_frente_avisa_uma_vez_e_o_jogador_pode_permitir()
+    {
+        var ponte = new Ponte(dir);
+        var sinal = Path.Combine(dir, ".escudeiro", "ia.txt");
+        var cfg = new Config { ParticipaMinutos = 2, ParticipaEm = ["Jogo X"] };
+        using var b = new System.Drawing.Bitmap(64, 36);
+        using var mem = new MemoryStream();
+        b.Save(mem, System.Drawing.Imaging.ImageFormat.Jpeg);
+        string? quem = "Discord";
+        var avisos = new List<string>();
+        var enviados = new List<Material.Envio>();
+        var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo("Jogo X", IntPtr.Zero, null), Tapando = _ => quem, Fotografar = _ => quem == null || cfg.ParticipaComJanelas ? mem.ToArray() : null };
+        m.Travou += (_, motivo) => avisos.Add(motivo);
+        m.Enviou += enviados.Add;
+        void Jogar(int min) { for (int i = 0; i < min * 12; i++) { File.WriteAllText(sinal, "ouvindo"); m.Passo(5, false); } }
+
+        Jogar(6);
+        Assert.Contains("Discord", Assert.Single(avisos)); // uma vez só, e diz quem é
+        Assert.Contains("Discord", m.Situacao("Jogo X"));
+        Assert.Contains("Discord", m.Comentar(new Jogo("Jogo X", IntPtr.Zero, null)));
+        quem = "Steam";
+        Jogar(2);
+        Assert.Contains("Steam", avisos[^1]); // outro motivo, outro aviso
+        Assert.Equal(2, avisos.Count);
+        Assert.Empty(enviados);
+        cfg.ParticipaComJanelas = true;
+        Assert.DoesNotContain("Steam", m.Situacao("Jogo X"));
+        Jogar(2);
+        Assert.Single(enviados);
+        Assert.Equal(2, avisos.Count);
+    }
+
+    [Fact]
+    public void Material_guarda_o_que_gerou_o_comentario()
+    {
+        Assert.Null(Material.Pasta); // a versão pública não guarda nada
+        var m = new Material(Path.Combine(dir, "material"));
+        Assert.Null(m.Chegou("Jogo X", "1-c", "a"));
+        m.Enviou(new("Jogo X", "1-c", [new([1], DateTime.Now), new([2], DateTime.Now)], [3], [4]));
+        Assert.Null(m.Chegou("Jogo X", "outro-c", "a"));
+        var d = m.Chegou("Jogo X", "1-c", "Que muro torto!")!;
+        Assert.Equal(["comentario.txt", "enviado-para-a-ia.jpg", "momento-1.jpg", "momento-2.jpg", "momento-final.jpg"], Directory.GetFiles(d).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("Que muro torto!", File.ReadAllText(Path.Combine(d, "comentario.txt")));
+        Assert.Null(m.Chegou("Jogo X", "1-c", "a")); // só uma vez
+    }
+
+    [Fact]
     public void Renomear_leva_o_participativo()
     {
         var c = new Config { ParticipaEm = ["A"] };
@@ -1341,7 +1388,7 @@ public class PonteTestes : IDisposable
     {
         static Nativo.RECT R(int l, int t, int r, int b) => new() { L = l, T = t, R = r, B = b };
         var jogo = R(0, 0, 1000, 1000);
-        bool Tapado(params Nativo.Acima[] j) => Nativo.Tapado(jogo, j);
+        bool Tapado(params Nativo.Acima[] j) => Nativo.QuemTapa(jogo, j) != null;
         var conversa = new Nativo.Acima(R(100, 100, 600, 600));
         Assert.False(Tapado());
         Assert.True(Tapado(conversa));
@@ -1353,6 +1400,9 @@ public class PonteTestes : IDisposable
         Assert.False(Tapado(conversa with { Minimizada = true }));
         Assert.False(Tapado(conversa with { Atravessavel = true }));
         Assert.False(Tapado(conversa with { Escondida = true }));
+        Assert.False(Tapado(conversa with { SemImagem = true })); // gravador, NVIDIA
+        Assert.False(Tapado(conversa with { Parte = 0.2 })); // moldura vazada: 25% da tela, mas só um quinto dela tapa
+        Assert.Equal(new IntPtr(2), Nativo.QuemTapa(jogo, [new(R(0, 0, 50, 50), Janela: 1), conversa with { Janela = 2 }])!.Value.Janela);
         Assert.Null(Nativo.Fotografar(IntPtr.Zero)); // janela que não existe conta como coberta
     }
 

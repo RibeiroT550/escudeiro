@@ -32,6 +32,46 @@ public class TelinhaTestes
 
     static Planta Casa() => new() { Largura = 40, Altura = 20, Areas = [new() { Nome = "Sala", Largura = 21, Altura = 20 }, new() { Nome = "Cozinha", X = 20, Largura = 20, Altura = 20 }] };
 
+    /// Com janelas de verdade: o que o gravador e a NVIDIA põem por cima do jogo não pode contar como tampa.
+    [Fact]
+    public void So_tapa_o_jogo_o_que_aparece_por_cima() => NaTela(() =>
+    {
+        static Window Janela(Brush fundo) => new()
+        {
+            Left = -9000, Top = 0, Width = 400, Height = 300, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowActivated = false, ShowInTaskbar = false,
+            Background = fundo,
+        };
+        static IntPtr H(Window w) => new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        var jogo = Janela(Brushes.Green);
+        // Recortada, e não com fundo transparente: fora da tela, o Windows não desenha esta última, e ela contaria inteira.
+        using var moldura = new System.Windows.Forms.Form { FormBorderStyle = System.Windows.Forms.FormBorderStyle.None, StartPosition = System.Windows.Forms.FormStartPosition.Manual, ShowInTaskbar = false };
+        var cheia = Janela(Brushes.Blue);
+        using var apagada = new System.Windows.Forms.Form { ShowInTaskbar = false, Opacity = 0 };
+        try
+        {
+            jogo.Show(); jogo.UpdateLayout();
+            Nativo.GetWindowRect(H(jogo), out var r);
+            Assert.Equal(0, Nativo.Parte(H(jogo), r, r));
+            moldura.SetBounds(r.L, r.T, r.R - r.L, r.B - r.T);
+            moldura.Region = new(new System.Drawing.Rectangle(0, 0, moldura.Width, 5));
+            Nativo.NuncaAtiva(moldura.Handle);
+            moldura.Show();
+            moldura.SetBounds(r.L, r.T, r.R - r.L, r.B - r.T);
+            Nativo.SetWindowPos(moldura.Handle, Nativo.NoTopo, 0, 0, 0, 0, 0x0013); // por cima, sem mexer nem ativar
+            Nativo.SetWindowPos(H(jogo), Nativo.NoTopo, 0, 0, 0, 0, 0x0013);
+            Nativo.SetWindowPos(moldura.Handle, Nativo.NoTopo, 0, 0, 0, 0, 0x0013);
+            Assert.InRange(Nativo.Parte(H(jogo), r, r), 0, 0.05);
+            cheia.Topmost = true;
+            cheia.Show();
+            Assert.Equal(1, Nativo.Parte(H(jogo), r, r));
+            Assert.False(Nativo.SemImagem(H(cheia)));
+            Nativo.ForaDaCaptura(H(cheia), true);
+            Assert.True(Nativo.SemImagem(H(cheia)));
+            Assert.True(Nativo.SemImagem(apagada.Handle));
+        }
+        finally { cheia.Close(); jogo.Close(); }
+    });
+
     [Fact]
     public void Gestos_na_planta() => NaTela(() =>
     {

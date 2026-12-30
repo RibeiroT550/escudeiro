@@ -103,7 +103,7 @@ Version 0.24.0 was signed before the repository was renamed: for that one, use `
 - Questions, screenshots and answers stay in the folder you chose. **The AI you use receives the screenshots you send**, and its own privacy policy applies.
 - The shortcut captures the window in front, and the screenshot is renewed when you return to the overlay or ask another question. Saved ones stay only in memory until you ask. Check the thumbnail before asking and uncheck "Send screenshot" if you don't want to send it.
 - An image you open from your PC stays only in memory. If you check it to be sent, a copy goes without the file's hidden data, such as where a photo was taken.
-- Companion mode, if you turn it on, looks at that game's screen from time to time (every 5 to 30 seconds) and sends your AI an image with some of those moments. The frames stay only in memory, and the image is deleted after the comment. Avoid it in games with an open chat or personal data on screen.
+- Companion mode, if you turn it on, looks at that game's screen from time to time (every 5 to 30 seconds) and sends your AI an image with some of those moments. The frames stay only in memory, and the image is deleted after the comment. If another window is in front of the game, it doesn't look and tells you, unless you allow it in the tab: then that window shows up in the image. Avoid it in games with an open chat or personal data on screen.
 - **Automatic cleanup:** screenshots older than 30 days go to the Recycle Bin and, if they take more than 500 MB in total, so do the oldest ones. It is on by default, and you can turn it off in "My games". Answers, plans and tasks stay.
 
 ## Safety
