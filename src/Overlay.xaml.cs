@@ -801,11 +801,8 @@ public partial class Overlay : Window
         if (fixo) PainelPartidas.Visibility = Visibility.Collapsed;
         BotaoPartida.Visibility = ver;
         Botoes.Visibility = Entrada.Visibility = Rodape.Visibility = Abas.Visibility = PontoEstado.Visibility = ver;
-        // A faixa da build já diz como voltar, e precisa ocupar pouco.
-        Cabecalho.Visibility = Ver(!(fixo && AbaBuild.IsChecked == true));
         TextoEstado.Visibility = Visibility.Visible;
         Fixou?.Invoke(fixo); // antes do texto, que diz o atalho que valer
-        if (fixo) TextoEstado.Text = ComoMexer();
         if (fixo) Andamento.Visibility = Visibility.Collapsed;
         Mostrar();
         // Fixado encolhe até o conteúdo; o resto da janela fica invisível e atravessável.
@@ -821,7 +818,7 @@ public partial class Overlay : Window
     public event Action<bool>? Fixou;
 
     /// Fixada, a telinha não recebe clique: quem ensina o que fazer é esta linha.
-    string ComoMexer() => Trf($"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer") + (cfg.AtalhoProxima is { } a && TemProxima ? Trf($". {Nativo.NomeAtalho(a)}: feito, próximo") : "");
+    string ComoMexer() => Trf($"{Nativo.NomeAtalho(cfg.Atalho)} para voltar a mexer") + (cfg.AtalhoProxima is { } a && TemProxima && AbaPassos.IsChecked != true ? Trf($". {Nativo.NomeAtalho(a)}: feito, próximo") : "");
 
     void Posicionar()
     {
@@ -1128,6 +1125,7 @@ public partial class Overlay : Window
         mapaAtual = null;
         PainelParticipa.Visibility = Ver(AbaComentarios.IsChecked == true && modo != Modo.Fixado);
         ContarComentarios();
+        MostrarFixada();
         if (AbaComentarios.IsChecked == true) { MostrarComentarios(); return; }
 
         if (AbaImagem.IsChecked == true && ImagemDaqui is { } minha) { MostrarImagem(minha); return; }

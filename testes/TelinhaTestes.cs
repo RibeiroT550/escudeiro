@@ -167,6 +167,36 @@ public class TelinhaTestes
     });
 
     [Fact]
+    public void Fixada_anda_pelas_abas_cheias_e_mostra_as_teclas() => ComTelinha((o, _, responder, pronto) =>
+    {
+        var cfg = (Config)typeof(Overlay).GetField("cfg", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(o)!;
+        cfg.ParticipaEm.Add("Jogo Z"); // aba visível, mas sem comentário: fixada, não há o que ler nela
+        o.Fixou += f => (cfg.AtalhoProxima, cfg.AbaDepois, cfg.AbaAntes) = f ? ("Ctrl+Alt+N", "Ctrl+Shift+Right", "Shift+F7") : (null, null, null);
+        responder("""{"texto":"Siga.","passos":["Abra a porta","Suba"],"tarefas":["Muro"]}""");
+        o.Verificar(); pronto();
+        string Linha() { pronto(); var t = (TextBlock)o.FindName("AbasFixada"); return t.IsVisible ? new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text.Replace('\u00A0', ' ') : ""; }
+        bool Em(string aba) => ((RadioButton)o.FindName(aba)).IsChecked == true;
+        ((RadioButton)o.FindName("AbaResposta")).IsChecked = true;
+        o.MudarAba(1);
+        Assert.True(Em("AbaResposta")); // sem fixar, o atalho não é dele
+        Assert.Equal("", Linha());
+        Clicar(Achado<Button>(o, "Fixar"));
+        Assert.Equal("Resposta  1 de 3   Ctrl+Shift+→ Passo a passo   Shift+F7 Tarefas (1)", Linha());
+        o.MudarAba(1);
+        Assert.True(Em("AbaPassos"));
+        Assert.StartsWith("Passo a passo  2 de 3", Linha());
+        Assert.Contains("Ctrl+Alt+N: feito, próximo", Todos<TextBlock>((DependencyObject)o.FindName("Conteudo")).Select(t => t.Text));
+        Assert.DoesNotContain("feito", ((TextBlock)o.FindName("TextoEstado")).Text); // uma vez só, ao lado do passo
+        o.MudarAba(1);
+        Assert.True(Em("AbaTarefas"));
+        Assert.Contains("feito, próximo", ((TextBlock)o.FindName("TextoEstado")).Text);
+        o.MudarAba(1);
+        Assert.True(Em("AbaResposta")); // dá a volta, sem passar pelo Participativo vazio
+        o.MudarAba(-1);
+        Assert.True(Em("AbaTarefas"));
+    });
+
+    [Fact]
     public void Atalho_de_proxima_etapa_marca_a_tarefa_do_topo() => ComTelinha((o, ponte, responder, pronto) =>
     {
         responder("""{"texto":"oi","tarefas":["Muro","Poço"]}""");

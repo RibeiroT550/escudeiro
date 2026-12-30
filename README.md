@@ -59,7 +59,7 @@ Notifications over the game have adjustable size, time and background transparen
 
 To show several moments in a single question, press the same shortcut with Shift while playing: it saves the screenshot without opening the overlay, tells you on screen and keeps the last 5. You can change that combination in the settings. The + button next to the screenshot does the same.
 
-With the overlay **pinned**, `Ctrl+Alt+N` checks off the step and shows the next one, without stopping the game. It works for steps, tasks, builds and 3D building, and you can change the combination in the settings.
+With the overlay **pinned**, `Ctrl+Alt+N` checks off the step and shows the next one, without stopping the game. It works for steps, tasks, builds and 3D building. `Ctrl+Shift+→` and `Ctrl+Shift+←` move through the tabs, and the overlay shows where each key leads. You can change the combinations in the settings, even to an F key alone.
 
 For best results, set your game to borderless fullscreen or windowed mode.
 

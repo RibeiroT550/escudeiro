@@ -54,6 +54,9 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     /// Em cada olhada do intervalo, se a tela tinha mudado. Quase tudo parado é carregamento, menu ou pausa.
     readonly List<bool> mexeu = [];
     bool adiado;
+    /// Olhadas seguidas sem conseguir ver. Um carregamento deixa a tela preta por um instante: meio minuto de espera evita o alarme falso.
+    int cegas;
+    const int Insistir = 6;
     bool Parada => mexeu.Count >= 4 && mexeu.Count(m => !m) * 2 > mexeu.Count;
     /// Chamado antes de cada pedido à IA.
     public Action<string>? VaiPedir { get; set; }
@@ -62,6 +65,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     {
         mexeu.Clear();
         adiado = false;
+        cegas = 0;
         Array.Clear(pedacos);
         olharEm = 0;
         movimentos.Clear();
@@ -125,6 +129,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         if (tapado && cfg.ParticipaComJanelas) (tapado, nota) = (false, "");
         int s = (int)Math.Ceiling(Alvo - (atual == jogo ? jogado : 0));
         if (adiado && atual == jogo) return Tr("A tela está parada. Comento quando ela voltar a mudar.");
+        if (cegas > 0 && atual == jogo) return Tr("A tela ficou preta. Tento de novo já.");
         return nota + (s <= 0 ? Tr("Esperando sua IA terminar o que está fazendo.") : Trf($"Próximo comentário em {s / 60}:{s % 60:00}. O tempo só conta enquanto você joga."));
     }
 
@@ -188,15 +193,16 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         var jpg = Fotografar(j.Janela);
         if (jpg == null) // coberto ou preto: tenta daqui a um minuto
         {
-            jogado = Alvo - 60;
             var quem = cfg.ParticipaComJanelas ? null : Tapando(j.Janela);
+            if (!pedido && quem == null && ++cegas < Insistir) return false; // tenta na próxima olhada
+            (jogado, cegas) = (Alvo - 60, 0);
             tapado = quem != null;
             nota = tapado ? Trf($"{quem} está na frente do jogo. Não olhei, para não mostrar essa janela à sua IA. Para permitir, marque \"Comentar com outra janela na frente\" na aba. ")
                 : Tr("Não consegui ver o jogo. Deixe-o em tela cheia sem bordas. ");
             if (!pedido && avisados.Add($"{j.Nome}/{quem}")) Travou?.Invoke(j.Nome, nota.Trim());
             return false;
         }
-        (jogado, tapado, adiado) = (0, false, false);
+        (jogado, tapado, adiado, cegas) = (0, false, false, 0);
         var marca = Nativo.Assinatura(jpg);
         // Pausado ou parado no menu: não há nada novo para comentar, e cada comentário gasta da IA do jogador.
         if (!pedido && anterior != null && Nativo.Diferenca(anterior, marca) < 1) { nota = Tr("A cena não mudou, então pulei uma vez. "); Zerar(); return false; }

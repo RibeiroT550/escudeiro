@@ -59,10 +59,16 @@ public partial class App : Application
         janelaAtalho = new HwndSource(new HwndSourceParameters("EscudeiroAtalho") { ParentWindow = new IntPtr(-3) });
         janelaAtalho.AddHook((IntPtr _, int msg, IntPtr w, IntPtr _, ref bool tratado) =>
         {
-            if (msg == 0x0312) { tratado = true; if (w == 3) overlay?.ProximaEtapa(); else if (w == 2) AoGuardarPrint(); else AoAtalho(); }
+            if (msg == 0x0312) { tratado = true; if (w == 3) overlay?.ProximaEtapa(); else if (w == 4) overlay?.MudarAba(1); else if (w == 5) overlay?.MudarAba(-1); else if (w == 2) AoGuardarPrint(); else AoAtalho(); }
             return IntPtr.Zero;
         });
         CriarBandeja();
+        // Sem isto, o jogador vê o terminal fechar e outro abrir, e parece defeito.
+        conversa.Trocou += () =>
+        {
+            aviso?.Close();
+            Mostrar(CriarAvisoCurto(Tr("Comecei uma conversa nova com a sua IA, para gastar menos: o terminal antigo fechou e outro abriu. O que ela anotou do jogo continua. A próxima resposta demora um pouco mais.")), 12);
+        };
         conversa.Sugerir += () =>
         {
             aviso?.Close();
@@ -179,8 +185,10 @@ public partial class App : Application
     void ValerProxima(bool fixada)
     {
         var h = janelaAtalho!.Handle;
-        Nativo.UnregisterHotKey(h, 3);
-        cfg.AtalhoProxima = fixada && Pega(h, 3, cfg.AtalhoEtapa) ? cfg.AtalhoEtapa : null;
+        string? Valer(int id, string a) { Nativo.UnregisterHotKey(h, id); return fixada && Pega(h, id, a) ? a : null; }
+        cfg.AtalhoProxima = Valer(3, cfg.AtalhoEtapa);
+        cfg.AbaDepois = Valer(4, cfg.AtalhoAbaDepois);
+        cfg.AbaAntes = Valer(5, cfg.AtalhoAbaAntes);
     }
 
     static bool Pega(IntPtr h, int id, string a)
@@ -189,14 +197,20 @@ public partial class App : Application
         catch (FormatException) { return false; } // configuração editada à mão
     }
 
-    bool MudarAtalhoEtapa(string novo)
+    /// 3 = próximo passo, 4 = próxima aba, 5 = aba anterior.
+    bool MudarAtalhoFixada(int id, string novo)
     {
         var h = janelaAtalho!.Handle;
-        Nativo.UnregisterHotKey(h, 3);
-        bool livre = Pega(h, 3, novo);
-        Nativo.UnregisterHotKey(h, 3);
-        if (livre) { cfg.AtalhoEtapa = novo; cfg.Salvar(); }
-        if (cfg.AtalhoProxima != null) ValerProxima(true);
+        bool fixada = (cfg.AtalhoProxima ?? cfg.AbaDepois ?? cfg.AbaAntes) != null;
+        Nativo.UnregisterHotKey(h, id);
+        bool livre = Pega(h, id, novo);
+        Nativo.UnregisterHotKey(h, id);
+        if (livre)
+        {
+            if (id == 3) cfg.AtalhoEtapa = novo; else if (id == 4) cfg.AtalhoAbaDepois = novo; else cfg.AtalhoAbaAntes = novo;
+            cfg.Salvar();
+        }
+        if (fixada) ValerProxima(true);
         return livre;
     }
 
@@ -273,7 +287,7 @@ public partial class App : Application
     {
         if (ajustes == null)
         {
-            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso(Tr("seu jogo"), Tr("Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado."), Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "HudMate" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); }, MudarIdioma = MudarIdioma, MudarAtalhoEtapa = MudarAtalhoEtapa, AbrirClaude = conversa.Comecar };
+            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso(Tr("seu jogo"), Tr("Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado."), Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "HudMate" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); }, MudarIdioma = MudarIdioma, MudarAtalhoFixada = MudarAtalhoFixada, AbrirClaude = conversa.Comecar };
             ajustes.Closed += (_, _) => ajustes = null;
             ajustes.Show();
         }
@@ -449,10 +463,8 @@ static class Amostras
         o.Preparar("passos", false);
         o.PrepararPassos(2);
         Foto(o.Raiz, Path.Combine(saida, "passos-marcados.png"));
-        cfg.AtalhoProxima = cfg.AtalhoEtapa;
-        o.Preparar("passos", true);
-        Foto(o.Raiz, Path.Combine(saida, "passos-fixado.png"));
-        cfg.AtalhoProxima = null;
+        (cfg.AtalhoProxima, cfg.AbaDepois, cfg.AbaAntes) = (cfg.AtalhoEtapa, cfg.AtalhoAbaDepois, cfg.AtalhoAbaAntes);
+        foreach (var aba in new[] { "passos", "resposta", "planta", "mapa", "build" }) { o.Preparar(aba, true); Foto(o.Raiz, Path.Combine(saida, aba + "-fixado.png")); }
         o.Preparar("planta", false, 5);
         Foto(o.Raiz, Path.Combine(saida, "planta-area.png"));
         o.PrepararZoom(4);

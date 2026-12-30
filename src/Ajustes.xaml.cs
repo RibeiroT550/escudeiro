@@ -38,7 +38,7 @@ public partial class Ajustes : Window
         CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho);
         CampoEscudeiro.Text = cfg.NomeEscudeiro;
         CampoJogador.Text = cfg.NomeJogador;
-        CampoAtalhoEtapa.Text = Nativo.NomeAtalho(cfg.AtalhoEtapa);
+        MostrarAtalhosFixada();
         ConversaNova.IsChecked = cfg.ConversaNova;
         MostrarDicaPrint();
         AvisarUsoComum();
@@ -72,7 +72,8 @@ public partial class Ajustes : Window
     public Action? MostrarExemplo { get; init; }
     /// null = trocou; senão, o motivo.
     public Func<string, string?>? MudarIdioma { get; init; }
-    public Func<string, bool>? MudarAtalhoEtapa { get; init; }
+    /// Número do atalho (veja App) e a combinação.
+    public Func<int, string, bool>? MudarAtalhoFixada { get; init; }
     /// null = abriu; senão, o que dizer.
     public Func<string?>? AbrirClaude { get; init; }
 
@@ -244,9 +245,9 @@ public partial class Ajustes : Window
 
     bool AvisarUsoComum()
     {
-        var l = new[] { cfg.Atalho, cfg.AtalhoPrint, cfg.AtalhoEtapa }.Where(a => Nativo.UsoComum(a) != null).Select(a => $"{Nativo.NomeAtalho(a!)} ({Nativo.UsoComum(a)})").ToList();
+        var l = new[] { cfg.Atalho, cfg.AtalhoPrint, cfg.AtalhoEtapa, cfg.AtalhoAbaDepois, cfg.AtalhoAbaAntes }.Where(a => Nativo.UsoComum(a) != null).Select(a => $"{Nativo.NomeAtalho(a!)} ({Nativo.UsoComum(a)})").ToList();
         if (l.Count == 0) return false;
-        Dica(Trf($"Com o HudMate aberto, {string.Join(Tr(" e "), l)} {(l.Count == 1 ? Tr("para") : Tr("param"))} de funcionar nos outros programas. Prefira algo como Ctrl+Alt+G."), false);
+        Dica(Trf($"Com o HudMate aberto, {string.Join(Tr(" e "), l)} {(l.Count == 1 ? Tr("para") : Tr("param"))} de funcionar no jogo e nos outros programas. Prefira algo como Ctrl+Alt+G ou F8."), false);
         return true;
     }
 
@@ -298,12 +299,23 @@ public partial class Ajustes : Window
         var m = Keyboard.Modifiers;
         if (m == ModifierKeys.None && k is < Key.F1 or > Key.F24) { Dica(Tr("Use Ctrl, Alt ou Shift junto, ou uma tecla F."), false); return; }
         var texto = (m.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") + (m.HasFlag(ModifierKeys.Alt) ? "Alt+" : "") + (m.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + k;
-        bool doPrint = s == CampoAtalhoPrint, daEtapa = s == CampoAtalhoEtapa;
+        bool Fixada(int id) => MudarAtalhoFixada?.Invoke(id, texto) == true;
+        var todos = new (object Campo, string? Atual, Func<bool> Mudar)[]
+        {
+            (CampoAtalho, cfg.Atalho, () => mudarAtalho(texto)), (CampoAtalhoPrint, cfg.AtalhoPrint, () => mudarAtalhoPrint(texto)),
+            (CampoAtalhoEtapa, cfg.AtalhoEtapa, () => Fixada(3)), (CampoAbaDepois, cfg.AtalhoAbaDepois, () => Fixada(4)), (CampoAbaAntes, cfg.AtalhoAbaAntes, () => Fixada(5)),
+        };
         // Apertar a combinação que o próprio HudMate já usa no outro campo não é "outro programa".
-        var outros = new[] { doPrint || daEtapa ? cfg.Atalho : null, daEtapa || !doPrint ? cfg.AtalhoPrint : null, daEtapa ? null : cfg.AtalhoEtapa };
-        if (outros.Contains(texto)) { Dica(Tr("Esse já é o outro atalho do HudMate."), false); return; }
-        if (daEtapa ? MudarAtalhoEtapa?.Invoke(texto) == true : (doPrint ? mudarAtalhoPrint : mudarAtalho)(texto)) { CampoAtalhoEtapa.Text = Nativo.NomeAtalho(cfg.AtalhoEtapa); CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho); MostrarDicaPrint(); MostrarSituacao(); if (!AvisarUsoComum()) Dica(Tr("Atalho trocado."), true); }
+        if (todos.Any(t => t.Campo != s && t.Atual == texto)) { Dica(Tr("Esse já é o outro atalho do HudMate."), false); return; }
+        if (todos.First(t => t.Campo == s).Mudar()) { MostrarAtalhosFixada(); CampoAtalho.Text = Nativo.NomeAtalho(cfg.Atalho); MostrarDicaPrint(); MostrarSituacao(); if (!AvisarUsoComum()) Dica(Tr("Atalho trocado."), true); }
         else Dica(Trf($"{Nativo.NomeAtalho(texto)} já é usado por outro programa."), false);
+    }
+
+    void MostrarAtalhosFixada()
+    {
+        CampoAtalhoEtapa.Text = Nativo.NomeAtalho(cfg.AtalhoEtapa);
+        CampoAbaDepois.Text = Nativo.NomeAtalho(cfg.AtalhoAbaDepois);
+        CampoAbaAntes.Text = Nativo.NomeAtalho(cfg.AtalhoAbaAntes);
     }
 
     void MostrarDicaPrint() => CampoAtalhoPrint.Text = cfg.AtalhoPrint is { } a ? Nativo.NomeAtalho(a) : Tr("Escolha um");

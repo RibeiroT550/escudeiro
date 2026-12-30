@@ -86,6 +86,12 @@ public class Config
     /// O que está valendo agora: só existe com a telinha fixada, para não tirar a combinação dos outros programas.
     [JsonIgnore] public string? AtalhoProxima { get; set; }
 
+    /// Com a telinha fixada, andam pelas abas que têm algo.
+    public string AtalhoAbaDepois { get; set; } = "Ctrl+Shift+Right";
+    public string AtalhoAbaAntes { get; set; } = "Ctrl+Shift+Left";
+    [JsonIgnore] public string? AbaDepois { get; set; }
+    [JsonIgnore] public string? AbaAntes { get; set; }
+
     /// Definido ao abrir; null se outro programa já usa a combinação.
     [JsonIgnore] public string? AtalhoPrint { get; set; }
     /// Outro programa já usa o atalho; vale só enquanto o app está aberto.

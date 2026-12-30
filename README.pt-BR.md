@@ -69,7 +69,7 @@ No botão de balão da telinha fica a aba do Participativo. Nela você pode liga
 
 Dica opcional: quem tem uma placa de vídeo forte pode tentar uma IA rodando no próprio PC, para não gastar do plano. Ela precisa ler e gravar arquivos na pasta e enxergar imagens. Ainda não testamos esse caminho.
 
-Com a telinha **fixada**, `Ctrl+Alt+N` marca o passo como feito e mostra o próximo, sem parar o jogo. Vale para passos, tarefas, build e montagem, e dá para trocar a combinação nas configurações.
+Com a telinha **fixada**, `Ctrl+Alt+N` marca o passo como feito e mostra o próximo, sem parar o jogo. Vale para passos, tarefas, build e montagem. `Ctrl+Shift+→` e `Ctrl+Shift+←` andam pelas abas, e a telinha mostra para onde cada tecla leva. Dá para trocar as combinações nas configurações, até por uma tecla F sozinha.
 
 Para o funcionamento ideal, configure seu jogo em tela cheia sem bordas ou janela.
 

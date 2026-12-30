@@ -783,6 +783,25 @@ public class PonteTestes : IDisposable
         Assert.Equal(2, avisos.Count);
     }
 
+    [Theory]
+    [InlineData(4, 0), InlineData(60, 1)] // carregamento; tela cheia exclusiva
+    public void Tela_preta_so_vira_aviso_se_durar(int passosPreta, int avisosEsperados)
+    {
+        var ponte = new Ponte(dir);
+        var cfg = new Config { ParticipaMinutos = 2, ParticipaEm = ["Jogo X"], ParticipaComJanelas = true };
+        int passo = 0, avisos = 0, enviados = 0, olhada = 0;
+        byte[] Tela() => Liso(64, 36, ++olhada % 2 == 0 ? System.Drawing.Color.Gray : System.Drawing.Color.Black);
+        var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo("Jogo X", IntPtr.Zero, null), Quadro = _ => Tela(), Fotografar = _ => passo is >= 23 && passo < 23 + passosPreta ? null : Tela() };
+        m.Travou += (_, _) => avisos++;
+        m.Enviou += _ => enviados++;
+        for (; passo < 23 + 5; passo++) { File.WriteAllText(Path.Combine(dir, ".escudeiro", "ia.txt"), "ouvindo"); m.Passo(5, false); }
+        Assert.Equal(0, avisos);
+        Assert.Equal(1 - avisosEsperados, enviados); // o comentário sai assim que a tela volta
+        if (enviados == 0) Assert.Contains("ficou preta", m.Situacao("Jogo X"));
+        for (; passo < 23 + 50; passo++) { File.WriteAllText(Path.Combine(dir, ".escudeiro", "ia.txt"), "ouvindo"); m.Passo(5, false); }
+        Assert.Equal(avisosEsperados, avisos);
+    }
+
     [Fact]
     public void Participativo_espera_a_tela_parada_mas_nao_para_sempre()
     {
@@ -879,9 +898,10 @@ public class PonteTestes : IDisposable
         var abertos = new List<(System.Diagnostics.Process P, bool SemFoco)>();
         var agora = DateTime.Now;
         bool abre = true;
-        int avisos = 0;
+        int avisos = 0, trocas = 0;
         var c = new ConversaLeve(() => cfg, () => p) { Agora = () => agora, Abrir = (_, semFoco) => { if (!abre) return null; abertos.Add((Parado(), semFoco)); return System.Diagnostics.Process.GetProcessById(abertos[^1].P.Id); } };
         c.Sugerir += () => avisos++;
+        c.Trocou += () => trocas++;
         void IA(string estado) => File.WriteAllText(sinal, estado);
         void Pedir(string jogo, int n) { for (int i = 0; i < n; i++) c.Preparar(jogo); }
         try
@@ -914,7 +934,9 @@ public class PonteTestes : IDisposable
             Assert.True(abertos[0].P.WaitForExit(3000));
             Assert.False(abertos[1].P.HasExited);
 
-            Pedir("Jogo X", 29);
+            Assert.Equal(1, trocas); // o jogador fica sabendo; pelo botão, foi ele quem abriu
+
+            Pedir("Jogo X", 14);
             Assert.Equal(2, abertos.Count);
             Pedir("Jogo X", 1); // comprida, no mesmo jogo
             Assert.Equal(3, abertos.Count);
@@ -927,8 +949,10 @@ public class PonteTestes : IDisposable
             // A IA não é do app: só avisa, uma vez.
             cfg.ConversaNova = true;
             c.Esquecer();
-            Pedir("Jogo X", 8); Pedir("Jogo Y", 3);
-            Assert.Equal(1, avisos);
+            Pedir("Jogo X", 29); // comprida para a nossa, ainda não para sugerir
+            Assert.Equal(0, avisos);
+            Pedir("Jogo Y", 3);
+            Assert.Equal((1, 2), (avisos, trocas));
             Assert.Equal(3, abertos.Count);
             Assert.False(abertos[2].P.HasExited);
             Assert.Null(c.Recado);
@@ -1609,9 +1633,11 @@ public class PonteTestes : IDisposable
         File.WriteAllText(exe, "");
         Assert.Equal(exe, Claude.Achar([".", $"\"{dir}\""]));
         // Exatas: sem uma delas ele volta a carregar tudo; com uma a mais, as permissões da pasta podem deixar de valer.
-        Assert.Equal(["--model", "sonnet", "--setting-sources", "project,local", "--strict-mcp-config", "--settings", Claude.Opcoes[7], "--tools", "Bash,PowerShell,Read,Write,Edit,WebSearch,WebFetch"], Claude.Opcoes[1..]);
+        Assert.Equal(["--model", "sonnet", "--setting-sources", "project,local", "--strict-mcp-config", "--no-chrome", "--settings", Claude.Opcoes[8], "--tools", "Bash,PowerShell,Read,Write,Edit,WebSearch,WebFetch"], Claude.Opcoes[1..]);
         Assert.False(Claude.Opcoes[0].StartsWith('-'));
-        var fora = Assert.Single(JsonDocument.Parse(Claude.Opcoes[7]).RootElement.GetProperty("claudeMdExcludes").EnumerateArray()).GetString()!;
+        var ajustes = JsonDocument.Parse(Claude.Opcoes[8]).RootElement;
+        Assert.False(ajustes.GetProperty("autoMemoryEnabled").GetBoolean());
+        var fora = Assert.Single(ajustes.GetProperty("claudeMdExcludes").EnumerateArray()).GetString()!;
         Assert.EndsWith("/.claude/CLAUDE.md", fora); // só o pessoal: as instruções da pasta continuam entrando
         Assert.DoesNotContain('\\', fora);
     }

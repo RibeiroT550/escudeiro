@@ -58,9 +58,9 @@
                      Text="Para quem tem o Claude Code. Abre um terminal já conectado, sem precisar colar nada. Gasta menos do seu plano, porque não carrega suas skills, plugins, conectores e regras pessoais. Deixe o terminal minimizado enquanto joga."/>
         </StackPanel>
 
-        <CheckBox x:Name="ConversaNova" Margin="0,14,0,0" HorizontalAlignment="Left" Content="Conversa nova ao trocar de jogo" Click="AoConversaNova"/>
+        <CheckBox x:Name="ConversaNova" Margin="0,14,0,0" HorizontalAlignment="Left" Content="Começar conversa nova sozinho" Click="AoConversaNova"/>
         <TextBlock Margin="0,6,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
-                   Text="Conversa comprida gasta mais, porque é relida a cada comentário. No modo leve, o HudMate fecha o terminal que ele abriu e abre outro. Com outra IA, ele só avisa. O que a IA anotou do jogo continua na pasta."/>
+                   Text="Conversa comprida gasta mais, porque é relida a cada comentário. No modo leve, ao trocar de jogo ou a cada 15 pedidos, o HudMate fecha o terminal que ele abriu, abre outro e avisa na tela. Com outra IA, ele só sugere. O que a IA anotou do jogo continua na pasta."/>
         <TextBlock Margin="0,14,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20"
                    Text="A IA recebe os prints que você enviar. Por segurança, não use o modo dela que aprova tudo sozinho."/>
         <Button x:Name="SaibaMais" Content="Saiba mais" HorizontalAlignment="Left" Margin="0,8,0,0" Click="AoSaibaMais"/>
@@ -88,7 +88,15 @@
           <TextBox x:Name="CampoAtalhoEtapa" Width="170" VerticalAlignment="Center" IsReadOnly="True" AutomationProperties.Name="Atalho para a próxima etapa" PreviewKeyDown="AoGravarAtalho"/>
           <TextBlock Margin="12,0,0,0" FontSize="13.5" VerticalAlignment="Center" Foreground="{StaticResource Texto}" TextWrapping="Wrap" Text="Com a telinha fixada, marca o passo e mostra o próximo."/>
         </DockPanel>
-        <TextBlock x:Name="DicaAtalho" Margin="0,8,0,0" FontSize="13" Foreground="{StaticResource Texto2}" Text="Para trocar, clique no campo e aperte as teclas." AutomationProperties.LiveSetting="Polite"/>
+        <DockPanel Margin="0,8,0,0">
+          <TextBox x:Name="CampoAbaDepois" Width="170" VerticalAlignment="Center" IsReadOnly="True" AutomationProperties.Name="Atalho para a próxima aba" PreviewKeyDown="AoGravarAtalho"/>
+          <TextBlock Margin="12,0,0,0" FontSize="13.5" VerticalAlignment="Center" Foreground="{StaticResource Texto}" TextWrapping="Wrap" Text="Com a telinha fixada, vai para a próxima aba."/>
+        </DockPanel>
+        <DockPanel Margin="0,8,0,0">
+          <TextBox x:Name="CampoAbaAntes" Width="170" VerticalAlignment="Center" IsReadOnly="True" AutomationProperties.Name="Atalho para a aba anterior" PreviewKeyDown="AoGravarAtalho"/>
+          <TextBlock Margin="12,0,0,0" FontSize="13.5" VerticalAlignment="Center" Foreground="{StaticResource Texto}" TextWrapping="Wrap" Text="Com a telinha fixada, volta para a aba anterior."/>
+        </DockPanel>
+        <TextBlock x:Name="DicaAtalho" Margin="0,8,0,0" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource Texto2}" Text="Para trocar, clique no campo e aperte as teclas. Vale Ctrl, Alt ou Shift com outra tecla, ou uma tecla F sozinha. Enquanto o atalho vale, essa combinação não chega ao jogo." AutomationProperties.LiveSetting="Polite"/>
         <TextBlock Margin="0,10,0,0" FontSize="13.5" Foreground="{StaticResource Texto2}" LineHeight="20" TextWrapping="Wrap"
                    Text="Sem mouse: Ctrl+1 a 5 escolhe uma sugestão, as setas trocam de aba, Ctrl+F fixa e Esc volta ao jogo. Em jogo online, confira antes se as regras permitem ajuda externa."/>
 

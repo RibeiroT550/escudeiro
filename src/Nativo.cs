@@ -172,6 +172,7 @@ public static class Nativo
     public static string NomeAtalho(string s)
     {
         int i = s.LastIndexOf('+') + 1;
+        if (s[i..] is "Left" or "Right" or "Up" or "Down") return s[..i] + s[i..] switch { "Left" => "←", "Right" => "→", "Up" => "↑", _ => "↓" };
         if (!s[i..].StartsWith("Oem") || !Enum.TryParse<Key>(s[i..], out var k)) return s;
         var c = (char)(MapVirtualKey((uint)KeyInterop.VirtualKeyFromKey(k), 2) & 0x7FFF);
         return c > ' ' ? s[..i] + c : s;

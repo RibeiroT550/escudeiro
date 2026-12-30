@@ -44,13 +44,53 @@ public partial class Overlay
                 numero.Foreground = Cor(Feito() ? "Texto2" : "Acento");
             });
             // Fixada, o clique passa para o jogo: sem caixinha que não funciona.
-            if (modo == Modo.Fixado) { g.Margin = new Thickness(0, n == primeiro ? 4 : 0, 0, 10); Conteudo.Children.Add(g); continue; }
+            if (modo == Modo.Fixado) 
+            {
+                g.Margin = new Thickness(0, n == primeiro ? 4 : 0, 0, 10);
+                Conteudo.Children.Add(g);
+                if (n != primeiro || cfg.AtalhoProxima is not { } a) continue;
+                g.Margin = new Thickness(0, 4, 0, 0);
+                var tecla = Linha(Trf($"{Nativo.NomeAtalho(a)}: feito, próximo"), 12.5, "Acento", true);
+                tecla.Margin = new Thickness(26, 2, 0, 12);
+                Conteudo.Children.Add(tecla);
+                continue;
+            }
             var b = new CheckBox { Content = g, IsChecked = Feito(), Margin = new Thickness(0, 0, 0, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch };
             System.Windows.Automation.AutomationProperties.SetName(b, $"{n + 1}. {passos[n]}");
             b.Click += (_, _) => { cfg.Marcar(c.Id, n, b.IsChecked == true); SalvarSemParar(); foreach (var p in pintar) p(); };
             Conteudo.Children.Add(b);
         }
         foreach (var p in pintar) p();
+    }
+
+    /// As abas em que há o que ler, na ordem da tela.
+    List<RadioButton> AbasCheias() => [.. Abas.Children.OfType<RadioButton>().Where(a => a.Visibility == Visibility.Visible && (a != AbaResposta || historico.Count > 0) && (a != AbaComentarios || comentarios.Count > 0))];
+
+    /// Pelo atalho, com a telinha fixada: 1 vai para a próxima aba, -1 volta.
+    public void MudarAba(int passo)
+    {
+        if (modo != Modo.Fixado || AbasCheias() is not { Count: > 0 } l) return;
+        int i = l.FindIndex(a => a.IsChecked == true);
+        l[i < 0 ? 0 : (i + passo + l.Count) % l.Count].IsChecked = true;
+    }
+
+    /// Fixada, as abas somem: esta linha diz em qual se está e que tecla leva às vizinhas.
+    void MostrarFixada()
+    {
+        bool fixo = modo == Modo.Fixado;
+        // A faixa da build já diz como voltar, e precisa ocupar pouco.
+        Cabecalho.Visibility = Ver(!(fixo && AbaBuild.IsChecked == true));
+        if (fixo) TextoEstado.Text = ComoMexer();
+        var l = AbasCheias();
+        int i = l.FindIndex(a => a.IsChecked == true), n = l.Count;
+        AbasFixada.Visibility = Ver(fixo && i >= 0 && n > 1 && (cfg.AbaDepois ?? cfg.AbaAntes) != null);
+        AbasFixada.Inlines.Clear();
+        if (AbasFixada.Visibility != Visibility.Visible) return;
+        void Vizinha(string? tecla, int passo) { if (tecla != null) AbasFixada.Inlines.Add($"   {Nativo.NomeAtalho(tecla)}\u00A0{l[(i + passo + n) % n].Content}"); }
+        AbasFixada.Inlines.Add(new System.Windows.Documents.Run($"{l[i].Content}") { FontWeight = FontWeights.SemiBold, Foreground = Cor("Texto") });
+        AbasFixada.Inlines.Add("  " + Trf($"{i + 1} de {n}"));
+        Vizinha(cfg.AbaDepois, 1);
+        if (n > 2 || cfg.AbaDepois == null) Vizinha(cfg.AbaAntes, -1); // com duas, as duas teclas levam à mesma
     }
 
     /// Nesta aba, o atalho de próxima etapa tem o que fazer.

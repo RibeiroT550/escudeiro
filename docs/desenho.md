@@ -243,3 +243,15 @@ Num vídeo do autor, com o Screenpresso gravando o American Truck Simulator, nen
 - **Só uma pista:** `solucao` fica atrás de um botão e não gasta outra pergunta. **Telas pedidas:** `pedir_telas` diz o que faltou ver, e um botão repete a pergunta com os prints guardados.
 - **Zoom no mapa,** com os mesmos gestos da planta. Arrastar não escolhe ponto.
 - **Ko-fi** na ajuda. Fora do português, vem antes do Pix.
+
+## Versão 0.27 (2026-12-30): andar pela telinha fixada
+
+Veio da partida de The Witcher 3 e Door Kickers 2 com a 0.26.
+
+- **Teclas para mudar de aba com a telinha fixada** (pedido do autor), escritas na própria telinha com o nome da aba a que levam. Só passam por abas com conteúdo, e só ficam registradas com ela fixada. São duas teclas, e não uma por aba: menos para decorar e menos combinações tiradas do jogo.
+- **A tecla do próximo passo fica embaixo do passo da vez.** Na linha de cima, passava despercebida.
+- **Atalho sem Ctrl:** já era aceito, mas a tela não dizia. Agora diz, e avisa que a combinação deixa de chegar ao jogo.
+- **Aviso quando a conversa troca sozinha.** O terminal fechar e outro abrir sem explicação pareceu defeito. A troca passou de 30 para 15 pedidos: refazendo a conta da partida (36 pedidos), sem troca dá US$ 3,18; a cada 30, 2,91; a cada 15, 2,60. O mínimo fica entre 10 e 12, mas interromperia mais. Com a IA que não é do app, a sugestão continua a cada 30.
+- **Abertura do modo leve:** o Claude Code passou a carregar a memória e as instruções do Chrome em toda conversa. Com `--no-chrome` e `autoMemoryEnabled: false`, caiu de 26 mil para 12 mil tokens, medido em 2026-12-30 com a versão 2.1.358. O que a IA aprende do jogo fica na pasta, não na memória do Claude.
+- **Tela preta por um instante** (carregamento) não vira mais aviso: ele tenta por meio minuto antes. Janela de outro programa na frente continua avisando na hora.
+- **Silêncio em cena de história só se o intervalo todo for história.** Dos 8 silêncios da partida, 3 tinham luta, morte ou viagem nos quadros de antes.

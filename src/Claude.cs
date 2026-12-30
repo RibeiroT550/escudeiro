@@ -20,8 +20,10 @@ public static class Claude
         "--model", "sonnet",
         "--setting-sources", "project,local", // só as permissões que o HudMate deixou na pasta
         "--strict-mcp-config",
+        "--no-chrome", // quem usa o Claude no navegador carregaria as instruções dele em toda conversa
+        // A memória do Claude também sai: o que ele aprende do jogo fica na pasta. Junto com o navegador, era metade da abertura.
         // As regras pessoais dela entram como se fossem do projeto, porque a pasta fica dentro da pasta do usuário.
-        "--settings", System.Text.Json.JsonSerializer.Serialize(new { claudeMdExcludes = new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "CLAUDE.md").Replace('\\', '/') } }),
+        "--settings", System.Text.Json.JsonSerializer.Serialize(new { autoMemoryEnabled = false, claudeMdExcludes = new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "CLAUDE.md").Replace('\\', '/') } }),
         "--tools", "Bash,PowerShell,Read,Write,Edit,WebSearch,WebFetch",
     ];
 
@@ -46,13 +48,17 @@ public static class Claude
 public class ConversaLeve(Func<Config> cfg, Func<Ponte?> ponte)
 {
     /// Abrir uma conversa custa o mesmo que uns cinco comentários: antes de oito respostas, não compensa trocar.
-    public const int Curta = 8, Longa = 30;
+    /// Refazendo a conta de uma partida real de 36 pedidos, trocar a cada 10 a 15 foi o mais barato; 15 interrompe menos.
+    /// Alheia: com a IA que não é nossa, quem troca é o jogador, e pedir isso toda hora incomoda.
+    public const int Curta = 8, Longa = 15, Alheia = 30;
     /// Trocados nos testes.
     public Func<string, bool, Process?> Abrir { get; init; } = Claude.Abrir;
     public Func<DateTime> Agora { get; init; } = () => DateTime.Now;
 
     /// A IA não é do HudMate: só dá para sugerir.
     public event Action? Sugerir;
+    /// Trocou sozinho, no meio do jogo.
+    public event Action? Trocou;
 
     Process? processo;
     DateTime abriuEm;
@@ -81,11 +87,11 @@ public class ConversaLeve(Func<Config> cfg, Func<Ponte?> ponte)
         if (ponte() is not { } p) return;
         // Quem respondia foi embora: a próxima conversa já é nova.
         if (!Nossa && p.Estado(null) == EstadoIA.Desconectada) (pedidos, deve) = (0, false);
-        deve = cfg().ConversaNova && (deve || jogo != null && jogo != nome && pedidos >= Curta || pedidos >= Longa);
+        deve = cfg().ConversaNova && (deve || jogo != null && jogo != nome && pedidos >= Curta || pedidos >= (Nossa ? Longa : Alheia));
         jogo = nome;
         if (deve && !Nossa) { (pedidos, deve) = (0, false); Sugerir?.Invoke(); }
         // Ocupada, continua com ela e tenta no próximo pedido.
-        else if (deve && p.Escutando) Trocar(p, true);
+        else if (deve && p.Escutando && Trocar(p, true)) Trocou?.Invoke();
         pedidos++;
     }
 
