@@ -1536,7 +1536,7 @@ public partial class Overlay : Window
 
     static Marca? VistaDe(DesenhoMapa d, int numero) => d.Marcas.Find(k => k.Numero == numero);
 
-    public void PrepararZoomNoMapa(int vezes) { for (int i = 0; i < vezes; i++) mapaAtual?.Aproximar(true); }
+    public void PrepararZoomNoMapa(int vezes) { if (mapaAtual is { } m) m.Marcada = m.Marcas.Find(k => k.Numero > 0 && m.Aparece(k)); for (int i = 0; i < vezes; i++) mapaAtual?.Aproximar(true); }
 
     public void PrepararPassos(int feitos) { if (Atual(AbaPassos) is { } c) for (int i = 0; i < c.Resposta.Passos!.Count; i++) cfg.Marcar(c.Id, i, i < feitos); Mostrar(); }
 
