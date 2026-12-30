@@ -245,6 +245,10 @@ public class TelinhaTestes
         Assert.NotEqual(default, Onde("Torre"));
         d.VerTudo();
         Assert.True(d.Lente.Tudo);
+        d.Marcada = d.Marcas.Find(k => k.Ponto.Nome == "Poço");
+        for (int i = 0; i < 6; i++) d.Aproximar(true);
+        Assert.NotEqual(default, Onde("Poço")); // pelo botão, o ponto marcado continua no quadro
+        d.VerTudo();
         Assert.Equal(new Size(400, d.ActualHeight), d.RenderSize); // o zoom não muda o tamanho do quadro
     });
 

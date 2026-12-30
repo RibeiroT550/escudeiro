@@ -92,10 +92,10 @@ public class DesenhoMapa : FrameworkElement
         return true;
     }
 
-    /// Pelos botões e pelo teclado: parte do ponto marcado, se houver, ou do meio.
+    /// Pelos botões e pelo teclado: em torno do ponto marcado, se ele estiver à vista, ou do meio. Só no primeiro toque não basta: no segundo, ele sairia do quadro.
     public void Aproximar(bool mais)
     {
-        if (mais && lente.Tudo && marcada is { } k && Aparece(k)) lente.Aproximar(Passo, (k.X - area.X) * 100 / area.Width, (k.Y - area.Y) * 100 / area.Width);
+        if (mais && marcada is { } k && NaVista(k)) lente.Aproximar(Passo, (k.X - area.X) * 100 / area.Width, (k.Y - area.Y) * 100 / area.Width);
         else lente.Aproximar(mais ? Passo : 1 / Passo);
         Redesenhar();
     }
