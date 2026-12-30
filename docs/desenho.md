@@ -232,3 +232,14 @@ Num vídeo do autor, com o Screenpresso gravando o American Truck Simulator, nen
 - **Diz qual programa está na frente,** na aba, no `erros.log` e num aviso sobre o jogo, uma vez por programa. Antes, só sabia quem abria a aba.
 - **Permissão para comentar com outra janela na frente** (pedido do autor), desligada de fábrica, na aba. A janela sai na imagem, então quem decide é o jogador. Vale só para o Participativo. Com o Discord em foco o tempo continua parado: só conta com o jogo em foco.
 - **Versão de testes do autor** (`-p:Material=true`, ou `gerar.py --testes`): guarda em `Vídeos/HudMate-material` os momentos, a imagem enviada, o texto e a tela com o comentário aberto. Os momentos ficam grandes, em vez de reduzidos. A versão pública não tem a pasta, e um teste cobra isso.
+
+## Versão 0.26 (2026-12-29): usar sem parar o jogo
+
+- **Nome do jogador** (pedido do autor), opcional. Quem conta as vezes é o app: o campo `jogador` vai em um pedido a cada quatro, e sem ele a IA não chama por nome. Pedir "de vez em quando" à IA não funciona, porque ela perde a conta e repete. O nome soma ao limite de letras do aviso, em vez de gastar.
+- **Tudo o que se lê no terminal, no idioma escolhido** (pedido do autor: não saber o que está escrito gera insegurança). O `PROMPT.md` tem versão em inglês, `PROMPT.en.md`, e um teste cobra que as duas peçam os mesmos campos, números e seções. Nomes de campos e arquivos continuam em português: são o contrato com o app. Os scripts marcam o que traduzir com `[[texto]]`. O pedido do modo leve é montado a cada abertura: antes, ficava no idioma em que o app foi aberto.
+- **Participativo espera a tela parada.** Carregamento gastava quase o mesmo que um comentário para a IA responder vazio. Se a maior parte do intervalo ficou parada, ele espera a tela voltar a mudar, no máximo mais um intervalo: há jogo que quase não se mexe.
+- **Conversa nova sozinha** (ideia do autor). A conversa é relida a cada resposta. Troca em outro jogo depois de 8 respostas, ou depois de 30 no mesmo: abrir uma custa uns cinco comentários. Só fecha o Claude que o próprio app abriu, só enquanto ele espera pergunta, e só depois de o novo abrir. Com outra IA, avisa uma vez. O terminal abre com `ShellExecuteEx` e "minimizado sem ativar": o minimizado do .NET tirou o foco em 25 de 25 leituras, este em nenhuma.
+- **Passos marcáveis e atalho de próxima etapa.** O atalho só fica registrado com a telinha fixada, para não tirar a combinação dos outros programas. A IA recebe os passos feitos em `andamento`.
+- **Só uma pista:** `solucao` fica atrás de um botão e não gasta outra pergunta. **Telas pedidas:** `pedir_telas` diz o que faltou ver, e um botão repete a pergunta com os prints guardados.
+- **Zoom no mapa,** com os mesmos gestos da planta. Arrastar não escolhe ponto.
+- **Ko-fi** na ajuda. Fora do português, vem antes do Pix.

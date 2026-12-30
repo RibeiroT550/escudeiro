@@ -259,6 +259,21 @@ public static class Nativo
         return null;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct ABRIR { public int Tamanho; public uint Opcoes; public IntPtr Dono; public string? Verbo; public string Arquivo; public string? Argumentos, Pasta; public int Mostrar; public IntPtr Instancia, Lista; public string? Classe; public IntPtr Chave; public uint Tecla; public IntPtr Icone, Processo; }
+    [DllImport("shell32", EntryPoint = "ShellExecuteExW", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ShellExecuteEx(ref ABRIR i);
+    [DllImport("kernel32")] static extern int GetProcessId(IntPtr h);
+
+    /// Minimizado e sem ativar (7). O "minimizado" do .NET ativa a janela, e o jogo em tela cheia perde o foco.
+    public static Process? AbrirSemFoco(string exe, string argumentos, string pasta)
+    {
+        var i = new ABRIR { Tamanho = Marshal.SizeOf<ABRIR>(), Opcoes = 0x440, Arquivo = exe, Argumentos = argumentos, Pasta = pasta, Mostrar = 7 };
+        if (!ShellExecuteEx(ref i) || i.Processo == IntPtr.Zero) return null;
+        try { var p = Process.GetProcessById(GetProcessId(i.Processo)); _ = p.Handle; return p; } // prende o processo: o número dele não passa para outro
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
+        finally { CloseHandle(i.Processo); }
+    }
+
     /// false = outro programa está usando a área de transferência.
     public static bool Copiar(string texto)
     {

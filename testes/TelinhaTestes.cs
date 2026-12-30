@@ -28,7 +28,7 @@ public class TelinhaTestes
         return pronto.Task.Result;
     }
 
-    static void NaTela(Action a) => tela.Invoke(a);
+    internal static void NaTela(Action a) => tela.Invoke(a);
 
     static Planta Casa() => new() { Largura = 40, Altura = 20, Areas = [new() { Nome = "Sala", Largura = 21, Altura = 20 }, new() { Nome = "Cozinha", X = 20, Largura = 20, Altura = 20 }] };
 
@@ -111,9 +111,10 @@ public class TelinhaTestes
     [Fact]
     public void Aviso_de_comentario_cabe_mais_texto_que_o_de_resposta() => NaTela(() =>
     {
+        var cfg = new Config();
         string Mostrado(string texto, string? quem)
         {
-            var a = App.CriarAviso("Jogo X", texto, "F8", quem);
+            var a = App.CriarAviso("Jogo X", texto, "F8", quem, cfg: cfg);
             try { return ((TextBlock)((StackPanel)((Border)a.Content).Child).Children[1]).Text; }
             finally { a.Close(); }
         }
@@ -121,6 +122,130 @@ public class TelinhaTestes
         Assert.Equal(analise, Mostrado(analise, "Eva"));
         Assert.Equal(new string('a', 320) + "...", Mostrado(new string('a', 900), "Eva")); // a IA não enche a tela do jogo
         Assert.Equal(new string('a', 220) + "...", Mostrado(analise, null));
+        // O nome do jogador não tira espaço da mensagem, no comentário e na resposta.
+        cfg.NomeJogador = "Bia";
+        foreach (var (limite, quem) in new[] { (320, "Eva"), (220, null) })
+        {
+            var cheia = "Bia, " + new string('a', limite);
+            Assert.Equal(cheia, Mostrado(cheia, quem));
+            Assert.EndsWith("...", Mostrado(new string('a', limite + 5), quem)); // sem o nome, vale o limite de sempre
+        }
+    });
+
+    static T Achado<T>(Overlay o, string nome) where T : FrameworkElement { o.UpdateLayout(); return Todos<T>(o).First(b => AutomationProperties.GetName(b).StartsWith(nome) || (b as ContentControl)?.Content as string == nome); }
+    static void Clicar(ButtonBase b) { if (b is CheckBox c) c.IsChecked = c.IsChecked != true; b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); }
+
+    [Fact]
+    public void Passos_se_marcam_no_clique_e_pelo_atalho() => ComTelinha((o, ponte, responder, pronto) =>
+    {
+        bool? fixada = null;
+        o.Fixou += f => fixada = f;
+        var id = responder("""{"texto":"Siga.","passos":["Abra a porta","Pegue a chave","Suba"]}""");
+        o.Verificar();
+        ((RadioButton)o.FindName("AbaPassos")).IsChecked = true;
+        pronto();
+        Clicar(Achado<CheckBox>(o, "1. Abra a porta"));
+        o.ProximaEtapa(); // sem fixar, o atalho não é dele
+        Clicar(Achado<Button>(o, "Fixar"));
+        pronto();
+        Assert.True(fixada);
+        Assert.Contains("Passo 2 de 3", TextoNaTela(o));
+        Assert.Empty(Todos<CheckBox>((DependencyObject)o.FindName("Conteudo"))); // fixada, não recebe clique
+        o.ProximaEtapa(); pronto();
+        Assert.Contains("Passo 3 de 3", TextoNaTela(o));
+        o.ProximaEtapa(); pronto();
+        Assert.Contains("Todos os passos feitos", TextoNaTela(o));
+        o.ProximaEtapa(); // no fim, não faz nada
+        o.Abrir(new Jogo("Jogo Z", IntPtr.Zero, null));
+        pronto();
+        Assert.False(fixada);
+        Clicar(Achado<CheckBox>(o, "3. Suba"));
+        // A IA fica sabendo até onde o jogador foi.
+        var nova = responder("""{"texto":"oi"}""");
+        var q = System.Text.Json.JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Path.Combine(ponte.Raiz, "Jogo Z", "perguntas", nova + ".json")), Ponte.Json)!;
+        Assert.Contains("passos feitos: 1, 2, de 3", string.Join("|", q.Andamento!));
+    });
+
+    [Fact]
+    public void Atalho_de_proxima_etapa_marca_a_tarefa_do_topo() => ComTelinha((o, ponte, responder, pronto) =>
+    {
+        responder("""{"texto":"oi","tarefas":["Muro","Poço"]}""");
+        o.Verificar();
+        ((RadioButton)o.FindName("AbaTarefas")).IsChecked = true;
+        Clicar(Achado<Button>(o, "Fixar"));
+        pronto();
+        o.ProximaEtapa();
+        Assert.Equal([true, false], ponte.Tarefas("Jogo Z").Select(t => t.Feita));
+        o.ProximaEtapa();
+        o.ProximaEtapa();
+        Assert.All(ponte.Tarefas("Jogo Z"), t => Assert.True(t.Feita));
+    });
+
+    [Fact]
+    public void Pista_esconde_a_solucao_ate_o_clique() => ComTelinha((o, _, responder, pronto) =>
+    {
+        responder("""{"texto":"Repare no sino.","solucao":"Empurre a pedra."}""");
+        o.Verificar(); pronto();
+        string Corpo() => string.Join("", Todos<TextBlock>((DependencyObject)o.FindName("Conteudo")).Select(t => new System.Windows.Documents.TextRange(t.ContentStart, t.ContentEnd).Text));
+        Assert.Contains("Repare no sino.", Corpo());
+        Assert.DoesNotContain("Empurre", Corpo());
+        Clicar(Achado<Button>(o, "Mostrar a solução"));
+        pronto();
+        Assert.Contains("Empurre a pedra.", Corpo());
+    });
+
+    [Fact]
+    public void Tela_pedida_repete_a_pergunta() => ComTelinha((o, ponte, responder, pronto) =>
+    {
+        responder("""{"texto":"Falta ver.","pedir_telas":["Mochila aberta"]}""");
+        o.Verificar(); pronto();
+        Assert.Contains("Mochila aberta", TextoNaTela(o));
+        var b = Achado<Button>(o, "Perguntar de novo");
+        Clicar(b);
+        var perguntas = Directory.GetFiles(Path.Combine(ponte.Raiz, "Jogo Z", "perguntas")).Order().ToList();
+        Assert.Equal(2, perguntas.Count);
+        var textos = perguntas.Select(f => System.Text.Json.JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(f), Ponte.Json)!.Texto);
+        Assert.Single(textos.Distinct());
+        Clicar(b); // já há uma a caminho
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(ponte.Raiz, "Jogo Z", "perguntas")).Length);
+    });
+
+    [Fact]
+    public void Zoom_no_mapa_arrastar_nao_escolhe_ponto() => NaTela(() =>
+    {
+        var m = new Mapa { Pontos = [new() { Nome = "Poço", X = 10, Y = 10 }, new() { Nome = "Torre", X = 90, Y = 90 }, new() { Nome = "Ponte", X = 50, Y = 40 }] };
+        var d = new DesenhoMapa(m.NoEsboco(null), null) { Width = 400 };
+        d.Measure(new(400, 4000)); d.Arrange(new(d.DesiredSize));
+        var escolhidos = new List<string>();
+        d.Escolheu += k => escolhidos.Add(k.Ponto.Nome);
+        // O meio do pino.
+        Point Onde(string nome)
+        {
+            var l = new List<Point>();
+            for (double y = 0; y < d.ActualHeight; y += 4) for (double x = 0; x < 400; x += 4) { d.Mexer(new(x, y)); if (d.Apontada?.Ponto.Nome == nome) l.Add(new(x, y)); }
+            return l.Count == 0 ? default : new(l.Average(p => p.X), l.Average(p => p.Y));
+        }
+
+        var poco = Onde("Poço");
+        Assert.NotEqual(default, poco);
+        d.Descer(poco); d.Soltar(poco);
+        Assert.Equal(["Poço"], escolhidos);
+        Assert.False(d.Rodar(poco, -120)); // já inteiro: a roda continua rolando a resposta
+        for (int i = 0; i < 5; i++) Assert.True(d.Rodar(poco, 120));
+        Assert.False(d.Lente.Tudo);
+        d.Mexer(poco);
+        Assert.Equal("Poço", d.Apontada?.Ponto.Nome); // aproxima onde o mouse está
+        Assert.Equal(default, Onde("Torre")); // fora do pedaço: nem aparece nem recebe o mouse
+        poco = Onde("Poço");
+        var antes = d.Lente.X;
+        d.Descer(poco); d.Mexer(poco - new Vector(40, 40)); d.Soltar(poco - new Vector(40, 40));
+        Assert.True(d.Lente.X > antes);
+        Assert.Single(escolhidos); // arrastar não pergunta "como chego em"
+        for (int i = 0; i < 30; i++) d.Mover(1, 1);
+        Assert.NotEqual(default, Onde("Torre"));
+        d.VerTudo();
+        Assert.True(d.Lente.Tudo);
+        Assert.Equal(new Size(400, d.ActualHeight), d.RenderSize); // o zoom não muda o tamanho do quadro
     });
 
     [Fact]

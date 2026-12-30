@@ -51,8 +51,17 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
     /// O quanto a tela mudou entre olhadas seguidas. Diz se a ação está alta ou baixa para este jogo.
     readonly List<double> movimentos = [];
 
+    /// Em cada olhada do intervalo, se a tela tinha mudado. Quase tudo parado é carregamento, menu ou pausa.
+    readonly List<bool> mexeu = [];
+    bool adiado;
+    bool Parada => mexeu.Count >= 4 && mexeu.Count(m => !m) * 2 > mexeu.Count;
+    /// Chamado antes de cada pedido à IA.
+    public Action<string>? VaiPedir { get; set; }
+
     void Zerar()
     {
+        mexeu.Clear();
+        adiado = false;
         Array.Clear(pedacos);
         olharEm = 0;
         movimentos.Clear();
@@ -69,6 +78,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
             movimentos.Add(mudou);
             if (movimentos.Count > 10) movimentos.RemoveAt(0);
         }
+        if (guardar && marcaAntes != null) mexeu.Add(mudou >= 1);
         (marcaAntes, vistoEm) = (marca, Agora());
         if (!guardar) return;
         int i = Math.Clamp((int)(jogado / Alvo * Pedacos), 0, Pedacos - 1);
@@ -114,6 +124,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         if (estado == EstadoIA.Desconectada) return Tr("Começa quando sua IA se conectar.");
         if (tapado && cfg.ParticipaComJanelas) (tapado, nota) = (false, "");
         int s = (int)Math.Ceiling(Alvo - (atual == jogo ? jogado : 0));
+        if (adiado && atual == jogo) return Tr("A tela está parada. Comento quando ela voltar a mudar.");
         return nota + (s <= 0 ? Tr("Esperando sua IA terminar o que está fazendo.") : Trf($"Próximo comentário em {s / 60}:{s % 60:00}. O tempo só conta enquanto você joga."));
     }
 
@@ -137,7 +148,7 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
         // Só vale o jogo em foco. A telinha pode estar aberta ao lado: muita gente joga assim.
         var j = NaFrente();
         if (!cfg.ParticipaEm.Contains(j.Nome) || Navegador(cfg, j.Nome)) return;
-        if (j.Nome != atual) { (atual, jogado, anterior, nota) = (j.Nome, 0, null, ""); Zerar(); }
+        if (j.Nome != atual) { (atual, jogado, anterior, nota, adiado) = (j.Nome, 0, null, "", false); Zerar(); }
         // Conta tempo de jogo, não de relógio: sair para o navegador para a contagem.
         jogado += segundos;
         if (p.Estado(null) != EstadoIA.Ouvindo) return;
@@ -148,6 +159,16 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
             olharEm = jogado + Math.Clamp(Alvo / (Pedacos * 4), 5, 30);
             Olhar(j, true);
             return;
+        }
+        // Tela de carregamento: a IA responderia "nada a dizer" e gastaria quase o mesmo que um comentário. Espera a tela voltar a mudar.
+        // Não para sempre: há jogo que quase não se mexe. No dobro do tempo, vale a regra de baixo, que só pula cena igual à do último pedido.
+        adiado = Parada && jogado < Alvo * 2;
+        if (adiado)
+        {
+            Olhar(j, true);
+            if (mexeu.Count > 6) mexeu.RemoveRange(0, mexeu.Count - 6); // daqui em diante, só importa o último meio minuto
+            if (Parada) return;
+            adiado = false;
         }
         Pedir(p, j, false);
     }
@@ -175,20 +196,22 @@ public class Participativo(Config cfg, Func<Ponte?> ponte)
             if (!pedido && avisados.Add($"{j.Nome}/{quem}")) Travou?.Invoke(j.Nome, nota.Trim());
             return false;
         }
-        (jogado, tapado) = (0, false);
+        (jogado, tapado, adiado) = (0, false, false);
         var marca = Nativo.Assinatura(jpg);
         // Pausado ou parado no menu: não há nada novo para comentar, e cada comentário gasta da IA do jogador.
         if (!pedido && anterior != null && Nativo.Diferenca(anterior, marca) < 1) { nota = Tr("A cena não mudou, então pulei uma vez. "); Zerar(); return false; }
         anterior = marca;
         var antes = Momentos(marca);
         Array.Clear(pedacos);
+        mexeu.Clear();
         olharEm = 0;
         var agora = jpg;
         if (antes.Count > 0) jpg = Tira.Montar(antes, jpg, Agora());
         try
         {
+            VaiPedir?.Invoke(j.Nome);
             var estilo = Proximo(cfg.ParticipaEstilos, ultimoEstilo);
-            var id = p.Perguntar(j.Nome, Trf($"Comentário automático das {Agora():HH:mm}"), "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome), quadros: antes.Count);
+            var id = p.Perguntar(j.Nome, Trf($"Comentário automático das {Agora():HH:mm}"), "participativo", jpg, estilo: estilo, comentarios: ditos.GetValueOrDefault(j.Nome), quadros: antes.Count, jogador: cfg.Chamar());
             ultimoEstilo = estilo;
             esperando = (j.Nome, id, Agora(), pedido);
             nota = "";

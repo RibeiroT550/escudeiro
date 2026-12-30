@@ -34,7 +34,7 @@ while ($true) {
         exit 0
     }
     if ($Limite -gt 0 -and ((Get-Date) - $inicio).TotalSeconds -ge $Limite) {
-        [Console]::WriteLine('SEM_PERGUNTA')
+        [Console]::WriteLine('[[SEM_PERGUNTA]]')
         exit 0
     }
     Start-Sleep -Milliseconds 700

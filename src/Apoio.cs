@@ -10,6 +10,8 @@ public static class Apoio
 {
     public const string Repositorio = "https://github.com/RibeiroT550/hudmate";
     public const string ChavePix = "3a09424f-7d7c-437e-a66a-9ac87b8001da";
+    /// Para quem apoia de fora do Brasil, ou com cartão.
+    public const string KoFi = "https://ko-fi.com/hudmate";
     public const string Recebedor = "Thiago Augusto Ribeiro";
 
     public static string Versao => typeof(Apoio).Assembly.GetName().Version!.ToString(3);

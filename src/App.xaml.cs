@@ -20,6 +20,8 @@ public partial class App : Application
     Mutex? unico;
     Window? aviso;
     Participativo? participativo;
+    readonly ConversaLeve conversa;
+    public App() => conversa = new(() => cfg, () => ponte);
     string dados = "";
 
     protected override void OnStartup(StartupEventArgs e)
@@ -57,11 +59,16 @@ public partial class App : Application
         janelaAtalho = new HwndSource(new HwndSourceParameters("EscudeiroAtalho") { ParentWindow = new IntPtr(-3) });
         janelaAtalho.AddHook((IntPtr _, int msg, IntPtr w, IntPtr _, ref bool tratado) =>
         {
-            if (msg == 0x0312) { tratado = true; if (w == 2) AoGuardarPrint(); else AoAtalho(); }
+            if (msg == 0x0312) { tratado = true; if (w == 3) overlay?.ProximaEtapa(); else if (w == 2) AoGuardarPrint(); else AoAtalho(); }
             return IntPtr.Zero;
         });
         CriarBandeja();
-        participativo = new Participativo(cfg, () => ponte) { Fotografar = h => overlay?.FotografarJogo(h), Quadro = h => Material.Pasta != null ? overlay?.FotografarJogo(h) : overlay?.FotografarQuadro(h) };
+        conversa.Sugerir += () =>
+        {
+            aviso?.Close();
+            Mostrar(CriarAvisoCurto(Tr("A conversa com a sua IA já está comprida, e cada resposta gasta mais. Quando puder, comece uma nova: o que ela anotou do jogo continua na pasta.")), 12);
+        };
+        participativo = new Participativo(cfg, () => ponte) { Fotografar = h => overlay?.FotografarJogo(h), Quadro = h => Material.Pasta != null ? overlay?.FotografarJogo(h) : overlay?.FotografarQuadro(h), VaiPedir = conversa.Preparar };
         var material = Material.Pasta is { } pm ? new Material(pm) : null;
         participativo.Enviou += e => material?.Enviou(e);
         participativo.Travou += (jogo, motivo) =>
@@ -168,6 +175,31 @@ public partial class App : Application
         return true;
     }
 
+    /// Só com a telinha fixada: no resto do tempo a combinação é dos outros programas. 0x4000: segurar a tecla não pula vários passos.
+    void ValerProxima(bool fixada)
+    {
+        var h = janelaAtalho!.Handle;
+        Nativo.UnregisterHotKey(h, 3);
+        cfg.AtalhoProxima = fixada && Pega(h, 3, cfg.AtalhoEtapa) ? cfg.AtalhoEtapa : null;
+    }
+
+    static bool Pega(IntPtr h, int id, string a)
+    {
+        try { var (mod, vk) = Nativo.LerAtalho(a); return Nativo.RegisterHotKey(h, id, mod | 0x4000, vk); }
+        catch (FormatException) { return false; } // configuração editada à mão
+    }
+
+    bool MudarAtalhoEtapa(string novo)
+    {
+        var h = janelaAtalho!.Handle;
+        Nativo.UnregisterHotKey(h, 3);
+        bool livre = Pega(h, 3, novo);
+        Nativo.UnregisterHotKey(h, 3);
+        if (livre) { cfg.AtalhoEtapa = novo; cfg.Salvar(); }
+        if (cfg.AtalhoProxima != null) ValerProxima(true);
+        return livre;
+    }
+
     bool MudarAtalho(string novo)
     {
         if (!Registrar(novo)) return false;
@@ -181,6 +213,7 @@ public partial class App : Application
     {
         try { ponte = new Ponte(pasta); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        if (cfg.Pasta != pasta) conversa.Esquecer();
         cfg.Pasta = pasta;
         cfg.Salvar();
         if (overlay != null) { overlay.TrocarPonte(ponte); return true; }
@@ -190,6 +223,9 @@ public partial class App : Application
         overlay.PedirRenomear = Renomear;
         overlay.SituacaoParticipa = j => participativo?.Situacao(j) ?? "";
         overlay.PedirComentario = j => participativo?.Comentar(j);
+        overlay.VaiPedir = conversa.Preparar;
+        overlay.RecadoDaConversa = () => conversa.Recado;
+        overlay.Fixou += ValerProxima;
         overlay.VaiTrocarPartida += j => participativo?.Esquecer(j);
         return true;
     }
@@ -205,6 +241,7 @@ public partial class App : Application
         cfg.Corrigir(de, para);
         cfg.Salvar();
         participativo?.Renomeado(de, para);
+        conversa.Renomeado(de, para);
         overlay.Renomeado(de, para);
         return null;
     }
@@ -236,7 +273,7 @@ public partial class App : Application
     {
         if (ajustes == null)
         {
-            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso(Tr("seu jogo"), Tr("Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado."), Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "HudMate" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); }, MudarIdioma = MudarIdioma };
+            ajustes = new Ajustes(cfg, LevarPara, MudarAtalho, MudarAtalhoPrint, Renomear, () => ponte) { MostrarExemplo = () => { aviso?.Close(); Mostrar(CriarAviso(Tr("seu jogo"), Tr("Quatro chefes caíram e só te custaram um arranhão. Estou quase impressionado."), Nativo.NomeAtalho(cfg.Atalho), cfg.NomeEscudeiro == "" ? "HudMate" : cfg.NomeEscudeiro, cfg: cfg), cfg.AvisoSegundos); }, MudarIdioma = MudarIdioma, MudarAtalhoEtapa = MudarAtalhoEtapa, AbrirClaude = conversa.Comecar };
             ajustes.Closed += (_, _) => ajustes = null;
             ajustes.Show();
         }
@@ -343,6 +380,8 @@ public partial class App : Application
         texto = NumaLinha(texto);
         // O comentário só existe aqui e na aba; a resposta a uma pergunta o jogador abre inteira na telinha.
         int maximo = comentarista == null ? 220 : 320;
+        // Chamar o jogador pelo nome não tira espaço do que a mensagem tem a dizer.
+        if (cfg.NomeJogador.Trim() is { Length: > 0 } nome && texto.Contains(nome, StringComparison.CurrentCultureIgnoreCase)) maximo += nome.Length + 2;
         if (texto.Length > maximo) texto = texto[..maximo].TrimEnd() + "...";
         var p = new StackPanel();
         p.Children.Add(new TextBlock { Text = comentarista != null ? Trf($"{comentarista} em {jogo}") : Trf($"Resposta sobre {jogo}"), FontSize = Math.Max(13, letra * 0.72), FontWeight = FontWeights.SemiBold, Foreground = C("Acento") });
@@ -404,6 +443,16 @@ static class Amostras
         foreach (var aba in new[] { "resposta", "passos", "tarefas", "planta" }) { o.Preparar(aba, false); Foto(o.Raiz, Path.Combine(saida, aba + ".png")); }
         o.Preparar("mapa", false);
         foreach (var (e, nomeFoto) in new[] { (false, "mapa-print"), (true, "mapa-esboco") }) { o.PrepararMapa(e, 1); Foto(o.Raiz, Path.Combine(saida, nomeFoto + ".png")); }
+        o.PrepararMapa(false, 0);
+        o.PrepararZoomNoMapa(3);
+        Foto(o.Raiz, Path.Combine(saida, "mapa-zoom.png"));
+        o.Preparar("passos", false);
+        o.PrepararPassos(2);
+        Foto(o.Raiz, Path.Combine(saida, "passos-marcados.png"));
+        cfg.AtalhoProxima = cfg.AtalhoEtapa;
+        o.Preparar("passos", true);
+        Foto(o.Raiz, Path.Combine(saida, "passos-fixado.png"));
+        cfg.AtalhoProxima = null;
         o.Preparar("planta", false, 5);
         Foto(o.Raiz, Path.Combine(saida, "planta-area.png"));
         o.PrepararZoom(4);
@@ -436,6 +485,12 @@ static class Amostras
             Foto(o.Raiz, Path.Combine(saida, "imagem-fixada.png"));
             o.Preparar("imagem", false);
         }
+        o.PrepararResposta(new Resposta { Texto = Tr("Repare no sino da capela: ele toca sempre na mesma hora. O que mais muda na vila nesse momento?"), Solucao = Tr("- Espere o sino do meio-dia.\n- A sombra da torre aponta para a pedra solta.\n- Empurre a pedra: a passagem fica atrás dela.") });
+        Foto(o.Raiz, Path.Combine(saida, "pista.png"));
+        o.PrepararSolucao();
+        Foto(o.Raiz, Path.Combine(saida, "solucao.png"));
+        o.PrepararResposta(new Resposta { Texto = Tr("Pelo print, dá para plantar mais trigo. Para dizer quanto, preciso ver o que você tem guardado."), PedirTelas = [Tr("Depósito aberto"), Tr("Lista de moradores")] });
+        Foto(o.Raiz, Path.Combine(saida, "pedir-telas.png"));
         o.PrepararResposta(new Resposta { Texto = "Cole no bloco programável e clique em **Check Code**.", Passos = ["a"], Codigo = new() { Titulo = "Portas do hangar", Linhas = ["public void Main(string argument)", "{", "    var portas = new List<IMyDoor>();", "    GridTerminalSystem.GetBlocksOfType(portas);", "    foreach (var p in portas)", "        p.OpenDoor();", "}"] } });
         Foto(o.Raiz, Path.Combine(saida, "codigo.png"));
         o.PrepararCopia();

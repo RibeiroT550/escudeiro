@@ -13,7 +13,7 @@ public static class Tira
     const int Colunas = 3, Vao = 6;
     public const int LadoDoQuadro = (Lado - 2 * Vao) / Colunas;
 
-    public static string Ha(double s) { int n = Math.Max(1, (int)Math.Round(s)); return n < 60 ? $"{n} s antes" : n % 60 == 0 ? $"{n / 60} min antes" : $"{n / 60} min {n % 60} s antes"; }
+    public static string Ha(double s) { int n = Math.Max(1, (int)Math.Round(s)); return n < 60 ? Trf($"{n} s antes") : n % 60 == 0 ? Trf($"{n / 60} min antes") : Trf($"{n / 60} min {n % 60} s antes"); }
 
     static Bitmap Abrir(byte[] jpg)
     {
@@ -70,7 +70,7 @@ public static class Tira
         }
         int topo = linhas * (qa + Vao);
         Desenhar(g, grande, new(0, topo, l, t.Height - topo));
-        if (antes.Count > 0) Nome("AGORA", 0, topo);
+        if (antes.Count > 0) Nome(Tr("AGORA"), 0, topo);
         return Nativo.Jpeg(t);
     }
 }

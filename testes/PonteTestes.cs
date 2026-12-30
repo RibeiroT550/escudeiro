@@ -445,7 +445,8 @@ public class PonteTestes : IDisposable
         int fotos = 0;
         var agora = DateTime.Now;
         var ditos = new List<(string Texto, bool NoJogo)>();
-        var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo(frente, IntPtr.Zero, null), Fotografar = _ => { fotos++; return tela; }, Agora = () => agora };
+        var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo(frente, IntPtr.Zero, null), Fotografar = _ => { fotos++; return tela; }, Agora = () => agora,
+            Quadro = _ => { fotos++; return tela == null ? null : Cena(fotos % 2 == 0 ? System.Drawing.Color.Gray : System.Drawing.Color.Black); } }; // o jogo se mexe entre um comentário e outro
         m.Comentou += (_, _, r, no) => ditos.Add((r.Texto, no));
         string[] Perguntas() => Directory.Exists(Path.Combine(dir, "Jogo X", "perguntas")) ? Directory.GetFiles(Path.Combine(dir, "Jogo X", "perguntas")) : [];
         void Jogar(int min, bool perguntou = false) { for (int i = 0; i < min * 12; i++) { Ouvir(); m.Passo(5, perguntou); } }
@@ -475,7 +476,6 @@ public class PonteTestes : IDisposable
         Assert.Single(Perguntas());
         var q = JsonSerializer.Deserialize<Pergunta>(File.ReadAllText(Perguntas()[0]), Ponte.Json)!;
         Assert.Equal(("participativo", "humor"), (q.Tipo, q.Estilo));
-        Assert.Null(q.QuadrosAntes); // nada mudou: vai só um print
         Assert.True(File.Exists(Path.Combine(dir, q.Print!)));
 
         Responder("Que muro torto!");
@@ -757,10 +757,12 @@ public class PonteTestes : IDisposable
         using var b = new System.Drawing.Bitmap(64, 36);
         using var mem = new MemoryStream();
         b.Save(mem, System.Drawing.Imaging.ImageFormat.Jpeg);
+        int olhadas = 0;
         string? quem = "Discord";
         var avisos = new List<string>();
         var enviados = new List<Material.Envio>();
-        var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo("Jogo X", IntPtr.Zero, null), Tapando = _ => quem, Fotografar = _ => quem == null || cfg.ParticipaComJanelas ? mem.ToArray() : null };
+        var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo("Jogo X", IntPtr.Zero, null), Tapando = _ => quem, Fotografar = _ => quem == null || cfg.ParticipaComJanelas ? mem.ToArray() : null,
+            Quadro = _ => quem == null || cfg.ParticipaComJanelas ? Liso(64, 36, ++olhadas % 2 == 0 ? System.Drawing.Color.Gray : System.Drawing.Color.Black) : null };
         m.Travou += (_, motivo) => avisos.Add(motivo);
         m.Enviou += enviados.Add;
         void Jogar(int min) { for (int i = 0; i < min * 12; i++) { File.WriteAllText(sinal, "ouvindo"); m.Passo(5, false); } }
@@ -779,6 +781,180 @@ public class PonteTestes : IDisposable
         Jogar(2);
         Assert.Single(enviados);
         Assert.Equal(2, avisos.Count);
+    }
+
+    [Fact]
+    public void Participativo_espera_a_tela_parada_mas_nao_para_sempre()
+    {
+        var ponte = new Ponte(dir);
+        var cfg = new Config { ParticipaMinutos = 5, ParticipaEm = ["Jogo X"] };
+        bool mexe = false;
+        int tom = 0;
+        var agora = DateTime.Now;
+        byte[] Tela() => Liso(64, 36, System.Drawing.Color.FromArgb(tom, tom, tom));
+        var m = new Participativo(cfg, () => ponte) { NaFrente = () => new Jogo("Jogo X", IntPtr.Zero, null), Agora = () => agora, Fotografar = _ => Tela(), Quadro = _ => { if (mexe) tom = (tom + 90) % 250; return Tela(); } };
+        string[] Perguntas() => Directory.Exists(Path.Combine(dir, "Jogo X", "perguntas")) ? Directory.GetFiles(Path.Combine(dir, "Jogo X", "perguntas")) : [];
+        void Jogar(int seg, bool perguntou = false) { for (int i = 0; i < seg; i += 5) { File.WriteAllText(Path.Combine(dir, ".escudeiro", "ia.txt"), "ouvindo"); agora = agora.AddSeconds(5); m.Passo(5, perguntou); } }
+
+        Jogar(6 * 60); // carregamento
+        Assert.Empty(Perguntas());
+        Assert.Contains("parada", m.Situacao("Jogo X"));
+        Jogar(5, perguntou: true); // a conversa recomeça a conta, e o aviso sai
+        Assert.Contains("5:00", m.Situacao("Jogo X"));
+        Jogar(6 * 60);
+        Assert.Empty(Perguntas());
+        mexe = true;
+        Jogar(20);
+        Assert.Single(Perguntas()); // voltou a mexer: vem logo, sem esperar outro intervalo
+
+        // Jogo que quase não se mexe: comenta no dobro do tempo.
+        File.WriteAllText(Perguntas()[0].Replace("perguntas", "respostas"), """{"texto":"Boa!"}""");
+        Jogar(30);
+        mexe = false;
+        tom = 200;
+        Jogar(8 * 60);
+        Assert.Single(Perguntas());
+        Jogar(3 * 60);
+        Assert.Equal(2, Perguntas().Length);
+
+        // Pedido na hora não espera nada.
+        m = new Participativo(cfg, () => ponte) { NaFrente = m.NaFrente, Agora = m.Agora, Fotografar = m.Fotografar };
+        Jogar(5 * 60 + 30);
+        Assert.Contains("parada", m.Situacao("Jogo X"));
+        Assert.Null(m.Comentar(new Jogo("Jogo X", IntPtr.Zero, null)));
+    }
+
+    [Fact]
+    public void Nome_do_jogador_vai_de_vez_em_quando()
+    {
+        var c = new Config { NomeJogador = " Bia " };
+        Assert.Equal([null, "Bia", null, null, null, "Bia", null, null], Enumerable.Range(0, 8).Select(_ => c.Chamar()));
+        c.NomeJogador = " ";
+        Assert.All(Enumerable.Range(0, 8), _ => Assert.Null(c.Chamar()));
+
+        var p = new Ponte(dir);
+        Assert.Equal("Bia", Lida(p.Perguntar("Jogo X", "e agora?", "geral", null, jogador: "Bia")).Jogador);
+        Assert.Null(Lida(p.Perguntar("Jogo X", "e agora?", "geral", null)).Jogador);
+    }
+
+    [Fact]
+    public void Passos_marcados_ficam_na_configuracao()
+    {
+        var c = Config.Abrir(dir);
+        c.Marcar("a", 1, true); c.Marcar("a", 1, true); c.Marcar("a", 0, true); c.Marcar("a", 0, false);
+        c.Salvar();
+        c = Config.Abrir(dir);
+        Assert.Equal([1], c.PassosFeitos["a"]);
+        Assert.True(c.Feito("a", 1) && !c.Feito("a", 0) && !c.Feito("b", 1));
+        for (int i = 0; i < 150; i++) c.Marcar($"b{i:000}", 0, true);
+        Assert.Equal(100, c.PassosFeitos.Count);
+        Assert.True(c.Feito("b149", 0) && !c.Feito("a", 1)); // saem as respostas mais antigas
+    }
+
+    [Fact]
+    public void Pista_e_telas_pedidas_tem_limite()
+    {
+        var p = new Ponte(dir);
+        var id = p.Perguntar("Jogo X", "e o enigma?", "geral", null);
+        Responder(id, JsonSerializer.Serialize(new { texto = "Olhe o sino.", solucao = new string('a', 30000), pedir_telas = new[] { "Mapa.", "", new string('b', 200), "Mochila", "Loja" } }));
+        var r = p.LerResposta("Jogo X", id)!;
+        Assert.Equal(20003, r.Solucao!.Length);
+        Assert.Equal(["Mapa", new string('b', 80) + "...", "Mochila"], r.PedirTelas!);
+        id = p.Perguntar("Jogo X", "e agora?", "geral", null);
+        Responder(id, """{"texto":"oi","solucao":" ","pedir_telas":[" "]}""");
+        r = p.LerResposta("Jogo X", id)!;
+        Assert.Null(r.Solucao);
+        Assert.Empty(r.PedirTelas ?? []);
+    }
+
+    /// Um programa qualquer no lugar do Claude: abrir o de verdade gastaria do plano de quem testa.
+    static System.Diagnostics.Process Parado() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping", "-n 120 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
+
+    [Fact]
+    public void Conversa_nova_so_fecha_o_que_o_app_abriu_e_so_quando_esta_a_espera()
+    {
+        var p = new Ponte(dir);
+        var cfg = new Config();
+        var sinal = Path.Combine(dir, ".escudeiro", "ia.txt");
+        var abertos = new List<(System.Diagnostics.Process P, bool SemFoco)>();
+        var agora = DateTime.Now;
+        bool abre = true;
+        int avisos = 0;
+        var c = new ConversaLeve(() => cfg, () => p) { Agora = () => agora, Abrir = (_, semFoco) => { if (!abre) return null; abertos.Add((Parado(), semFoco)); return System.Diagnostics.Process.GetProcessById(abertos[^1].P.Id); } };
+        c.Sugerir += () => avisos++;
+        void IA(string estado) => File.WriteAllText(sinal, estado);
+        void Pedir(string jogo, int n) { for (int i = 0; i < n; i++) c.Preparar(jogo); }
+        try
+        {
+            Assert.Null(c.Comecar());
+            Assert.False(Assert.Single(abertos).SemFoco); // foi um clique: a janela pode aparecer
+            Assert.Contains("lendo as instruções", c.Recado);
+            agora = agora.AddMinutes(3);
+            Assert.Contains("login", c.Recado);
+            Assert.NotNull(c.Comecar()); // aberto e ocupado: não abre dois
+            Assert.Single(abertos);
+
+            IA("ouvindo");
+            Pedir("Jogo X", 5);
+            Pedir("Jogo Y", 2); // conversa curta: não compensa trocar
+            Assert.Single(abertos);
+            Pedir("Jogo Y", 1);
+            IA("pensando");
+            Pedir("Jogo X", 1); // no meio de uma resposta: não fecha
+            Assert.Single(abertos);
+            Assert.False(abertos[0].P.HasExited);
+            abre = false;
+            IA("ouvindo");
+            Pedir("Jogo X", 1); // a nova não abriu: fica a antiga
+            Assert.False(abertos[0].P.HasExited);
+            abre = true;
+            Pedir("Jogo X", 1);
+            Assert.Equal(2, abertos.Count);
+            Assert.True(abertos[1].SemFoco); // no meio do jogo
+            Assert.True(abertos[0].P.WaitForExit(3000));
+            Assert.False(abertos[1].P.HasExited);
+
+            Pedir("Jogo X", 29);
+            Assert.Equal(2, abertos.Count);
+            Pedir("Jogo X", 1); // comprida, no mesmo jogo
+            Assert.Equal(3, abertos.Count);
+
+            cfg.ConversaNova = false;
+            Pedir("Jogo X", 40); Pedir("Jogo Y", 1);
+            Assert.Equal(3, abertos.Count);
+            Assert.Equal(0, avisos);
+
+            // A IA não é do app: só avisa, uma vez.
+            cfg.ConversaNova = true;
+            c.Esquecer();
+            Pedir("Jogo X", 8); Pedir("Jogo Y", 3);
+            Assert.Equal(1, avisos);
+            Assert.Equal(3, abertos.Count);
+            Assert.False(abertos[2].P.HasExited);
+            Assert.Null(c.Recado);
+            // Ela foi fechada: a próxima já é nova.
+            Pedir("Jogo Y", 6);
+            File.Delete(sinal);
+            Pedir("Jogo X", 1);
+            Assert.Equal(1, avisos);
+        }
+        finally { foreach (var (x, _) in abertos) { if (!x.HasExited) x.Kill(true); x.Dispose(); } }
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern IntPtr CommandLineToArgvW(string s, out int n);
+
+    [Fact]
+    public void Abrir_sem_foco_leva_os_argumentos_e_a_pasta_certos()
+    {
+        string[] dificeis = [.. Claude.Opcoes, "", "a b", "C:\\x y\\", "diz \"oi\"", "\\\"", "fim\\\\"];
+        var v = CommandLineToArgvW("x.exe " + string.Join(' ', dificeis.Select(Claude.Citar)), out int n);
+        Assert.Equal(dificeis, Enumerable.Range(1, n - 1).Select(i => System.Runtime.InteropServices.Marshal.PtrToStringUni(System.Runtime.InteropServices.Marshal.ReadIntPtr(v, i * IntPtr.Size))));
+
+        using var p = Nativo.AbrirSemFoco(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c echo oi>feito.txt", dir)!;
+        Assert.True(p.WaitForExit(10000));
+        Assert.Equal("oi", File.ReadAllText(Path.Combine(dir, "feito.txt")).Trim());
+        Assert.Null(Nativo.AbrirSemFoco(Path.Combine(dir, "nao-existe.exe"), "", dir));
     }
 
     [Fact]
